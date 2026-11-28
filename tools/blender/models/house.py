@@ -19,7 +19,7 @@ from ve_parts import *  # noqa: E402,F401,F403
 from ve_parts import rnd  # noqa: E402
 
 args = ve.parse_args()
-args.budget = max(args.budget, 3400)   # per level; level 3 (dakkapel, aanbouw, gras) zit rond 3300
+args.budget = max(args.budget, 3450)   # per level; level 3 (dakkapel, aanbouw, gras, rookgaten) zit rond 3420
 ve.reset_scene()
 setup(seed=1207)
 

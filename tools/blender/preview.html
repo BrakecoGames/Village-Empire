@@ -55,7 +55,9 @@
     scene.add(model);
     const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3());
     const r = Math.max(size.x, size.y, size.z, 0.5);
-    camera.position.set(r * 2.2, r * 1.8, r * 2.2); camera.lookAt(0, size.y / 2, 0);
+    // ?zoom=3 komt dichterbij (op het bovenste deel van het model), ?el=2.5 kijkt meer van bovenaf
+    const z = +q.get('zoom') || 1, el = +q.get('el') || 1.8, ly = z > 1 ? size.y * 0.75 : size.y / 2;
+    camera.position.set(r * 2.2 / z, ly + r * (el - 0.5) / z, r * 2.2 / z); camera.lookAt(0, ly, 0);
     window.__modelResult = { ok: true, url, meshes, tris, size: size.toArray().map(v => +v.toFixed(3)), min: box.min.toArray().map(v => +v.toFixed(3)) };
     info.textContent = `${name}.glb${only ? ' · ' + only : ''}\n${meshes} mesh(es) · ${tris} tris\nmaat ${window.__modelResult.size.join(' × ')}`;
   }, undefined, err => {

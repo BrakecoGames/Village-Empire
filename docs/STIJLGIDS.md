@@ -9,6 +9,13 @@ Een knus, zonnig middeleeuws dorp op het platteland: warm licht, ambachtelijke m
 - Low-poly met **zachte randen**: grote delen krijgen een kleine afronding (bevel 0,004 tot 0,02); kleine delen blijven hoekig.
 - **Ambacht zichtbaar maken:** losse dakpannen of shingles, balken, planken, keien. Geen glad vlak waar in het echt losse onderdelen zitten.
 - **Lichte onregelmatigheid:** kleine rotatie, schaal en kleurvariatie per onderdeel (seeded random), zodat niets machinaal oogt.
+- **Pannendaken altijd met geglazuurde golfpannen**, in elke kleur (rood, donkerrood, blauw, paars, lei): zachte golf over
+  de breedte en een ronde neus die over de rij eronder valt. Nooit de oude holle halve buizen. `gable_roof(kind="tile")`,
+  `house_body(roof="tile", roof_color=…)`, `tile()` en `pyramid_roof()` in `lib/ve_parts.py` doen dat automatisch;
+  bouw dakpannen dus altijd via die functies.
+- **Schoorstenen zijn hol:** bovenop elke schoorsteen of rookpijp een zwart rookgat (`flue()`, materiaal `Flue`).
+  `chimney()` doet dat zelf; een eigen schoorsteen of pijp krijgt er met de hand een `flue(...)` bij. Dit is de enige
+  plek waar (bijna) zwart mag.
 - **Silhouet per functie:** de Cottage heeft een steil rood pannendak en vakwerk, de Woodcutter een blokhut met houten shingles en houtstapels.
 
 ## Kleur (sRGB-hex; materiaalnaam `Naam@jitter`)

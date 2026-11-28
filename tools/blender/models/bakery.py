@@ -28,6 +28,7 @@ def build(lvl):
     box(0.07, 0.06, 0.03, "Glow", pos=(0.3, 0.05, 0.36))
     box(0.09, 0.012, 0.035, "StoneL", pos=(0.3, 0.11, 0.365))
     cyl(0.025, 0.03, 0.12, 8, "Brick", pos=(0.33, 0.14, 0.2))
+    flue(0.33, 0.26, 0.2, 0.02)                                  # hol rookgat
     # uithangbord met brood
     beam((-0.36, 0.2, h["front"] + 0.01), (-0.36, 0.34, h["front"] + 0.01), 0.012, "Timber")
     beam((-0.36, 0.33, h["front"] + 0.01), (-0.24, 0.33, h["front"] + 0.01), 0.012, "Iron")

@@ -30,7 +30,7 @@ BASE_PAL = {
     "RoofA": (0xC0583A, 0.03), "RoofB": (0xB24E32, 0.03), "RoofC": (0xC96640, 0.03),
     "RoofDeck": (0x6E2A1C, 0.03), "Ridge": (0xA4462C, 0.03),
     "StoneA": (0xB5AE9F, 0.08), "StoneB": (0x9E978A, 0.08), "StoneD": (0x8E877A, 0.06), "StoneL": (0xCFC8B8, 0.06),
-    "Brick": (0xA8553A, 0.08),
+    "Brick": (0xA8553A, 0.08), "Flue": (0x17110E, 0.0),   # Flue: het zwarte rookgat bovenin elke schoorsteen
     "Door": (0x7A4A28, 0.08), "DoorD": (0x4B2F1C, 0.04), "Iron": (0x4A4D52, 0.0),
     "Glow": (0xFFD27A, 0.0), "Glass": (0x2C3A4E, 0.0),
     "Shutter": (0x3F7FAF, 0.06), "ShutterG": (0x4E8A4A, 0.06),
@@ -220,8 +220,7 @@ def half_tube(center, axis, bulge, r, length, mat, seg=3, cap=False, kick=0.0, t
     return orient(obj, center, axis, bulge, kick, twist)
 
 
-# pannen die als geglazuurde golfpan (pan) gebouwd worden: rood, donkerrood en blauw
-RED_PANS = ("RoofA", "RoofB", "RoofC", "TileDarkA", "TileDarkB", "TileDarkC", "TileBlueA", "TileBlueB", "TileBlueC")
+# elk pannendak (kind="tile") bestaat uit geglazuurde golfpannen (pan), welke kleur het ook heeft
 
 
 def strands(lines, mats=("ThatchL", "ThatchD"), wid=0.01):
@@ -284,11 +283,10 @@ PANS = [0]          # golfpannen in het huidige level: krijgen een eigen driehoe
 
 def tile(center, up, nrm, r, length, mat, kick=0.11, twist=0.0):
     """Eén dakpan: as langs de helling omhoog (up), bolling naar buiten (nrm).
-    Rode pannen zijn geglazuurde golfpannen (pan); de andere kleuren blijven holle pannen."""
-    if mat in RED_PANS:
-        c = Vector(center) - Vector(nrm).normalized() * (r * 0.2)
-        return pan(tuple(c), up, nrm, r / 0.52, length, mat, kick=kick * 0.8)
-    return half_tube(center, up, nrm, r, length, mat, seg=3, kick=kick, twist=twist)
+    Elke dakpan is een geglazuurde golfpan (pan), in elke kleur (rood, donkerrood, blauw, paars, lei):
+    nieuwe gebouwen met een pannendak krijgen zo automatisch de juiste vorm."""
+    c = Vector(center) - Vector(nrm).normalized() * (r * 0.2)
+    return pan(tuple(c), up, nrm, r / 0.52, length, mat, kick=kick * 0.8)
 
 
 def shingle(center, up, nrm, w, length, mat, t=0.012, kick=0.13, twist=0.0):
@@ -317,7 +315,7 @@ def tiled_roof(x0, x1, eave_z, eave_y, ridge_z, ridge_y, rows, cols, side, kick=
     rx = a if sgn > 0 else -a
     if deck:
         mid = E + up * (L / 2) - nrm * 0.012
-        deck_mat = mats[-1] if kind == "tile" and mats[0].startswith("TileBlue") else "RoofDeck"   # blauw dak: blauw onderdak
+        deck_mat = mats[-1] if kind == "tile" and mats[0].startswith(("TileBlue", "TilePurp", "Slate")) else "RoofDeck"   # blauw/paars/lei: onderdak in eigen kleur
         box(width + 0.02, 0.022, L + 0.03, deck_mat, pos=((x0 + x1) / 2, mid.y, mid.z), rot=(rx, 0, 0), base=False)
     for ri in range(rows):
         t = (ri + 0.5) * L / rows
@@ -344,7 +342,7 @@ def tiled_roof(x0, x1, eave_z, eave_y, ridge_z, ridge_y, rows, cols, side, kick=
                 cyl(0.026, 0.026, width + 0.06, 8, "ThatchD", pos=(x0 - 0.03, e.y, e.z), rot=(0, 0, -math.pi / 2))
             continue
         stagger = (0.12 if ri % 2 else -0.12) * tw          # verspringende rijen: leest als pannen, niet als planken
-        if kind == "tile" and mats[0] in RED_PANS:
+        if kind == "tile":
             stagger = 0.0                                    # golfpannen: de golven lopen recht door, rij op rij
         if kind == "shingle":
             stagger = (0.5 if ri % 2 else 0.0) * tw          # spanen: halve plank verspringen
@@ -459,7 +457,14 @@ def chimney(x, z, y0, top):
         box(0.05, 0.03, 0.012, "StoneL", pos=(x + rnd.uniform(-0.025, 0.025), yy, z + 0.053), bevel=0.004)
     box(0.13, 0.03, 0.13, "StoneD", pos=(x, top, z), bevel=0.008)                       # kap
     cyl(0.026, 0.032, 0.05, 8, "Brick", pos=(x, top + 0.03, z))                         # pot
+    flue(x, top + 0.08, z, 0.021)                                                       # hol: zwart rookgat
     return (x, top + 0.09, z)
+
+
+def flue(x, y, z, r, seg=8):
+    """Zwart rookgat bovenop een schoorsteen(pot): een dun zwart schijfje net binnen de rand, zodat de
+    schoorsteen hol lijkt. Elke schoorsteen krijgt er een (ook nieuwe gebouwen)."""
+    cyl(r, r, 0.004, seg, "Flue", pos=(x, y - 0.001, z), smooth=False)
 
 
 def barrel(x, z, y=0.06):
