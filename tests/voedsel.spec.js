@@ -53,9 +53,8 @@ test.describe('Voedsel en zwaarden', () => {
       let fromSmith = 0, fromStore = 0;
       T.run(110, () => { for (const s of g.settlers) { const t = s.task; if (t && t.dst === bar && !t._c) { t._c = 1; if (t.src === ws) fromSmith++; else fromStore++; } } });
       const before = { rack: bar.input.sword || 0, smithStatus: ws.status, smithOut: ws.output.sword || 0, produced: g.stats.produced.sword || 0, spearInStore: wh.store.spear, status: g.barracksStatus(bar) };
-      // nu soldaten: zwaarden liggen er al; uitrusting komt van de smid
+      // nu soldaten: de zwaarden liggen er al
       g.queueTraining(bar, 'swordsman', 2);
-      g.setRecipe(ws, 'gear');
       T.run(130);
       const sol = g.soldiers();
       return { before, fromSmith, fromStore, soldiers: sol.length, weapons: sol.map(s => s.weapon), rackAfter: bar.input.sword || 0, queue: bar.queue.length };

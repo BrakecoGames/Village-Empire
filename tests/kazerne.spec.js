@@ -69,13 +69,13 @@ test.describe('Kazerne en soldaten', () => {
       const ws = T.place('weaponsmith', [hq.cx - 4, hq.cz + 4], 3);
       T.place('warehouse', [hq.cx + 2, hq.cz + 6], 3);
       g.addGoods('plank', 40); g.addGoods('ironbar', 16); g.gold = 1000;
-      // eerst trainingsuitrusting, daarna zwaarden: alles komt uit de wapensmederij (niets uit de opslag)
-      const noWeapons = VE.WEAPONS.concat(['gear']).every(r => g.avail(r) === 0);
-      g.setRecipe(ws, 'gear');
+      // zwaarden: alles komt uit de wapensmederij (niets uit de opslag); trainingsuitrusting bestaat niet meer
+      const noWeapons = VE.WEAPONS.every(r => g.avail(r) === 0) && !VE.RES.gear && !VE.WEAPON_RECIPES.gear;
+      g.setRecipe(ws, 'sword');
       const pop0 = g.settlers.length, gold0 = g.gold;
       const q = g.queueTraining(bar, 'swordsman', 2);
       const goldPaid = gold0 - g.gold;
-      let carriedWeapon = 0, carriedGear = 0, trainingSeen = 0, weaponInHand = 0, waitSeen = 0, levelSwitched = false, maxRack = 0, visibleOk = true, act = {};
+      let carriedWeapon = 0, trainingSeen = 0, weaponInHand = 0, waitSeen = 0, maxRack = 0, visibleOk = true, act = {};
       const seenCarry = new Set();
       T.run(260, () => {
         for (const s of g.settlers) {
@@ -83,13 +83,12 @@ test.describe('Kazerne en soldaten', () => {
           if (t && t.dst === bar && t.picked && !seenCarry.has(s.id + ':' + t.res + ':' + Math.round(g.time))) {
             seenCarry.add(s.id + ':' + t.res + ':' + Math.round(g.time));
           }
-          if (t && t.dst === bar && t.picked && t.src === ws) { if (t.res === 'sword') carriedWeapon = 1; if (t.res === 'gear') carriedGear = 1; }
+          if (t && t.dst === bar && t.picked && t.src === ws) { if (t.res === 'sword') carriedWeapon = 1; }
           if (s.mode === 'train') {
             if (s.entry && s.entry.st === 'wait') waitSeen++;
             if (s.entry && s.entry.st === 'train') { trainingSeen++; if (s.weapon === 'sword') weaponInHand++; act[s.act] = 1; }
           }
         }
-        if (!levelSwitched && (g.stats.produced.gear || 0) >= 2) { g.setRecipe(ws, 'sword'); levelSwitched = true; }
         // zichtbare wapens in de rekken = echte voorraad in de kazerne
         if (Math.round(g.time * 10) % 20 === 0) {
           g.piles.update(g);
@@ -101,20 +100,19 @@ test.describe('Kazerne en soldaten', () => {
       });
       const sol = g.soldiers();
       return {
-        q, goldPaid, noWeapons, carriedWeapon, carriedGear, trainingSeen, weaponInHand, waitSeen, act: Object.keys(act), visibleOk, maxRack,
+        q, goldPaid, noWeapons, carriedWeapon, trainingSeen, weaponInHand, waitSeen, act: Object.keys(act), visibleOk, maxRack,
         soldiers: sol.length, types: sol.map(s => s.sol.t), pop0, pop1: g.settlers.length, queueLeft: bar.queue.length,
         stats: sol[0] && { hp: sol[0].sol.hp, spd: sol[0].spd, weapon: sol[0].weapon }, trained: g.stats.trained,
-        producedSword: g.stats.produced.sword || 0, producedGear: g.stats.produced.gear || 0
+        producedSword: g.stats.produced.sword || 0, needs: g.trainNeeds('swordsman')
       };
     });
     console.log('keten', JSON.stringify(r));
     expect(r.noWeapons).toBe(true);
     expect(r.q).toBe(2);
     expect(r.goldPaid).toBe(2 * 12);
-    expect(r.producedGear).toBeGreaterThanOrEqual(2);
+    expect(r.needs).toEqual({ sword: 1 });              // alleen een wapen, geen trainingsuitrusting
     expect(r.producedSword).toBeGreaterThanOrEqual(2);
-    expect(r.carriedGear).toBe(1);                       // dragers brachten uitrusting uit de wapensmederij
-    expect(r.carriedWeapon).toBe(1);                     // en zwaarden
+    expect(r.carriedWeapon).toBe(1);                     // dragers brachten zwaarden uit de wapensmederij
     expect(r.trainingSeen).toBeGreaterThan(0);
     expect(r.weaponInHand).toBe(r.trainingSeen);         // oefent met het echte zwaard
     expect(r.act).toEqual(['slash']);
@@ -210,7 +208,7 @@ test.describe('Kazerne en soldaten', () => {
       const bar = T.place('barracks', [hq.cx + 5, hq.cz + 3], 4);
       T.place('warehouse', [hq.cx + 2, hq.cz + 6], 3);
       g.gold = 2000;
-      for (const w of VE.WEAPONS) g.addGoods(w, 2); g.addGoods('gear', 20);
+      for (const w of VE.WEAPONS) g.addGoods(w, 2);
       for (const t of VE.SOLDIER_ORDER) g.queueTraining(bar, t, 1);
       const acts = {}, spots = {}; let arrows = 0, maxActive = 0;
       VE.bus.on('arrow', () => arrows++);
@@ -285,7 +283,7 @@ test.describe('Kazerne en soldaten', () => {
       const VE = window.VE, g = VE.game, T = window.T, hq = g.hq;
       window._bar = T.place('barracks', [hq.cx + 5, hq.cz + 3], 4);
       T.place('warehouse', [hq.cx + 2, hq.cz + 6], 3);
-      g.gold = 500; g.addGoods('bow', 3); g.addGoods('gear', 10);
+      g.gold = 500; g.addGoods('bow', 3);
       T.look(window._bar, 9, 0.9, 0.3);
       VE.ui.select(window._bar);
     });
@@ -305,8 +303,8 @@ test.describe('Kazerne en soldaten', () => {
     await page.evaluate(() => window.T.run(14));
     await expect(panel.locator('[data-qp]').first()).toBeVisible();
     // wapenrek en stapel: zichtbaar = voorraad in de kazerne
-    const vis = await page.evaluate(() => { const g = window.VE.game, b = window._bar; g.piles.update(g); const c = r => { const m = g.piles.meshes[r], a = m.instanceMatrix.array; let n = 0; for (let i = 0; i < m.count; i++) if (Math.abs(a[i * 16 + 12] - b.cx) < 1 && Math.abs(a[i * 16 + 14] - b.cz) < 1) n++; return n; }; return { bow: c('bow'), gear: c('gear'), inBow: b.input.bow || 0, inGear: b.input.gear || 0 }; });
-    expect(vis.bow).toBe(vis.inBow); expect(vis.gear).toBe(vis.inGear); expect(vis.inBow).toBeGreaterThan(0);
+    const vis = await page.evaluate(() => { const g = window.VE.game, b = window._bar; g.piles.update(g); const c = r => { const m = g.piles.meshes[r], a = m.instanceMatrix.array; let n = 0; for (let i = 0; i < m.count; i++) if (Math.abs(a[i * 16 + 12] - b.cx) < 1 && Math.abs(a[i * 16 + 14] - b.cz) < 1) n++; return n; }; return { bow: c('bow'), inBow: b.input.bow || 0 }; });
+    expect(vis.bow).toBe(vis.inBow); expect(vis.inBow).toBeGreaterThan(0);
     await expect(panel).toContainText(/needs bows|waiting for a volunteer|carriers bring/);
     const w = await panel.locator('[data-qp]').first().evaluate(el => parseFloat(el.style.width));
     expect(w).toBeGreaterThan(0);
@@ -401,7 +399,7 @@ test.describe('Kazerne en soldaten', () => {
       const VE = window.VE, g = VE.game, T = window.T, hq = g.hq;
       const bar = T.place('barracks', [hq.cx + 5, hq.cz + 3], 4);
       T.place('warehouse', [hq.cx + 2, hq.cz + 6], 3);
-      g.gold = 800; g.addGoods('spear', 4); g.addGoods('dagger', 2); g.addGoods('gear', 10);
+      g.gold = 800; g.addGoods('spear', 4); g.addGoods('dagger', 2);
       g.queueTraining(bar, 'spearman', 2);
       T.run(60);                                          // twee speervechters klaar
       g.queueTraining(bar, 'dagger', 2);
@@ -410,7 +408,7 @@ test.describe('Kazerne en soldaten', () => {
       if (sols.length) g.orderSoldiers(sols.slice(0, 1), sols[0].x + 2, sols[0].z + 1, 'patrol');
       T.run(3);
       const totals = r => T.total(r) + g.soldiers().filter(s => VE.SOLDIERS[s.sol.t].weapon === r).length;
-      const before = { pop: g.settlers.length, sol: g.soldiers().map(s => s.sol.t).sort(), q: bar.queue.map(e => e.t), spear: totals('spear'), dagger: totals('dagger'), gear: T.total('gear'),
+      const before = { pop: g.settlers.length, sol: g.soldiers().map(s => s.sol.t).sort(), q: bar.queue.map(e => e.t), spear: totals('spear'), dagger: totals('dagger'),
         ord: g.soldiers().map(s => s.sol.ord).sort(), gold: g.gold };
       const save = JSON.parse(JSON.stringify(g.serialize()));
       return { before, save, inTraining: bar.queue.filter(e => e.st === 'train').length };
@@ -428,7 +426,7 @@ test.describe('Kazerne en soldaten', () => {
       const bar = g.buildings.find(b => b.type === 'barracks');
       const T = window.T;
       const totals = r => T.total(r) + g.soldiers().filter(s => VE.SOLDIERS[s.sol.t].weapon === r).length;
-      const res = { pop: g.settlers.length, sol: g.soldiers().map(s => s.sol.t).sort(), q: bar.queue.map(e => e.t), spear: totals('spear'), dagger: totals('dagger'), gear: T.total('gear'),
+      const res = { pop: g.settlers.length, sol: g.soldiers().map(s => s.sol.t).sort(), q: bar.queue.map(e => e.t), spear: totals('spear'), dagger: totals('dagger'),
         ord: g.soldiers().map(s => s.sol.ord).sort(), gold: g.gold };
       // na het laden gaat de training gewoon verder
       for (let t = 0; t < 90; t += 0.1) { g.arriveT = 1e9; g.update(0.1); }
@@ -448,7 +446,6 @@ test.describe('Kazerne en soldaten', () => {
     expect(after.q).toEqual(r.before.q);
     expect(after.spear).toBe(r.before.spear);
     expect(after.dagger).toBe(r.before.dagger);
-    expect(after.gear).toBe(r.before.gear);
     expect(after.gold).toBe(r.before.gold);
     expect(after.solLater).toBe(4);
     expect(after.qLater).toBe(0);

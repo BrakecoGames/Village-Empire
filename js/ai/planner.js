@@ -140,15 +140,15 @@
     /* instellingen van gebouwen: smid, markt, opdrachten */
     manage(g, pid, st, L) {
       const me = g.players[pid];
-      // smid: maakt wat de wachtrij van de kazerne mist (uitrusting of het wapen), anders afwisselend voorraad.
+      // smid: maakt het wapen dat de wachtrij van de kazerne mist, anders afwisselend voorraad.
       // Nooit midden in een partij wisselen en hooguit eens per 20 s (anders gaat het ijzer heen en weer).
       const bar = g.buildings.find(x => x.alive && x.built && x.owner === pid && x.def.barracks);
       const have = r => (bar ? (bar.input[r] || 0) + (bar.incoming[r] || 0) : 0) + g.as(pid, () => g.avail(r));
       const need = {};
       if (bar) for (const e of bar.queue || []) if (e.st !== 'train') { const n = g.trainNeeds(e.t); for (const r in n) need[r] = (need[r] || 0) + n[r]; }
       let want = null;
-      for (const r of ['gear'].concat(Object.keys(need).filter(r => r !== 'gear'))) if ((need[r] || 0) > have(r)) { want = r; break; }
-      if (!want) { const w = VE.SOLDIERS[L.mix[(st.trained || 0) % L.mix.length]].weapon; want = have('gear') < 4 ? 'gear' : have(w) < 3 ? w : null; }
+      for (const r of Object.keys(need)) if (need[r] > have(r)) { want = r; break; }
+      if (!want) { const w = VE.SOLDIERS[L.mix[(st.trained || 0) % L.mix.length]].weapon; want = have(w) < 3 ? w : null; }
       for (const b of g.buildings) {
         if (!b.alive || !b.built || b.owner !== pid || b.type !== 'weaponsmith' || !want || b.recipe === want || b.working) continue;
         if (g.time - (st.smithT || -99) < 20) continue;

@@ -1,14 +1,13 @@
 /* Village Empire — © 2026 Brakeco Games. All rights reserved.
    Kazerne en soldaten.
 
-   Keten: wapensmederij (wapens + trainingsuitrusting) → dragers → kazerne → rekruut → soldaat.
+   Keten: wapensmederij (wapens) → dragers → kazerne → rekruut → soldaat.
    - De speler zet soldaten in de wachtrij van een kazerne (type en aantal). Het goud gaat er direct af;
      bij afbreken komt het terug.
-   - Dragers brengen per wachtende rekruut één wapen en de trainingsuitrusting (VE.SOLDIERS[t].gear) uit de
+   - Dragers brengen per wachtende rekruut één wapen uit de
      wapensmederij of een Storehouse. Alles wat er ligt, staat zichtbaar in de wapenrekken en op de stapel.
-   - Een vrije dorpeling loopt naar de kazerne zodra de materialen er liggen of onderweg zijn, gaat bij een
-     oefenplek staan (pop, schietschijf of oefenveld) en begint pas als het wapen en de uitrusting er echt
-     zijn. Dan oefent hij met het echte wapen tot de trainingstijd om is.
+   - Een vrije dorpeling loopt naar de kazerne zodra het wapen er ligt of onderweg is, gaat bij een
+     oefenplek staan (pop, schietschijf of oefenveld) en begint pas als het wapen er echt is. Dan oefent hij met het echte wapen tot de trainingstijd om is.
    - Daarna is hij een soldaat: dezelfde bewoner (de bevolking groeit niet), met eigen uitrusting en
      eigenschappen. Soldaten zijn te selecteren en te sturen: verplaatsen, wachten of patrouilleren.
    Gevechten zelf bestaan nog niet; VE.soldierDamage (config.js), hp en bereik zijn de basis daarvoor. */
@@ -20,8 +19,8 @@
   const sfx = (n, x, z) => emit('sfx', { n: n, x: x, z: z });
   const QUEUE_MAX = 30;
   const KEEP_FREE = 3;          // zoveel vrije dorpelingen blijven altijd over voor het dragen
-  const STOCK_CAP = 12;         // max. per goed in de kazerne (2 rekken × 6 wapens; uitrusting op de stapel)
-  const RACK_TOTAL = 12, RESERVE_W = 6, RESERVE_GEAR = 6;   // voorraad zonder wachtrij: wapens in de rekken, uitrusting
+  const STOCK_CAP = 12;         // max. per goed in de kazerne (2 rekken × 6 wapens)
+  const RACK_TOTAL = 12, RESERVE_W = 6;   // voorraad zonder wachtrij: wapens in de rekken
   /* oefening per type: animatieclip (settler.glb) en ritme (s) — zie ACT_PERIOD in settler-glb.js */
   VE.DRILL_ACT = { swordsman: 'slash', axeman: 'cleave', dagger: 'stab', spearman: 'thrust', archer: 'shoot', crossbowman: 'xbow' };
   VE.DRILL_PERIOD = { slash: 0.9, cleave: 1.35, stab: 0.5, thrust: 1.05, shoot: 1.9, xbow: 2.6 };
@@ -42,7 +41,7 @@
   };
   P.queueOf = function (b) { return b.queue || (b.queue = []); };
   /* wat één rekruut van type t nodig heeft */
-  P.trainNeeds = function (t) { const S = SOL[t], n = {}; n[S.weapon] = 1; if (S.gear) n.gear = S.gear; return n; };
+  P.trainNeeds = function (t) { const n = {}; n[SOL[t].weapon] = 1; return n; };
   /* welke wachtende rekruten hun materialen al hebben (in de kazerne of onderweg), in volgorde van de wachtrij */
   P.barracksPlan = function (b) {
     const pool = {}, Q = this.queueOf(b);
@@ -63,13 +62,13 @@
     for (const e of this.queueOf(b)) if (e.st !== 'train') need += this.trainNeeds(e.t)[r] || 0;
     const have = (b.input[r] || 0) + (b.incoming[r] || 0);
     // vaste voorraad, ook zonder wachtrij: wapens in de rekken (max. RESERVE_W per soort, samen niet meer dan
-    // in de rekken past) en een stapel trainingsuitrusting. Zo heeft wat de wapensmederij maakt altijd een
+    // in de rekken past). Zo heeft wat de wapensmederij maakt altijd een
     // bestemming en raakt zijn eigen opslag niet vol.
     let keep = 0;
     if (VE.RES[r].weapon) {
       let all = 0; for (const w of VE.WEAPONS) all += (b.input[w] || 0) + (b.incoming[w] || 0);
       keep = Math.min(RESERVE_W, have + Math.max(0, RACK_TOTAL - all));
-    } else if (r === 'gear') keep = RESERVE_GEAR;
+    }
     return Math.max(Math.min(need, STOCK_CAP), keep) - have;
   };
   /* in de wachtrij zetten: n soldaten van type t (goud direct betaald) */

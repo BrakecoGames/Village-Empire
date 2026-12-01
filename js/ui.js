@@ -568,9 +568,10 @@
         if (d.inp) { const R = g.rcp(b); h += '<div class="ip-row"><b>Input</b>'; for (const r in R.inp) h += '<span class="cost">' + VE.icon(r, 15) + (b.input[r] || 0) + '/' + g.cap(b) + '</span>'; h += '</div>'; }
         const outs = Object.keys(b.output).filter(r => b.output[r] > 0);
         if (d.out || outs.length) {
-          const full = g.outTotal(b) >= VE.LOCAL_CAP;
+          // de limiet geldt per product: toon die van het product dat hij nu maakt
+          const mo = g.mainOut(b), mn = mo ? (b.output[mo] || 0) : g.outTotal(b), full = mn >= VE.LOCAL_CAP;
           h += '<div class="ip-row"><b>Stock here</b>'; for (const r of outs) h += '<span class="cost">' + VE.icon(r, 15) + b.output[r] + '</span>'; if (!outs.length) h += '<span class="dim">—</span>';
-          h += '<span class="' + (full ? 'short' : 'dim') + '">' + g.outTotal(b) + '/' + VE.LOCAL_CAP + (full ? ' full' : '') + '</span></div>';
+          h += '<span class="' + (full ? 'short' : 'dim') + '">' + (mo && outs.length > 1 ? VE.icon(mo, 13) : '') + mn + '/' + VE.LOCAL_CAP + (full ? ' full' : '') + '</span></div>';
         }
         if (d.housing) h += '<div class="ip-row"><b>Homes</b> ' + (d.housing + (d.levelHousing || 0) * (b.level - 1)) + ' settlers</div>';
         if (d.gather === 'field') h += '<div class="ip-row"><b>Fields</b> ' + b.fields.filter(f => !f.dead).length + '/' + (d.maxFields + 2 * (b.level - 1)) + '</div>';
@@ -802,7 +803,7 @@
         '<p>🔗 <b>Production chains</b>: trees ➜ logs ➜ planks · wheat ➜ flour ➜ bread · grapes ➜ wine · game ➜ meat · ore + coal ➜ metal bars.</p>' +
         '<p>🦌 <b>Hunters</b> sneak up on rabbits, roe, deer and wild boar. They always leave enough animals to breed, so game recovers over time.</p>' +
         '<p>⛏️ <b>Mines</b> can only be built on the mountain, above a deposit of their ore: coal, iron, copper or gold. The ore lies underground: while you place a mine, or with <b>🔍 Survey</b> in the Mining tab, coloured stripes show what lies below explored mountains (grey = nothing found). A <b>Smelter</b> turns ore and coal into bars.</p>' +
-        '<p>🛡️ <b>Barracks</b>: choose which soldiers to train and how many. Carriers bring a weapon from the Weaponsmith or a Storehouse, plus <b>training gear</b> (also made by the Weaponsmith). A free settler walks over, practises on dummies, targets or the spear post, and becomes a soldier: your population stays the same. Tap a soldier to select it (double-tap: all of that type, ⚔️: all soldiers, shift-drag or <b>Drag to select</b>: a box), then tap the ground to send them there, or choose <b>Patrol</b>.</p>' +
+        '<p>🛡️ <b>Barracks</b>: choose which soldiers to train and how many. Carriers bring a weapon from the Weaponsmith or a Storehouse. A free settler walks over, practises on dummies, targets or the spear post, and becomes a soldier: your population stays the same. Tap a soldier to select it (double-tap: all of that type, ⚔️: all soldiers, shift-drag or <b>Drag to select</b>: a box), then tap the ground to send them there, or choose <b>Patrol</b>.</p>' +
         '<p>👥 <b>Cottages</b> give room for new settlers. They arrive much faster when you have bread, fish or meat.</p>' +
         '<p>⚖️ <b>Marketplace</b>: choose which goods to sell for gold. Gold buys upgrades and watchtowers.</p>' +
         '<p>📜 Complete the <b>Village Charter</b> to rise in rank and unlock new buildings.</p>' +

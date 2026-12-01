@@ -890,8 +890,8 @@
   VE.toolGeo = function (kind) {
     const m = new VE.Model(30);
     const handle = (len) => m.box(0.014, len, 0.014, 0xb08050, { y: -0.03, j: 0.05 });
-    if (kind === 'axe') { handle(0.18); m.box(0.055, 0.045, 0.012, 0x9aa0a6, { x: 0.025, y: 0.12 }); }
-    else if (kind === 'hammer') { handle(0.15); m.box(0.06, 0.035, 0.035, 0x6a6e74, { y: 0.11 }); }
+    if (kind === 'axe') { handle(0.18); m.box(0.012, 0.045, 0.055, 0x9aa0a6, { z: 0.025, y: 0.12 }); }   // blad in het slagvlak, snede naar voren (+z, zoals de schoffel)
+    else if (kind === 'hammer') { handle(0.15); m.box(0.035, 0.035, 0.06, 0x6a6e74, { y: 0.11 }); }   // kop in het slagvlak (y/z), net als de houweel
     else if (kind === 'pick') {
       // Curved pickaxe head in the swing plane (y/z): an arch of steel segments with pointed tips
       handle(0.18);

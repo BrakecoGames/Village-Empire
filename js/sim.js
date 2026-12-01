@@ -290,11 +290,16 @@
     walkSpeed() { return 1.15 * (1 + 0.12 * this.upg.boots); }
     cap(b) { return 4 + 2 * (b.level - 1); }               // invoervoorraad van een werkplaats
     outTotal(b) { let n = 0; for (const r in b.output) n += b.output[r]; return n; }
-    /* lokale opslag van een producent: max. VE.LOCAL_CAP stuks. Past `add` er niet meer bij, dan stopt hij. */
-    outFull(b, add) { return this.outTotal(b) + (add || 1) > VE.LOCAL_CAP; }
+    /* product dat een producent nu maakt (bij een werkplaats: het gekozen recept) */
+    mainOut(b) { const o = (this.rcp(b) || b.def).out; return !o ? null : typeof o === 'string' ? o : Object.keys(o)[0]; }   // d.out: 'log' of { gunpowder: 2 }
+    /* lokale opslag van een producent: max. VE.LOCAL_CAP stuks per product. Past `add` er niet meer bij, dan
+       stopt hij. Per product, zodat restjes van een vorig recept (bv. ijzer na een wissel naar bogen) of een
+       ander product de productie nooit kunnen blokkeren: met twee producten ligt er hooguit 2 × 6. */
+    outFull(b, add, r) { r = r || this.mainOut(b); return (r ? (b.output[r] || 0) : this.outTotal(b)) + (add || 1) > VE.LOCAL_CAP; }
     fullStatus(b, r) {
+      r = r || this.mainOut(b);
       const st = r && this.depotFor(r, b.dx, b.dz, null, true);
-      return 'Storage full (' + this.outTotal(b) + '/' + VE.LOCAL_CAP + '): ' + (st || !r ? 'waiting for carriers' : 'build a Storehouse that keeps ' + VE.RES[r].name.toLowerCase());
+      return 'Storage full (' + (r ? (b.output[r] || 0) : this.outTotal(b)) + '/' + VE.LOCAL_CAP + '): ' + (st || !r ? 'waiting for carriers' : 'build a Storehouse that keeps ' + VE.RES[r].name.toLowerCase());
     }
 
     /* ---------- opslag ---------- */
@@ -1729,10 +1734,11 @@
         if (bs.l > 1) { b.level = bs.l; this.makeMesh(b); }
         if (!b.built) { b.delivered = bs.d || {}; b.used = bs.u || 0; b.mesh.scale.y = 0.03 + 0.97 * (b.total ? b.used / b.total : 0); }
         b.input = bs.inp || {}; b.output = bs.out || {}; if (bs.sell) b.sell = bs.sell; if (bs.keep !== undefined) b.keep = bs.keep; if (bs.feed === 0) b.feed = false;
+        for (const o of [b.input, b.output]) for (const r in o) if (!VE.RES[r]) delete o[r];   // verdwenen goederen (training gear, 1.14.3)
         if (bs.rc && b.def.recipes && b.def.recipes[bs.rc]) b.recipe = bs.rc;
         if (b.store && bs.st && (sv.v || 1) >= 2) for (const r in bs.st) if (VE.RES[r] && bs.st[r] > 0) b.store[r] = bs.st[r];
         if (b.accept && !bs.ac) for (const r of VE.RES_ORDER) b.accept[r] = true;      // oude save: alles
-        if (b.accept && bs.ac) for (const r of VE.RES_ORDER) b.accept[r] = bs.ac.indexOf(r) >= 0 || ((sv.v || 1) < 3 && VE.RES[r].weapon === true) || ((sv.v || 1) < 4 && r === 'gear');
+        if (b.accept && bs.ac) for (const r of VE.RES_ORDER) b.accept[r] = bs.ac.indexOf(r) >= 0 || ((sv.v || 1) < 3 && VE.RES[r].weapon === true);
         if (bs.up && b.built && bs.up.l > b.level) {                   // lopende upgrade (bouwplaats) gaat gewoon verder
           const c = {}; let total = 0; for (const r in bs.up.c) if (VE.RES[r] && bs.up.c[r] > 0) { c[r] = bs.up.c[r]; total += c[r]; }
           b.up = { lvl: bs.up.l, cost: c, gold: bs.up.g || 0, delivered: Object.assign({}, bs.up.d || {}), incoming: {}, used: Math.min(bs.up.u || 0, total), total: total };

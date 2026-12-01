@@ -161,10 +161,11 @@ def tower():
 def build(lvl):
     earth_base(1.92, 1.92, top=0.04, clumps=18, pebbles=8, flowers=4, keep_clear=[(GATE[0] - 0.05, GATE[1] + 0.05, 0.8, 1.0)])
     # oefenterrein: aangestampt zand met wat sporen
-    box(1.78, 0.008, 1.22, "Sand", pos=(0.0, 0.036, 0.32))
+    # bovenkant 0.05: boven de aarde van earth_base (0.044), anders flikkert het (z-fighting)
+    box(1.78, 0.01, 1.22, "Sand", pos=(0.0, 0.04, 0.32))
     for _ in range(9):
         box(rnd.uniform(0.06, 0.16), 0.004, rnd.uniform(0.04, 0.08), "SandD",
-            pos=(rnd.uniform(-0.6, 0.6), 0.044, rnd.uniform(-0.15, 0.85)), rot=(0, rnd.uniform(0, 3.1), 0))
+            pos=(rnd.uniform(-0.6, 0.6), 0.05, rnd.uniform(-0.15, 0.85)), rot=(0, rnd.uniform(0, 3.1), 0))
     h, smoke = hall(lvl)
     # omheining met poort
     palisade((-0.93, -0.33), (-0.93, 0.93), 6)

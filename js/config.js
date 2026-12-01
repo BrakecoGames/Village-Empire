@@ -27,15 +27,14 @@
     dagger: { name: 'Daggers', price: 15, rank: 2, weapon: true, tip: 'A small iron dagger. Cheap to forge, easy to trade.' },
     bow: { name: 'Bows', price: 14, rank: 2, weapon: true, tip: 'A longbow carved from wood. Needs no iron.' },
     crossbow: { name: 'Crossbows', price: 32, rank: 2, weapon: true, tip: 'A wooden crossbow with an iron bow. Stored for the defence of the village.' },
-    // trainingsuitrusting: oefenzwaarden, gewatteerde schilden en stompe pijlen voor de kazerne
-    gear: { name: 'Training Gear', price: 8, rank: 2, tip: 'Wooden practice swords, padded shields and blunt arrows from the Weaponsmith. Recruits use it up while they train at the Barracks.' },
+    // (trainingsuitrusting 'gear' is in 1.14.3 verwijderd: rekruten hebben alleen een wapen nodig; oude saves laten het vallen)
     // vulkaan: zwavel (alleen rond de vulkaan) en buskruit (voorbereid voor kanonnen en artillerie; die bestaan nog niet)
     sulfur: { name: 'Sulfur', price: 7, rank: 2, tip: 'Yellow crystals dug from the vents on the slopes of the volcano. Needed for gunpowder.' },
     gunpowder: { name: 'Gunpowder', price: 12, rank: 3, future: true, tip: 'Black powder in small kegs from the Gunpowder Workshop. Kept for the cannons and artillery of the future, and a valuable trade good.' }
   };
   VE.RES_ORDER = ['log', 'stone', 'plank', 'grain', 'flour', 'bread', 'fish', 'grape', 'wine',
     'meat', 'coal', 'ironore', 'copperore', 'goldore', 'ironbar', 'copperbar', 'goldbar',
-    'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'gear', 'sulfur', 'gunpowder'];
+    'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'sulfur', 'gunpowder'];
   /* Buskruit: voorbereid voor toekomstige militaire uitbreidingen. Nog niets verbruikt het; deze lijst zegt
      waarvoor het later dient (zodat opslag, handel en saves er nu al rekening mee houden). */
   VE.FUTURE_USES = { gunpowder: ['cannon', 'mortar', 'artillery', 'siege'] };
@@ -43,7 +42,7 @@
   /* voedsel waarmee nieuwe bewoners sneller komen (in deze volgorde gebruikt) */
   VE.FOOD = ['bread', 'fish', 'meat'];
 
-  /* Opslag. Producenten houden hun eigen product bij zich, maximaal LOCAL_CAP stuks: daarna stopt de
+  /* Opslag. Producenten houden hun eigen product bij zich, maximaal LOCAL_CAP stuks per product: daarna stopt de
      productie tot dragers het ophalen. Grotere voorraden liggen in Storehouses (STORE_CAP per level,
      gedeeld over alle goederen die de speler aanvinkt). De startvoorraad ligt op een stapel naast het
      dorpshuis en wordt nooit aangevuld. */
@@ -74,11 +73,10 @@
     battleaxe: { name: 'Battle axes', inp: { ironbar: 2, plank: 2 }, out: { battleaxe: 1 }, time: 14 },
     dagger: { name: 'Daggers', inp: { ironbar: 1 }, out: { dagger: 1 }, time: 8 },
     bow: { name: 'Bows', inp: { plank: 3 }, out: { bow: 1 }, time: 10 },
-    crossbow: { name: 'Crossbows', inp: { plank: 2, ironbar: 1 }, out: { crossbow: 1 }, time: 14 },
-    gear: { name: 'Training gear', inp: { plank: 2 }, out: { gear: 2 }, time: 9 }
+    crossbow: { name: 'Crossbows', inp: { plank: 2, ironbar: 1 }, out: { crossbow: 1 }, time: 14 }
   };
 
-  /* Soldaten (zie js/military.js). Elk type traint met één wapen uit de wapensmederij plus trainingsuitrusting.
+  /* Soldaten (zie js/military.js). Elk type traint met één wapen uit de wapensmederij.
      hp: gezondheid · atk: schade per slag/schot · rate: slagen per seconde · range: bereik (tegels) ·
      def: verdediging (trekt schade af) · speed: loopsnelheid (× een gewone bewoner) · time: trainingstijd (s).
      strong: tegen dit type 50% extra schade, pierce: deel van de verdediging dat genegeerd wordt. Kringloop zonder winnaar:
@@ -86,17 +84,17 @@
      Balans: zware melee (bijl, zwaard) hebben veel leven, afstand (boog, kruisboog) is kwetsbaar maar raakt
      van ver, de dolk is snel en goedkoop maar breekbaar, de speer houdt met zijn bereik de bijl op afstand. */
   VE.SOLDIERS = {
-    swordsman: { name: 'Swordsman', icon: '🗡️', weapon: 'sword', gear: 1, gold: 12, time: 34, hp: 120, atk: 13, rate: 1.0, range: 0.6, def: 8, speed: 1.0, strong: 'spearman', drill: 'dummy',
+    swordsman: { name: 'Swordsman', icon: '🗡️', weapon: 'sword', gold: 12, time: 34, hp: 120, atk: 13, rate: 1.0, range: 0.6, def: 8, speed: 1.0, strong: 'spearman', drill: 'dummy',
       tip: 'Sword and round shield. Sturdy all-rounder with the best armour; slips past spear points. Beware of axes.' },
-    archer: { name: 'Archer', icon: '🏹', weapon: 'bow', gear: 2, gold: 8, time: 30, hp: 75, atk: 10, rate: 0.9, range: 6, def: 2, speed: 1.08, strong: 'dagger', drill: 'target',
+    archer: { name: 'Archer', icon: '🏹', weapon: 'bow', gold: 8, time: 30, hp: 75, atk: 10, rate: 0.9, range: 6, def: 2, speed: 1.08, strong: 'dagger', drill: 'target',
       tip: 'Longbow. Shoots from far away and moves quickly, but cannot take many hits. Strong against lightly armoured dagger fighters.' },
-    spearman: { name: 'Spearman', icon: '🔱', weapon: 'spear', gear: 1, gold: 10, time: 28, hp: 115, atk: 11, rate: 0.95, range: 1.2, def: 6, speed: 0.96, strong: 'axeman', drill: 'drill',
+    spearman: { name: 'Spearman', icon: '🔱', weapon: 'spear', gold: 10, time: 28, hp: 115, atk: 11, rate: 0.95, range: 1.2, def: 6, speed: 0.96, strong: 'axeman', drill: 'drill',
       tip: 'Long spear and kite shield. Keeps heavy axemen at a distance with its reach.' },
-    dagger: { name: 'Dagger Fighter', icon: '🔪', weapon: 'dagger', gear: 1, gold: 6, time: 22, hp: 75, atk: 7, rate: 2.2, range: 0.45, def: 3, speed: 1.3, strong: 'crossbowman', drill: 'dummy',
+    dagger: { name: 'Dagger Fighter', icon: '🔪', weapon: 'dagger', gold: 6, time: 22, hp: 75, atk: 7, rate: 2.2, range: 0.45, def: 3, speed: 1.3, strong: 'crossbowman', drill: 'dummy',
       tip: 'Two quick daggers and light leather. The fastest soldier: rushes slow-loading crossbowmen, but fragile.' },
-    axeman: { name: 'Axeman', icon: '🪓', weapon: 'battleaxe', gear: 1, gold: 12, time: 32, hp: 135, atk: 21, rate: 0.62, range: 0.7, def: 4, speed: 0.9, strong: 'swordsman', drill: 'dummy',
+    axeman: { name: 'Axeman', icon: '🪓', weapon: 'battleaxe', gold: 12, time: 32, hp: 135, atk: 21, rate: 0.62, range: 0.7, def: 4, speed: 0.9, strong: 'swordsman', drill: 'dummy',
       tip: 'Heavy two-handed battle axe. Slow, mighty blows that split shields; little armour.' },
-    crossbowman: { name: 'Crossbowman', icon: '🎯', weapon: 'crossbow', gear: 2, gold: 12, time: 32, hp: 85, atk: 22, rate: 0.4, range: 7, def: 5, speed: 0.86, pierce: 0.6, strong: 'archer', drill: 'target',
+    crossbowman: { name: 'Crossbowman', icon: '🎯', weapon: 'crossbow', gold: 12, time: 32, hp: 85, atk: 22, rate: 0.4, range: 7, def: 5, speed: 0.86, pierce: 0.6, strong: 'archer', drill: 'target',
       tip: 'Crossbow with a long reload. The longest range; outranges archers, and bolts pierce armour.' }
   };
   VE.SOLDIER_ORDER = ['swordsman', 'archer', 'spearman', 'dagger', 'axeman', 'crossbowman'];
@@ -180,10 +178,6 @@
     // de gele kristallen los en draagt ze terug (zichtbaar, aan de oppervlakte).
     sulfurmine: { name: 'Sulfur Mine', icon: '🌋', cat: 'metal', rank: 2, cost: { plank: 6, stone: 4 }, worker: 'miner', gather: 'ore', ore: 6, mountain: true, surface: true, radius: 3.4, out: 'sulfur', time: 5.0, tool: 'pick',
       desc: 'Digs yellow sulfur from the vents on the volcano. Build it on the slope of the volcano, next to a sulfur deposit. The vents slowly fill up again.' },
-    // buskruitwerkplaats: zwavel + steenkool (houtskool) + hout → buskruit (abstract spelrecept)
-    powdermill: { name: 'Gunpowder Workshop', icon: '🧨', cat: 'military', rank: 3, cost: { plank: 6, stone: 8, ironbar: 2 }, worker: 'smelter',
-      inp: { sulfur: 1, coal: 1, log: 1 }, out: { gunpowder: 2 }, time: 9,
-      desc: 'Grinds sulfur, coal and wood in a stamping mill into gunpowder. Stored for the cannons and artillery of the future.' },
     coalmine: { name: 'Coal Mine', icon: '⚫', cat: 'metal', rank: 2, cost: { plank: 5, stone: 2 }, worker: 'miner', gather: 'ore', ore: 1, mountain: true, radius: 2.6, out: 'coal', time: 4.4, tool: 'pick',
       desc: 'Digs coal from a deposit deep below the mountain. Build it above a coal deposit (use Survey to find one).' },
     ironmine: { name: 'Iron Mine', icon: '🔩', cat: 'metal', rank: 2, cost: { plank: 5, stone: 3 }, worker: 'miner', gather: 'ore', ore: 2, mountain: true, radius: 2.6, out: 'ironore', time: 5.2, tool: 'pick',
@@ -196,12 +190,16 @@
       inp: VE.RECIPES.ironbar.inp, out: VE.RECIPES.ironbar.out, time: VE.RECIPES.ironbar.time, smoke: true,
       desc: 'Melts ore with coal into metal bars. Choose which metal it makes.' },
     // wapensmederij: de smid smeedt het gekozen wapen aan het aambeeld (iron bars + planks)
-    weaponsmith: { name: 'Weaponsmith', icon: '⚔️', cat: 'metal', rank: 2, cost: { plank: 6, stone: 6, ironbar: 1 }, worker: 'blacksmith', recipes: VE.WEAPON_RECIPES, recipe: 'sword',
+    weaponsmith: { name: 'Weaponsmith', icon: '⚔️', cat: 'military', rank: 2, cost: { plank: 6, stone: 6, ironbar: 1 }, worker: 'blacksmith', recipes: VE.WEAPON_RECIPES, recipe: 'sword',
       inp: VE.WEAPON_RECIPES.sword.inp, out: VE.WEAPON_RECIPES.sword.out, time: VE.WEAPON_RECIPES.sword.time, smoke: true, forge: true,
-      desc: 'A smith forges swords, spears, battle axes, daggers, bows, crossbows and training gear from iron bars and planks. Choose what it makes. Weapons go to the Barracks or into storage.' },
-    // kazerne: dorpelingen trainen hier tot soldaat (wapen + trainingsuitrusting, zie VE.SOLDIERS en js/military.js)
+      desc: 'A smith forges swords, spears, battle axes, daggers, bows and crossbows from iron bars and planks. Choose what it makes. Weapons go to the Barracks or into storage.' },
+    // kazerne: dorpelingen trainen hier tot soldaat (alleen een wapen, zie VE.SOLDIERS en js/military.js)
     barracks: { name: 'Barracks', icon: '🛡️', cat: 'military', rank: 2, size: 2, cost: { plank: 10, stone: 10, ironbar: 2 }, barracks: true,
-      desc: 'Settlers train here to become soldiers. Choose which soldiers and how many: carriers bring the weapons and training gear, then volunteers practise on dummies and targets. Your population stays the same.' }
+      desc: 'Settlers train here to become soldiers. Choose which soldiers and how many: carriers bring the weapons, then volunteers practise on dummies and targets. Your population stays the same.' },
+    // buskruitwerkplaats: zwavel + steenkool (houtskool) + hout → buskruit (abstract spelrecept)
+    powdermill: { name: 'Gunpowder Workshop', icon: '🧨', cat: 'military', rank: 3, cost: { plank: 6, stone: 8, ironbar: 2 }, worker: 'smelter',
+      inp: { sulfur: 1, coal: 1, log: 1 }, out: { gunpowder: 2 }, time: 9,
+      desc: 'Grinds sulfur, coal and wood in a stamping mill into gunpowder. Stored for the cannons and artillery of the future.' }
   };
   VE.CATS = [
     { id: 'basic', name: 'Wood & Stone' },

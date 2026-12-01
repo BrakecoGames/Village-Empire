@@ -88,7 +88,7 @@ test.describe('Fundament: spelers, commando\'s, ticks en snapshot', () => {
       a.gold = 500;
       const bp = F.spot(a, 'barracks', [a.hq.cx + 6, a.hq.cz + 6], 4);
       let bar = null; a.issue({ type: 'build', buildingType: 'barracks', i: bp[0], j: bp[1] }, res => { bar = a.bmap[res.buildingId]; });
-      a.as(0, () => { a.addGoods('sword', 3); a.addGoods('gear', 3); a.addGoods('plank', 20); });
+      a.as(0, () => { a.addGoods('sword', 3); a.addGoods('plank', 20); });
       if (bar) { a.complete(bar, true); a.issue({ type: 'trainUnit', buildingId: bar.id, unitType: 'swordsman', count: 2 }); }
       F.ticks(a, 1200);
       const busy = { carry: a.settlers.filter(s => s.mode === 'carry').length, work: a.settlers.filter(s => s.mode === 'work' && s.wstate !== 'inside').length, meal: a.settlers.filter(s => s.meal).length,

@@ -225,7 +225,7 @@
     for (const t of ORDER) if (cnt[t]) h += '<span class="cost" title="' + esc(SOL[t].name) + '">' + VE.icon(SOL[t].weapon, 14) + cnt[t] + '</span>';
     if (cnt.total) h += '<button class="btn small" data-act="armyAll">Select</button>';
     h += '</div><div class="ip-row wrap"><b>Weapons</b>';
-    for (const r of VE.WEAPONS.concat(['gear'])) {
+    for (const r of VE.WEAPONS) {
       const here = b.input[r] || 0, av = g.avail(r);
       h += '<span class="cost' + (here + av ? '' : ' dim') + '" title="' + esc(VE.RES[r].name) + ': ' + av + ' in your village' + (here ? ', ' + here + ' at the barracks' : '') + '">' + VE.icon(r, 15) + av + (here ? '<small class="here">+' + here + '</small>' : '') + '</span>';
     }
@@ -233,7 +233,7 @@
     for (const t of ORDER) {
       const S = SOL[t], q = Q.filter(e => e.t === t).length, ok = g.gold >= S.gold;
       h += '<div class="tcard" title="' + esc(S.tip) + '"><div class="tc-head">' + VE.icon(S.weapon, 22) + '<b>' + esc(S.name) + '</b>' + (q ? '<span class="tq-n">' + q + '</span>' : '') + '</div>' +
-        '<div class="tc-cost">' + VE.icon(S.weapon, 13) + '1 ' + VE.icon('gear', 13) + S.gear + ' <span class="' + (ok ? '' : 'short') + '">' + VE.icon('gold', 13) + S.gold + '</span> · ' + Math.round(S.time) + 's</div>' +
+        '<div class="tc-cost">' + VE.icon(S.weapon, 13) + '1 <span class="' + (ok ? '' : 'short') + '">' + VE.icon('gold', 13) + S.gold + '</span> · ' + Math.round(S.time) + 's</div>' +
         '<div class="sstats mini">' + statRow(S) + '</div>' +
         '<div class="tc-btns"><button class="btn small good" data-act="trainQ" data-arg="' + t + '" data-n="1"' + (ok ? '' : ' disabled') + '>+1</button>' +
         '<button class="btn small" data-act="trainQ" data-arg="' + t + '" data-n="5"' + (g.gold >= S.gold * 5 ? '' : ' disabled') + '>+5</button></div></div>';
@@ -282,7 +282,7 @@
       case 'boxSel': this.boxArm = true; this.toast('⬚ Drag a box around your soldiers'); break;
       case 'armyClear': this.clearArmy(); break;
       case 'armyDismiss':
-        this.openModal('<h2>Dismiss ' + (this.army.size > 1 ? this.army.size + ' soldiers' : 'this soldier') + '?</h2><p>They become ordinary settlers again. Their weapons go back to storage; the training gear is used up.</p>' +
+        this.openModal('<h2>Dismiss ' + (this.army.size > 1 ? this.army.size + ' soldiers' : 'this soldier') + '?</h2><p>They become ordinary settlers again. Their weapons go back to storage.</p>' +
           '<div class="mbtns"><button class="btn" data-act="closeModal">Keep them</button><button class="btn bad" data-act="armyDismissYes">Dismiss</button></div>');
         break;
       case 'armyDismissYes': { const ids = [...this.army].map(s => s.id); this.closeModal(); this.clearArmy(); g.issue({ type: 'dismissUnits', unitIds: ids }, r => { const n = r.dismissed || 0; if (n) { this.toast('Dismissed ' + n + ' soldier' + (n > 1 ? 's' : '')); VE.save(); } }); break; }

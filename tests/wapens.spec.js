@@ -62,7 +62,7 @@ test.describe('Wapensmederij', () => {
       // ander wapen: bogen (alleen planken); bogen mag de Storehouse niet hebben -> blijven bij de smid, max. 6
       g.setRecipe(ws, 'bow');
       let maxOut2 = 0;
-      T.run(200, () => { maxOut2 = Math.max(maxOut2, g.outTotal(ws)); });
+      T.run(200, () => { maxOut2 = Math.max(maxOut2, ws.output.bow || 0); });
       const bowsAtSmith = ws.output.bow || 0, statusFull = ws.status, bowsInStore = st.store.bow || 0;
       // nu bogen aanvinken: dragers brengen ze naar de Storehouse
       g.setAccept(st, 'bow', true);
@@ -87,6 +87,53 @@ test.describe('Wapensmederij', () => {
     expect(r.statusFull).toMatch(/Storage full \(6\/6\)/);
     expect(r.bowsInStore).toBe(0);
     expect(r.bowsAfter).toBeGreaterThan(0);
+    expect(errs(errors)).toEqual([]);
+  });
+
+  test('restjes van een vorig recept blokkeren de productie niet (max. 6 per product); training gear bestaat niet meer', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startNewVillage(page);
+    await setup(page);
+    const r = await page.evaluate(() => {
+      const VE = window.VE, g = VE.game, T = window.T, hq = g.hq;
+      const ws = T.place('weaponsmith', [hq.cx + 4, hq.cz + 3], 3);
+      const st = T.place('warehouse', [hq.cx - 3, hq.cz + 3], 3);
+      g.setAccept(st, '*', false); g.setAccept(st, 'plank', true);      // niemand neemt ijzer of bogen
+      g.addGoods('plank', 40);
+      // situatie uit het spel: 9 ijzer blijft bij de smid liggen na een wissel van recept, daarna bogen (alleen hout)
+      ws.output.ironbar = 9; g.setRecipe(ws, 'bow'); g.sd = true;
+      const p0 = g.stats.produced.bow || 0;
+      let maxBow = 0;
+      T.run(160, () => { maxBow = Math.max(maxBow, ws.output.bow || 0); });
+      const made = (g.stats.produced.bow || 0) - p0;
+      // oude save met training gear: in opslag, invoer, uitvoer en als recept van de smid
+      const sv = JSON.parse(JSON.stringify(g.serialize()));
+      const sws = sv.buildings.find(b => b.t === 'weaponsmith'), sst = sv.buildings.find(b => b.t === 'warehouse');
+      sws.rc = 'gear'; sws.inp = Object.assign(sws.inp || {}, { gear: 2 }); sws.out = Object.assign(sws.out || {}, { gear: 3 });
+      sst.st = Object.assign(sst.st || {}, { gear: 5 }); sst.ac = (sst.ac || []).concat(['gear']);
+      const a = new VE.Game(VE.view.scene); a.init(sv);
+      const ws2 = a.buildings.find(b => b.type === 'weaponsmith'), st2 = a.buildings.find(b => b.type === 'warehouse');
+      const old = { recipe: ws2.recipe, gear: [ws2.input.gear, ws2.output.gear, st2.store.gear, st2.accept.gear].filter(x => x !== undefined), iron: ws2.output.ironbar, stock: a.stock.gear };
+      a.update(0.1); a.dispose();
+      return { made, maxBow, iron: ws.output.ironbar, status: ws.status, recipes: Object.keys(VE.WEAPON_RECIPES), resGear: !!VE.RES.gear, inOrder: VE.RES_ORDER.indexOf('gear'),
+        needs: Object.keys(VE.SOLDIERS).map(t => Object.keys(g.trainNeeds(t)).join()), cat: VE.DEFS.weaponsmith.cat, old };
+    });
+    console.log('restjes:', JSON.stringify(r));
+    expect(r.made, 'bogen gemaakt ondanks 9 ijzer bij de smid').toBeGreaterThanOrEqual(6);
+    expect(r.maxBow).toBe(6);                                    // per product max. 6
+    expect(r.iron).toBe(9);                                      // het ijzer telt daar niet bij mee
+    expect(r.status).toContain("Storage full (6/6)");
+    expect(r.recipes).not.toContain('gear');
+    expect(r.resGear).toBe(false);
+    expect(r.inOrder).toBe(-1);
+    expect(r.needs).toEqual(['sword', 'bow', 'spear', 'dagger', 'battleaxe', 'crossbow']);
+    expect(r.cat).toBe('military');
+    expect(r.old.recipe).toBe('sword');                          // oud recept 'gear' → standaard
+    expect(r.old.gear).toEqual([]);                              // nergens meer training gear
+    expect(r.old.stock).toBeUndefined();
+    expect(r.old.iron).toBe(9);
     expect(errs(errors)).toEqual([]);
   });
 
@@ -184,7 +231,7 @@ test.describe('Wapensmederij', () => {
     });
     // infopaneel: 6 wapens om uit te kiezen
     await page.evaluate(() => window.VE.ui.select(window._ws));
-    await expect(page.locator('#infoPanel .recipes.forge .rcp')).toHaveCount(7);                 // zes wapens + trainingsuitrusting
+    await expect(page.locator('#infoPanel .recipes.forge .rcp')).toHaveCount(6);                 // zes wapens (geen trainingsuitrusting meer)
     await page.locator('#infoPanel [data-act="recipe"][data-arg="crossbow"]').click();
     expect(await page.evaluate(() => window._ws.recipe)).toBe('crossbow');
     await page.locator('#infoPanel [data-act="recipe"][data-arg="sword"]').click();
