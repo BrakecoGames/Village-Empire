@@ -251,4 +251,56 @@ test.describe('Single player tegen AI', () => {
     await shot(page, info.project.name, 'ai-aanval');
     expect(errs(errors)).toEqual([]);
   });
+
+  test('gevechtsknop: verschijnt bij een gevecht, springt met de camera erheen, volgende tik = volgend gevecht', async ({ page }, info) => {
+    test.setTimeout(300_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await page.locator('#btnNew').click();
+    await page.locator('[data-set="opp"] button[data-v="1"]').click();
+    await page.locator('#spStart').click();
+    await page.waitForFunction(() => window.VE.playing === true);
+    await page.waitForTimeout(2000);
+    const btn = page.locator('#btnBattle');
+    // de knop pulseert (beweegt altijd): niet wachten tot hij stilstaat
+    const press = async () => { if (info.project.name === 'mobile') await btn.tap({ force: true }); else await btn.click({ force: true }); await page.waitForTimeout(150); };
+    await expect(btn).toBeHidden();                                         // geen gevecht: geen knop
+    // vijandelijke soldaten bij mijn dorpshuis, camera ver weg
+    const p = await page.evaluate(() => {
+      const VE = window.VE, g = VE.game, ai = g.players.find(p => p.kind === 'ai').id, hm = g.hqOf(g.me), ha = g.hqOf(ai);
+      g.players[ai].ai.t = 1e9;
+      const mk = (pid, x, z) => g.as(pid, () => { const s = g.spawnSettler(); const sp = g.freeSpotNear(x, z, []); s.x = sp[0]; s.z = sp[1]; g.makeSoldier(s, 'swordsman'); s.sol.h = sp; return s; });
+      for (let n = 0; n < 3; n++) mk(ai, hm.cx + 3 + n * 0.4, hm.cz + 3);
+      const c = VE.view.cam; c.focus(ha.cx, ha.cz);
+      return { hm: [hm.cx, hm.cz], ha: [ha.cx, ha.cz], ai };
+    });
+    await expect(btn).toBeVisible({ timeout: 3000 });
+    await expect(btn).toHaveClass(/home/);                                   // bij mijn dorpshuis: sneller knipperen
+    await shot(page, info.project.name, 'gevechtsknop');
+    await press();
+    let c = await page.evaluate(() => [window.VE.view.cam.tx, window.VE.view.cam.tz]);
+    expect(Math.hypot(c[0] - p.hm[0] - 3.4, c[1] - p.hm[1] - 3)).toBeLessThan(3);      // camera bij de aanvallers
+    await page.waitForTimeout(600);
+    await shot(page, info.project.name, 'gevechtsknop-camera');
+    // tweede gevecht: mijn soldaten tegen AI-soldaten bij het AI-dorp
+    await page.evaluate(p => {
+      const g = window.VE.game;
+      const mk = (pid, x, z) => g.as(pid, () => { const s = g.spawnSettler(); const sp = g.freeSpotNear(x, z, []); s.x = sp[0]; s.z = sp[1]; g.makeSoldier(s, 'swordsman'); s.sol.h = sp; return s; });
+      // mijn soldaten vallen het AI-dorpshuis aan (dat duurt even: 1.200 levenspunten)
+      const ids = [];
+      for (let n = 0; n < 2; n++) ids.push(mk(g.me, p.ha[0] + 1.6 + n * 0.3, p.ha[1] + 1.6).id);
+      g.issue({ type: 'attack', unitIds: ids, targetId: g.hqOf(p.ai).id });
+    }, p);
+    await expect(page.locator('#battleBadge')).toHaveText('2', { timeout: 3000 });
+    await press();                                                           // na het dorpshuis: het volgende gevecht
+    c = await page.evaluate(() => [window.VE.view.cam.tx, window.VE.view.cam.tz]);
+    expect(Math.hypot(c[0] - p.ha[0], c[1] - p.ha[1])).toBeLessThan(4);
+    await press();                                                           // en weer terug naar het dorpshuis
+    c = await page.evaluate(() => [window.VE.view.cam.tx, window.VE.view.cam.tz]);
+    expect(Math.hypot(c[0] - p.hm[0] - 3.4, c[1] - p.hm[1] - 3)).toBeLessThan(3);
+    // alle vijanden weg: knop verdwijnt na een paar seconden
+    await page.evaluate(() => { const g = window.VE.game; g.settlers = g.settlers.filter(s => s.mode !== 'soldier'); });
+    await expect(btn).toBeHidden({ timeout: 8000 });
+    expect(errs(errors)).toEqual([]);
+  });
 });

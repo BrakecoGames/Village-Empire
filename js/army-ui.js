@@ -297,12 +297,77 @@
     if (btn.classList.contains('hidden') === show) btn.classList.toggle('hidden', !show);
     const b = $('armyBadge'); if (b) { const t = n ? String(n) : ''; if (b.textContent !== t) b.textContent = t; b.classList.toggle('hidden', !n); }
   };
+  /* ---------- gevechtsknop: waar wordt er bij mij gevochten? (alleen lezen, 2× per seconde) ----------
+     Een gevecht = vijandelijke soldaten bij een van mijn gebouwen of soldaten, of mijn soldaten die vechten.
+     Gevechten bij mijn dorpshuis eerst, daarna op afstand tot het dorpshuis. Tik = camera erheen; nog een tik =
+     het volgende gevecht. De knop blijft nog 5 s staan nadat het laatste gevecht voorbij is. */
+  const NEAR_B = 8, NEAR_S = 7, CLUSTER = 6;
+  U.battleSpots = function () {
+    const g = this.game, me = g.me, spots = [];
+    if (!g.players || g.players.length < 2) return spots;
+    const mine = [], foes = [];
+    for (const s of g.settlers) {
+      if (s.mode !== 'soldier' || !s.sol || s.sol.hp <= 0) continue;
+      if (s.owner === me) mine.push(s); else if (g.enemies(me, s.owner)) foes.push(s);
+    }
+    const myB = g.buildings.filter(b => b.alive && b.owner === me);
+    const hot = [];                                         // punten waar gevochten wordt
+    for (const e of foes) {
+      let near = false;
+      for (const b of myB) if ((b.cx - e.x) ** 2 + (b.cz - e.z) ** 2 < NEAR_B * NEAR_B) { near = true; break; }
+      if (!near) for (const s of mine) if ((s.x - e.x) ** 2 + (s.z - e.z) ** 2 < NEAR_S * NEAR_S) { near = true; break; }
+      if (near) hot.push([e.x, e.z]);
+    }
+    for (const s of mine) {
+      const o = s.sol;
+      if (o.eng) hot.push([s.x, s.z]);
+      else if (o.ord === 'attack' && o.tb && g.bmap[o.tb] && (g.bmap[o.tb].cx - s.x) ** 2 + (g.bmap[o.tb].cz - s.z) ** 2 < 9) hot.push([s.x, s.z]);
+    }
+    // samenvoegen tot plekken (midden van de groep)
+    for (const p of hot) {
+      let sp = spots.find(q => (q.x - p[0]) ** 2 + (q.z - p[1]) ** 2 < CLUSTER * CLUSTER);
+      if (!sp) { sp = { x: p[0], z: p[1], sx: 0, sz: 0, n: 0 }; spots.push(sp); }
+      sp.sx += p[0]; sp.sz += p[1]; sp.n++; sp.x = sp.sx / sp.n; sp.z = sp.sz / sp.n;
+    }
+    const hq = g.hqOf(me);
+    for (const sp of spots) sp.d = hq ? (hq.cx - sp.x) ** 2 + (hq.cz - sp.z) ** 2 : 0;
+    spots.sort((a, b) => a.d - b.d);
+    return spots;
+  };
+  U.battleHud = function (dt) {
+    const btn = $('btnBattle'), g = this.game; if (!btn || !g) return;
+    if (!btn._init) {
+      btn._init = true;
+      btn.addEventListener('click', () => {
+        const sp = this.battle && this.battle.spots; if (!sp || !sp.length) { btn.classList.add('hidden'); return; }
+        VE.audio.play('click');
+        const i = (this.battle.i || 0) % sp.length; this.battle.i = i + 1;
+        const cam = this.view.cam; cam.orbit = false; cam.focus(sp[i].x, sp[i].z); cam.tdist = Math.min(cam.tdist, 16);
+      });
+    }
+    // op de klok (niet op dt): ook bij een trage beeldverversing verdwijnt de knop op tijd
+    const B = this.battle = this.battle || { next: 0, spots: [], last: -1e9, i: 0 }, now = performance.now();
+    if (now >= B.next) {
+      B.next = now + 500;
+      const sp = this.battleSpots();
+      if (sp.length) { B.spots = sp; B.last = now; }
+      if (now - B.last > 5000) { B.spots = []; B.i = 0; }
+      const show = B.spots.length > 0 && !g.players[g.me].defeated;
+      if (btn.classList.contains('hidden') === show) btn.classList.toggle('hidden', !show);
+      const hq = g.hqOf(g.me), home = show && hq && B.spots[0].d < 100;
+      btn.classList.toggle('home', !!home);
+      btn.title = home ? 'Your Village Hall is under attack! Tap to go there' : 'Fighting! Tap to go there';
+      const bd = $('battleBadge'), t = B.spots.length > 1 ? String(B.spots.length) : '';
+      if (bd.textContent !== t) bd.textContent = t; bd.classList.toggle('hidden', !t);
+    }
+  };
   const _m = new THREE.Matrix4();
   const upd = U.update;
   U.update = function (dt) {
     upd.call(this, dt);
     this.armyInit();
     const g = this.game; if (!g) return;
+    this.battleHud(dt);
     // geselecteerde soldaten: ring eronder
     let n = 0;
     const pts = [];

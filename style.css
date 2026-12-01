@@ -332,6 +332,11 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .chips { gap: 4px; }
 .chip { display: inline-flex; align-items: center; gap: 3px; border: 2px solid rgba(122, 79, 42, .4); border-radius: 12px; background: rgba(255, 255, 255, .6); padding: 2px 7px; font-size: 12px; font-weight: 800; }
 .badge.army { background: #3d63b0; animation: none; }
+/* gevechtsknop: verschijnt zolang er bij jou gevochten wordt; tik = camera naar het gevecht */
+#btnBattle { background: radial-gradient(circle at 35% 30%, #ff9a86, #d8402f); border-color: #7a1e14; animation: battlePulse 1s infinite; }
+#btnBattle.home { animation-duration: .6s; }
+#btnBattle .badge { background: #4a2d16; animation: none; }
+@keyframes battlePulse { 50% { box-shadow: 0 0 0 7px rgba(216, 64, 47, .35), var(--shadow); transform: scale(1.06); } }
 #boxSel { position: fixed; border: 2px dashed #8fe3ff; background: rgba(143, 227, 255, .14); pointer-events: none; z-index: 30; border-radius: 4px; }
 @media (max-width: 560px) {
   .tgrid { gap: 4px; }
