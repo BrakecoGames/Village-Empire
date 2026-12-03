@@ -205,6 +205,20 @@ test.describe('Gevechten met animaties', () => {
     }, TYPES);
     console.log('perf', info.project.name, JSON.stringify(perf));
     await shot(page, info.project.name, 'gevecht-groot');
+    // buiten beeld: camera ver van het leger → die soldaten worden niet gesampeld of getekend
+    const cul = await page.evaluate(async () => {
+      const VE = window.VE, g = VE.game, m = g.hqOf(g.me);
+      VE.view.cam.focus(m.cx - 30, m.cz - 30); VE.view.cam.dist = VE.view.cam.tdist = 10;
+      await new Promise(r => setTimeout(r, 1500));
+      const sr = g.sr, r0 = sr.render; let ms = 0, n = 0;
+      sr.render = function () { const a = performance.now(); r0.apply(this, arguments); ms += performance.now() - a; n++; };
+      await new Promise(res => { const f = () => { if (n < 20) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+      sr.render = r0;
+      return { culled: sr.stats.culled, settlers: sr.stats.settlers, renderMs: +(ms / n).toFixed(2) };
+    });
+    console.log('buiten beeld', info.project.name, JSON.stringify(cul), 'in beeld', perf.renderMs);
+    expect(cul.culled).toBeGreaterThan(250);
+    expect(cul.renderMs).toBeLessThan(perf.renderMs);
     expect(perf.sol).toBeGreaterThan(250);
     expect(perf.fighting).toBeGreaterThan(100);
     expect(perf.tickMs + perf.renderMs).toBeLessThan(16);         // past ruim in een beeld van 60 fps

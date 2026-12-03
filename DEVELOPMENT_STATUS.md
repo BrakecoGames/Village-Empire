@@ -139,7 +139,7 @@ Tests: `tests/gevecht.spec.js`
   - snapshot midden in het gevecht.
 - Beeld dichtbij en van ver, omvallen, en CPU-tijd per beeld met 300 soldaten.
 
-## 5. Performance, savegames en visuele beoordeling (grotendeels klaar)
+## 5. Performance, savegames en visuele beoordeling (klaar)
 
 Performance:
 - Groot gevecht 2 × 150: 1,4 ms per simulatiestap. Eerst was dat 27 ms; dat kwam door de padzoeker bij het
@@ -162,5 +162,10 @@ AI (oude fouten die met de nieuwe kaarten naar boven kwamen, `js/ai/planner.js`)
 Getest: alle relevante specs groen op desktop en mobiel (ai, gevecht, kazerne, characters, autotrain, models,
 opslag, waterval).
 
-Nog open:
-- Soldaten buiten beeld overslaan in de renderer (frustum culling).
+Frustum culling (`js/settler-glb.js`):
+- Dorpelingen en soldaten buiten beeld worden niet gesampeld en niet getekend; de marge is 2,5 tegels, voor speren
+  en schaduwen aan de rand.
+- 300 soldaten buiten beeld kosten 0,1 ms in plaats van 3 ms per beeld. De test staat in `gevecht.spec.js`.
+
+Bekend: `kazerne.spec.js` kan op mobiel wisselvallig zijn als er meerdere testbestanden tegelijk draaien (de tests
+lopen in echte tijd). Los gedraaid slaagt hij steeds (3 × herhaald: 12/12).

@@ -167,6 +167,7 @@
     _p = new THREE.Vector3(), _s = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _e = new THREE.Euler(),
     _cam = new THREE.Vector3(), _rz = new THREE.Matrix4(), _ry = new THREE.Matrix4(), _sv = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
+  const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.5);   // 2.5: ruim, ook voor speren en schaduwen aan de rand
 
   class SettlerRenderGLB {
     constructor(root, A, cap) {
@@ -327,7 +328,10 @@
         for (const k in this.weapons) this.weapons[k].mesh.geometry = VE.itemGeo(k);
       }
       const cam = VE.view && VE.view.camera; if (cam) _cam.copy(cam.position);
-      let count = 0;
+      // buiten beeld: niet sampelen en niet tekenen (scheelt veel bij grote legers)
+      const cull = !!(cam && this.cull !== false);
+      if (cull) { _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); }
+      let count = 0, culled = 0;
       // gevallen soldaten: c_death afspelen, even blijven liggen, dan wegzakken (alleen beeld)
       let list = settlers;
       if (this.corpses.length) {
@@ -337,6 +341,7 @@
       for (const s of list) {
         if (s.hidden || count >= this.cap) continue;
         count++;
+        if (cull) { _sph.center.set(s.x, (s.y || 0) + 0.4, s.z); if (!_fr.intersectsSphere(_sph)) { culled++; continue; } }
         const look = this.look(s);
         const role = s.mode === 'build' ? 'builder' : (s.mode === 'work' || s.mode === 'goWork' || s.mode === 'train' || s.mode === 'soldier') ? s.role : 'carrier';
         const kit = s.mode === 'soldier' && s.sol ? KIT[s.sol.t] : null;
@@ -430,7 +435,7 @@
       for (const k in this.tools) fin(this.tools[k]);
       for (const k in this.items) fin(this.items[k]);
       for (const k in this.weapons) fin(this.weapons[k]);
-      this.stats = { settlers: count, instances: inst, drawn: drawn, quality: this.quality, frameMs: +this.ft.toFixed(1) };
+      this.stats = { settlers: count, culled: culled, instances: inst, drawn: drawn, quality: this.quality, frameMs: +this.ft.toFixed(1) };
     }
 
     /* kwaliteit dynamisch aanpassen: lange tijd traag → verre bewoners halve animatie-update en
