@@ -58,7 +58,7 @@
     // ?zoom=3 komt dichterbij (op het bovenste deel van het model), ?el=2.5 kijkt meer van bovenaf
     const z = +q.get('zoom') || 1, el = +q.get('el') || 1.8, ly = z > 1 ? size.y * 0.75 : size.y / 2;
     camera.position.set(r * 2.2 / z, ly + r * (el - 0.5) / z, r * 2.2 / z); camera.lookAt(0, ly, 0);
-    window.__modelResult = { ok: true, url, meshes, tris, size: size.toArray().map(v => +v.toFixed(3)), min: box.min.toArray().map(v => +v.toFixed(3)) };
+    window.__modelResult = { ok: true, url, meshes, tris, anims: (gltf.animations || []).length, size: size.toArray().map(v => +v.toFixed(3)), min: box.min.toArray().map(v => +v.toFixed(3)) };
     info.textContent = `${name}.glb${only ? ' · ' + only : ''}\n${meshes} mesh(es) · ${tris} tris\nmaat ${window.__modelResult.size.join(' × ')}`;
   }, undefined, err => {
     window.__modelResult = { ok: false, url, error: String(err && err.message || err) };

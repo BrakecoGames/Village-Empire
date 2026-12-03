@@ -80,6 +80,8 @@
       this.cur = s.owner;
       this.soldierFight(s, sol, byId, dt, dead);
     }
+    for (const s of sol) if (s.sol.inc && s.sol.hp > 0) { this.cur = s.owner; this.arrowsIn(s, dt, byId, dead); }
+    this.separate(sol);
     // wachttorens
     for (const b of this.buildings) {
       if (!b.alive || !b.built || b.type !== 'tower') continue;
@@ -102,9 +104,36 @@
     this.checkDefeat(dt);
   };
 
+  /* ---------- gevechtsanimaties (public/models/combat.glb, gemaakt in tools/blender/models/combat.py) ----------
+     Een aanval duurt zo lang als de clip (binnen 60–100% van de tijd tussen twee slagen); de schade valt op het
+     klapmoment 'hit' (deel van de clip, gelijk aan combat.py). Boog en kruisboog laten op dat moment de pijl los;
+     de schade valt pas als de pijl aankomt. Alles in de simulatie (vaste ticks, this.rand), dus deterministisch. */
+  const CLIPS = VE.COMBAT_CLIPS = {
+    c_sw_h: { f: 18, hit: [0.55] }, c_sw_v: { f: 20, hit: [0.55] }, c_sw_stab: { f: 14, hit: [0.55] },
+    c_sp_thrust: { f: 20, hit: [0.55] }, c_sp_high: { f: 22, hit: [0.55] },
+    c_ax_v: { f: 26, hit: [0.6] }, c_ax_h: { f: 26, hit: [0.6] },
+    c_dg_combo: { f: 16, hit: [0.3, 0.7] }, c_dg_slash: { f: 14, hit: [0.55] },
+    c_bow: { f: 40, hit: [0.62] }, c_xb: { f: 48, hit: [0.08] },
+    c_hit: { f: 12 }, c_stagger: { f: 22 }, c_block: { f: 14 }, c_sw_parry: { f: 12 }, c_death: { f: 36 }, c_victory: { f: 30 }, c_ready: { f: 12 }
+  };
+  const STYLE = VE.COMBAT_STYLE = {
+    swordsman: { atk: ['c_sw_h', 'c_sw_v', 'c_sw_stab'], stance: 'c_stance', shield: true, metal: true },
+    spearman: { atk: ['c_sp_thrust', 'c_sp_thrust', 'c_sp_high'], stance: 'c_sp_stance', shield: true, metal: true },
+    axeman: { atk: ['c_ax_v', 'c_ax_h'], stance: 'c_stance', heavy: true, metal: true },
+    dagger: { atk: ['c_dg_combo', 'c_dg_combo', 'c_dg_slash'], stance: 'c_stance', metal: true },
+    archer: { atk: ['c_bow'], stance: 'c_stance', ranged: true },
+    crossbowman: { atk: ['c_xb'], stance: 'c_stance', ranged: true, heavy: true, bolt: true }
+  };
+  const VICTORY = 1.25, SPACE = 0.34, ASSIST = 4;
+  VE.arrowTime = (d, bolt) => Math.max(0.12, d / (bolt ? 9 : 6.5));      // zelfde als de vliegende pijl in js/fx.js
+
   P.soldierFight = function (s, sol, byId, dt, dead) {
     const o = s.sol, S = SOL[o.t];
     o.cd = (o.cd || 0) - dt; o.chase = (o.chase || 0) - dt;
+    if (o.rxc) { o.rxt += dt; if (o.rxt >= CLIPS[o.rxc].f / 24) o.rxc = null; }
+    if (o.vic > 0) o.vic = Math.max(0, o.vic - dt);
+    // een begonnen aanval wordt afgemaakt (niet weglopen of van doel wisselen midden in een slag)
+    if (o.swc) { this.swing(s, dt, byId, dead); if (o.swc) return; }
     const reach = S.range + 0.25, aggro = Math.max(AGGRO, S.range + 2);
     // doel kiezen: huidige vijand (als hij nog leeft en niet te ver is), anders de dichtstbijzijnde vijand
     let t = o.eng ? byId.get(o.eng) : null;
@@ -113,28 +142,43 @@
     if (!t) {
       let bd = aggro * aggro;
       for (const e of sol) { if (e.sol.hp <= 0 || !this.enemies(s.owner, e.owner)) continue; const d = (e.x - s.x) ** 2 + (e.z - s.z) ** 2; if (d < bd) { bd = d; t = e; } }
+      // geen vijand in zicht, wel een vechtende kameraad vlakbij: te hulp schieten (zo doet de hele groep mee)
+      if (!t) {
+        let ad = ASSIST * ASSIST;
+        for (const e of sol) {
+          if (e === s || !e.sol.eng || e.owner !== s.owner) continue;
+          const d = (e.x - s.x) ** 2 + (e.z - s.z) ** 2; if (d >= ad) continue;
+          const v = byId.get(e.sol.eng); if (v && v.sol.hp > 0) { ad = d; t = v; }
+        }
+      }
     }
     if (t) {
-      o.eng = t.id;
+      if (!o.eng) {                                                     // net in gevecht: strijdkreet, niet iedereen tegelijk
+        o.cd = Math.max(o.cd, 0.2 + this.rand() * 0.5);
+        if (this.rand() < 0.5) sfx('cry', s.x, s.z);
+      }
+      o.eng = t.id; o.vic = 0;
       const d = Math.hypot(t.x - s.x, t.z - s.z);
       if (d <= reach) {
         if (s.path) { s.path = null; s.cb = null; s.moving = false; }
         s.rot = Math.atan2(t.x - s.x, t.z - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
-        if (o.cd <= 0) {
-          o.cd = 1 / S.rate;
-          if (S.range > 2) emit('arrow', { x: s.x, y: (s.y || 0) + 0.32, z: s.z, tx: t.x, ty: (t.y || 0) + 0.25, tz: t.z, bolt: o.t === 'crossbowman' });
-          else sfx('chop', s.x, s.z);
-          this.hurtSoldier(t, VE.soldierDamage(o.t, t.sol.t), dead);
-        }
+        if (o.cd <= 0 && o.rxc !== 'c_stagger') this.startSwing(s, t, null);
       } else if (o.chase <= 0 || !s.path) {
         o.chase = 0.8; s.act = null;
-        // naar de vijand toe (tot net binnen bereik)
-        const k = Math.max(0, d - reach * 0.8) / (d || 1), x = s.x + (t.x - s.x) * k, z = s.z + (t.z - s.z) * k;
-        this.walkTo(s, this.tileOf(x, z), null, x, z);
+        // naar een eigen plek rond de vijand (aan de kant waar ik vandaan kom; niet allemaal op hetzelfde punt)
+        const r = Math.min(reach * 0.8, S.range > 2 ? reach * 0.8 : Math.max(0.42, reach * 0.8));
+        let ang = Math.atan2(s.x - t.x, s.z - t.z);
+        if (S.range <= 2) ang += ((s.id % 5) - 2) * 0.28;
+        const x = t.x + Math.sin(ang) * r, z = t.z + Math.cos(ang) * r;
+        if (!this.walkNear(s, x, z)) {
+          const q = Math.max(0, d - reach * 0.8) / (d || 1), x2 = s.x + (t.x - s.x) * q, z2 = s.z + (t.z - s.z) * q;
+          this.walkNear(s, x2, z2);
+        }
       }
       return;
     }
-    o.eng = 0;
+    if (o.eng && o.kill) o.vic = VICTORY;                                // laatste vijand verslagen: juichen
+    o.eng = 0; o.kill = 0;
     // geen vijand in de buurt: aanvalsbevel op een gebouw uitvoeren
     if (o.ord === 'attack' && o.tb) {
       const b = this.bmap[o.tb];
@@ -144,12 +188,7 @@
       if (d <= reach) {
         if (s.path) { s.path = null; s.cb = null; s.moving = false; }
         s.rot = Math.atan2(b.cx - s.x, b.cz - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
-        if (o.cd <= 0) {
-          o.cd = 1 / S.rate;
-          if (S.range > 2) emit('arrow', { x: s.x, y: (s.y || 0) + 0.32, z: s.z, tx: b.cx, ty: b.y + 0.4, tz: b.cz, bolt: o.t === 'crossbowman' });
-          else { sfx('chop', s.x, s.z); emit('dust', { x: s.x + Math.sin(s.rot) * 0.3, y: b.y + 0.15, z: s.z + Math.cos(s.rot) * 0.3, n: 2, small: true }); }
-          this.hurtBuilding(b, S.atk * (S.range > 2 ? 0.6 : 1.4), s.owner);
-        }
+        if (o.cd <= 0) this.startSwing(s, null, b);
       } else if (o.chase <= 0 || !s.path) {
         o.chase = 1.5; s.act = null;
         // naar de dichtstbijzijnde vrije plek naast het gebouw
@@ -160,8 +199,127 @@
     }
     // na een gevecht terug naar de wachtplek
     if (s.act && !s.path) s.act = null;
-    if (o.ord === 'hold' && o.h && !s.path && (o.h[0] - s.x) ** 2 + (o.h[1] - s.z) ** 2 > 0.5) {
+    if (o.ord === 'hold' && o.h && !s.path && !(o.vic > 0) && (o.h[0] - s.x) ** 2 + (o.h[1] - s.z) ** 2 > 0.5) {
       if (!this.walkTo(s, this.tileOf(o.h[0], o.h[1]), VE.K('soldierArrived'), o.h[0], o.h[1])) o.h = [s.x, s.z];
+    }
+  };
+
+  /* korte afstand in een vrije rechte lijn: direct erheen (geen padzoeker; scheelt veel bij grote gevechten) */
+  P.walkNear = function (s, x, z) {
+    const w = this.world, N = VE.N, dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
+    const ti = Math.floor(x), tj = Math.floor(z);
+    if (ti < 0 || tj < 0 || ti >= N || tj >= N || !w.walkable(tj * N + ti)) return false;
+    if (d < 5) {
+      let ok = true;
+      for (let n = 1, m = Math.ceil(d / 0.3); n < m && ok; n++) { const i = Math.floor(s.x + dx * n / m), j = Math.floor(s.z + dz * n / m); ok = w.walkable(j * N + i); }
+      if (ok) { s.path = [[x, z]]; s.pi = 0; s.cb = null; return true; }
+    }
+    return this.walkTo(s, tj * N + ti, null, x, z);
+  };
+
+  /* aanval beginnen: clip kiezen (afwisselend), duur bepalen; het volgende moment om aan te vallen ligt vast */
+  P.startSwing = function (s, t, b) {
+    const o = s.sol, S = SOL[o.t], st = STYLE[o.t];
+    const c = st.atk[Math.floor(this.rand() * st.atk.length)], C = CLIPS[c];
+    const per = C.hit.length / S.rate;
+    o.swc = c; o.sw = 0; o.swd = Math.min(per, Math.max(C.f / 24, per * 0.6)); o.swh = 0;
+    o.swt = t ? t.id : 0; o.swb = b ? b.id : 0;
+    o.cd = per * (0.94 + this.rand() * 0.12);                          // net niet allemaal in de maat
+  };
+  P.swing = function (s, dt, byId, dead) {
+    const o = s.sol, C = CLIPS[o.swc];
+    const t = o.swt ? byId.get(o.swt) : null;
+    if (t && t.sol.hp > 0) s.rot = Math.atan2(t.x - s.x, t.z - s.z);   // blijft naar het doel kijken
+    o.sw += dt;
+    while (o.swh < C.hit.length && o.sw >= C.hit[o.swh] * o.swd) { o.swh++; this.impact(s, byId, dead); }
+    if (o.sw >= o.swd) { o.swc = null; o.sw = 0; }
+  };
+  /* het klapmoment */
+  P.impact = function (s, byId, dead) {
+    const o = s.sol, S = SOL[o.t], st = STYLE[o.t], y0 = s.y || 0;
+    const hx = s.x + Math.sin(s.rot) * 0.3, hz = s.z + Math.cos(s.rot) * 0.3;
+    if (o.swb) {                                                        // gebouw
+      const b = this.bmap[o.swb]; if (!b || !b.alive) return;
+      if (st.ranged) { emit('arrow', { x: s.x, y: y0 + 0.32, z: s.z, tx: b.cx, ty: b.y + 0.4, tz: b.cz, bolt: !!st.bolt }); sfx(st.bolt ? 'xbow' : 'bow', s.x, s.z); }
+      else { sfx('chop', s.x, s.z); emit('dust', { x: hx, y: b.y + 0.15, z: hz, n: 3, small: true }); emit('chips', { x: hx, y: b.y + 0.3, z: hz }); }
+      this.hurtBuilding(b, S.atk * (st.ranged ? 0.6 : 1.4), s.owner);
+      return;
+    }
+    const t = byId.get(o.swt);
+    if (!t || t.sol.hp <= 0) { if (!st.ranged) sfx('swish', s.x, s.z); return; }
+    const d = Math.hypot(t.x - s.x, t.z - s.z), dmg = VE.soldierDamage(o.t, t.sol.t);
+    if (st.ranged) {
+      // pijl los: vliegt zichtbaar; de schade valt bij aankomst (zie arrowsIn)
+      const fl = VE.arrowTime(d, st.bolt);
+      emit('arrow', { x: s.x, y: y0 + 0.34, z: s.z, tx: t.x, ty: (t.y || 0) + 0.25, tz: t.z, bolt: !!st.bolt, tgt: t });
+      sfx(st.bolt ? 'xbow' : 'bow', s.x, s.z);
+      (t.sol.inc || (t.sol.inc = [])).push([fl, dmg, o.t, Math.round(s.x * 100) / 100, Math.round(s.z * 100) / 100, s.id]);
+      return;
+    }
+    if (d > S.range + 0.65) { sfx('swish', s.x, s.z); return; }        // doel is net weggestapt: mis
+    this.strike(t, s, s.x, s.z, dmg, o.t, dead, false);
+  };
+  /* pijlen onderweg naar deze soldaat */
+  P.arrowsIn = function (t, dt, byId, dead) {
+    const inc = t.sol.inc; let n = 0;
+    for (const a of inc) {
+      a[0] -= dt;
+      if (a[0] > 0) { inc[n++] = a; continue; }
+      if (t.sol.hp > 0) this.strike(t, byId.get(a[5]) || null, a[3], a[4], a[1], a[2], dead, true);
+    }
+    inc.length = n;
+    if (!n) t.sol.inc = null;
+  };
+  /* raak: verdedigen (schild of pareren), anders een reactie; geen bloed, alleen terugdeinzen en wankelen */
+  P.strike = function (t, a, ax, az, dmg, at, dead, ranged) {
+    const o = t.sol, ts = STYLE[o.t], as = STYLE[at], y = (t.y || 0) + 0.3;
+    let da = Math.atan2(ax - t.x, az - t.z) - t.rot; da = Math.atan2(Math.sin(da), Math.cos(da));
+    const px = t.x + Math.sin(t.rot + da) * 0.16, pz = t.z + Math.cos(t.rot + da) * 0.16;   // klappunt, aan de kant van de aanvaller
+    let blk = null;
+    // verdedigen kan als hij niet slaat, of nog aan het uithalen is (dan breekt hij zijn slag af)
+    const free = !o.swc || o.sw < CLIPS[o.swc].hit[0] * o.swd * 0.6 || o.sw > o.swd * 0.8;
+    if (ts.shield && free && Math.abs(da) < 1.15 && this.rand() < (ranged ? 0.4 : 0.3))
+      blk = o.t === 'swordsman' && !ranged && at !== 'spearman' && this.rand() < 0.5 ? 'c_sw_parry' : 'c_block';   // zwaard pareert kling en bijl, schild vangt de rest
+    if (blk) {
+      dmg = dmg * 0.3;
+      o.rxc = blk; o.rxt = 0; o.swc = null; o.sw = 0;
+      if (blk === 'c_sw_parry' || (!ranged && as.metal)) { sfx('clang', t.x, t.z); emit('sparks', { x: px, y: y + 0.05, z: pz, n: 7, big: true }); }
+      else sfx('shieldhit', t.x, t.z);
+      emit('clash', { x: px, y: y + 0.05, z: pz, k: 0.8 });
+    } else {
+      if (!o.swc) { o.rxc = as.heavy ? 'c_stagger' : 'c_hit'; o.rxt = 0; }
+      if (as.heavy) o.cd = Math.max(o.cd || 0, 0.35);
+      sfx(!ranged && as.metal && ts.metal && this.rand() < 0.5 ? 'clang' : 'thump', t.x, t.z);
+      emit('clash', { x: px, y: y, z: pz });
+      if (!ranged && as.metal) emit('sparks', { x: px, y: y + 0.05, z: pz, n: 3 });
+      emit('dust', { x: t.x, y: (t.y || 0) + 0.02, z: t.z, n: 2, small: true });
+    }
+    this.hurtSoldier(t, dmg, dead);
+    if (t.sol.hp <= 0 && a && a.sol) a.sol.kill = 1;
+  };
+  /* niet door elkaar heen: soldaten die stilstaan (vechten, wachten) duwen elkaar zacht opzij; alleen naar begaanbare tegels */
+  P.separate = function (sol) {
+    const w = this.world, grid = new Map(), N = VE.N;
+    for (const s of sol) { const k = Math.floor(s.x) + Math.floor(s.z) * 4096; let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(s); }
+    for (const s of sol) {
+      if (s.path || s.sol.hp <= 0) continue;
+      const ci = Math.floor(s.x), cj = Math.floor(s.z);
+      let fx = 0, fz = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const c = grid.get(ci + di + (cj + dj) * 4096); if (!c) continue;
+        for (const e of c) {
+          if (e === s) continue;
+          const dx = s.x - e.x, dz = s.z - e.z, d2 = dx * dx + dz * dz;
+          if (d2 >= SPACE * SPACE) continue;
+          const d = Math.sqrt(d2) || 0.001, push = (SPACE - d) * 0.25;
+          fx += (d2 > 1e-6 ? dx / d : ((s.id % 7) - 3) * 0.3) * push; fz += (d2 > 1e-6 ? dz / d : ((s.id % 5) - 2) * 0.3) * push;
+        }
+      }
+      if (!fx && !fz) continue;
+      const nx = s.x + fx, nz = s.z + fz, i = Math.floor(nx), j = Math.floor(nz);
+      if (i < 0 || j < 0 || i >= N || j >= N || !w.walkable(j * N + i)) continue;
+      s.x = nx; s.z = nz;
+      if (w.heightAt) s.y = w.heightAt(nx, nz);
     }
   };
 
@@ -172,8 +330,8 @@
   };
   P.killSoldier = function (s) {
     if (this.settlers.indexOf(s) < 0) return;
-    emit('poof', { x: s.x, y: (s.y || 0) + 0.2, z: s.z });
-    sfx('demolish', s.x, s.z);
+    emit('fallen', { s: s });                                            // valt om en blijft even liggen (js/settler-glb.js)
+    sfx('bodyfall', s.x, s.z);
     s.path = null; s.cb = null;
     this.settlers = this.settlers.filter(x => x !== s);
     const p = this.players[s.owner]; if (p) p.stats.lost = (p.stats.lost || 0) + 1;

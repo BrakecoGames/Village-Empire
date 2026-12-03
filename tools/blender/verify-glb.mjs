@@ -22,7 +22,8 @@ export function verifyGlb(file, { maxKb = 200 } = {}) {
   }
 
   const meshes = gltf.meshes || [];
-  if (!meshes.length) errors.push('geen meshes');
+  const anims = gltf.animations || [];
+  if (!meshes.length && !anims.length) errors.push('geen meshes'); // alleen-animatie (bv. combat.glb) mag
   let tris = 0, verts = 0;
   for (const m of meshes) for (const p of m.primitives) {
     const pos = gltf.accessors[p.attributes.POSITION];
@@ -41,7 +42,7 @@ export function verifyGlb(file, { maxKb = 200 } = {}) {
     file, ok: errors.length === 0, errors, warnings,
     bytes: buf.length, binBytes: binLen, generator: gltf.asset && gltf.asset.generator,
     meshes: meshes.map(m => m.name), materials: (gltf.materials || []).map(m => m.name),
-    nodes: (gltf.nodes || []).length, triangles: tris, vertices: verts,
+    nodes: (gltf.nodes || []).length, animations: anims.length, triangles: tris, vertices: verts,
   };
 }
 

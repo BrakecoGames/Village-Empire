@@ -37,6 +37,7 @@
   // werkclip die (nog) niet in settler.glb zit: een clip die erop lijkt
   const ACT_ALIAS = { hunt: 'sow' };
   const BLEND = 0.18;                 // overvloeitijd tussen clips (s)
+  const CORPSE_T = 5.5;               // zo lang blijft een gevallen soldaat liggen (s), de laatste 1.2 s zakt hij weg
   const LOD_FAR = 24;                 // verder dan dit (camera-afstand): geen eggs/baarden, halve animatie-update
 
   // kleuren (wit 'Tint'-materiaal × deze kleuren)
@@ -143,8 +144,13 @@
     });
     // clips: per node een interpolant voor positie en rotatie
     const clips = {};
-    for (const clip of gltf.animations) {
-      const per = nodes.map(() => ({ p: null, q: null }));
+    addClips(clips, gltf.animations, idx, nodes.length);
+    return { nodes: nodes, idx: idx, parts: parts, clips: clips };
+  }
+  /* clips (ook uit combat.glb: zelfde skelet, alleen animaties) op botnaam koppelen */
+  function addClips(clips, anims, idx, nn) {
+    for (const clip of anims) {
+      const per = []; for (let i = 0; i < nn; i++) per.push({ p: null, q: null });
       for (const tr of clip.tracks) {
         const dot = tr.name.lastIndexOf('.'), nodeName = tr.name.slice(0, dot), prop = tr.name.slice(dot + 1);
         const id = idx[nodeName.replace(/^rig_/, '')];
@@ -154,7 +160,6 @@
       }
       clips[clip.name] = { dur: clip.duration, per: per };
     }
-    return { nodes: nodes, idx: idx, parts: parts, clips: clips };
   }
 
   /* ---------------- renderer ---------------- */
@@ -200,6 +205,14 @@
       this.world = []; for (let i = 0; i < N; i++) this.world.push(new THREE.Matrix4());
       this.frame = 0; this.quality = 1; this.ft = 16; this.lastT = 0; this.slowT = 0; this.fastT = 0;
       this.stats = { settlers: 0, instances: 0, drawn: 0 };
+      this.corpses = [];
+    }
+    /* een gevallen soldaat (uit combatTick → killSoldier): een kopie die alleen nog in beeld is */
+    addCorpse(s) {
+      if (this.corpses.length >= 60) this.corpses.shift();
+      const c = { id: s.id, x: s.x, z: s.z, y: s.y || 0, rot: s.rot, owner: s.owner, mode: 'soldier', role: s.role, weapon: s.weapon,
+        sol: { t: s.sol.t, hp: 0 }, _look: s._look, _pose: s._pose, _from: s._from, _blend: 0, _clip: s._clip, _dead: 0, wp: 0 };
+      this.corpses.push(c);
     }
     dispose() { for (const m of this.meshes) this.root.remove(m); }
 
@@ -228,6 +241,19 @@
     /* clip + tijd voor deze bewoner, volgens de spelstatus */
     choose(s, T) {
       const clips = this.A.clips;
+      // soldaten in gevecht: gevechtsclips uit combat.glb (gaan voor de oefenbewegingen)
+      if (s.mode === 'soldier' && s.sol && clips.c_stance) {
+        const o = s.sol, st = VE.COMBAT_STYLE && VE.COMBAT_STYLE[o.t];
+        if (s._dead !== undefined) return ['c_death', Math.min(s._dead, clips.c_death.dur - 0.001)];
+        if (o.swc && clips[o.swc]) return [o.swc, Math.min(o.sw / o.swd, 0.999) * clips[o.swc].dur];        // aanval: klap op het juiste moment
+        if (o.rxc && clips[o.rxc]) return [o.rxc, Math.min(o.rxt, clips[o.rxc].dur - 0.001)];                 // geraakt, schild, pareren
+        if (o.vic > 0) return ['c_victory', Math.min(1.25 - o.vic, 1.249) / 1.25 * clips.c_victory.dur];
+        if ((o.eng || (o.ord === 'attack' && o.tb && !s.moving)) && st) {
+          if (s.moving) return ['c_run', (((s.wp / TAU) % 1) + 1) % 1 * clips.c_run.dur];
+          const sc = clips[st.stance] ? st.stance : 'c_stance';
+          return [sc, (T + s.id * 0.71) % clips[sc].dur];
+        }
+      }
       const act = s.act && !clips[s.act] ? ACT_ALIAS[s.act] : s.act;
       if (act && clips[act]) {
         const P = ACT_PERIOD[s.act] || clips[act].dur;
@@ -302,7 +328,13 @@
       }
       const cam = VE.view && VE.view.camera; if (cam) _cam.copy(cam.position);
       let count = 0;
-      for (const s of settlers) {
+      // gevallen soldaten: c_death afspelen, even blijven liggen, dan wegzakken (alleen beeld)
+      let list = settlers;
+      if (this.corpses.length) {
+        this.corpses = this.corpses.filter(c => (c._dead += fdt) < CORPSE_T);
+        list = settlers.concat(this.corpses);
+      }
+      for (const s of list) {
         if (s.hidden || count >= this.cap) continue;
         count++;
         const look = this.look(s);
@@ -337,7 +369,8 @@
         // ---- wereldmatrices van de rig-nodes
         let lean = 0; if (s.act === 'sow') lean = 0.12;
         _q.setFromAxisAngle(UP, VE.irot(s));
-        _m.compose(_p.set(VE.ipos(s, 'x'), VE.ipos(s, 'y'), VE.ipos(s, 'z')), _q, _s.set(S * look.sx, S * look.sy, S * look.sx));
+        const sink = s._dead !== undefined ? Math.max(0, s._dead - (CORPSE_T - 1.2)) * 0.22 : 0;
+        _m.compose(_p.set(VE.ipos(s, 'x'), VE.ipos(s, 'y') - sink, VE.ipos(s, 'z')), _q, _s.set(S * look.sx, S * look.sy, S * look.sx));
         if (lean) { _l.makeRotationX(lean); _m.multiply(_l); }
         const P = s._pose;
         for (let i = 0; i < N; i++) {
@@ -417,18 +450,28 @@
   VE.settlerAssets = null;
   VE.settlerSource = 'loading';
   VE.makeSettlerRender = root => VE.settlerAssets ? new SettlerRenderGLB(root, VE.settlerAssets) : new VE.SettlerRender(root);
+  const COMBAT_URL = 'public/models/combat.glb' + (VE.VERSION ? '?v=' + VE.VERSION : '');
+  const combat = VE.loadGlb ? VE.loadGlb(COMBAT_URL).catch(e => { console.warn('[Village Empire] gevechtsanimaties niet geladen', e && e.message || e); return null; }) : Promise.resolve(null);
   const load = (VE.loadGlb ? VE.loadGlb(URL) : Promise.reject(new Error('GLTFLoader niet beschikbaar')))
-    .then(gltf => {
-      VE.settlerAssets = prepare(gltf);
+    .then(gltf => combat.then(cg => {
+      const A = prepare(gltf);
+      if (cg) addClips(A.clips, cg.animations, A.idx, A.nodes.length);
+      VE.settlerAssets = A;
       VE.settlerSource = 'glb';
       // al een spel bezig met de oude bewoners? dan live wisselen
       const g = VE.game;
       if (g && g.sr && !(g.sr instanceof SettlerRenderGLB)) { if (g.sr.dispose) g.sr.dispose(); g.sr = new SettlerRenderGLB(g.root, VE.settlerAssets); }
-    })
+    }))
     .catch(e => {
       VE.settlerSource = 'procedural';
       console.warn('[Village Empire] bewoners: GLB niet geladen, oorspronkelijke bewoners worden gebruikt.', e && e.message || e);
     });
+  VE.bus.on('fallen', e => {
+    const g = VE.game, s = e.s;
+    if (g && g.sr && g.sr.addCorpse && g.sr.A.clips.c_death) g.sr.addCorpse(s);
+    else VE.bus.emit('poof', { x: s.x, y: (s.y || 0) + 0.2, z: s.z });
+    VE.bus.emit('dust', { x: s.x, y: (s.y || 0) + 0.02, z: s.z, n: 4, small: true });
+  });
   // opstarten wacht ook hierop (met dezelfde time-out als de gebouwen)
   const prev = VE.glbReady || Promise.resolve();
   VE.glbReady = Promise.race([Promise.all([prev, load]), new Promise(r => setTimeout(r, 10000))]);

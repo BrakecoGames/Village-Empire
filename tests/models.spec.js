@@ -16,6 +16,7 @@ test.describe('Blender-modellen', () => {
       await page.waitForFunction(() => window.__modelResult, null, { timeout: 30_000 });
       const r = await page.evaluate(() => window.__modelResult);
       expect(r.ok, r.error).toBe(true);
+      if (name === 'combat') { expect(r.anims).toBeGreaterThanOrEqual(21); expect(errors).toEqual([]); return; }   // alleen animaties (gedeeld skelet)
       expect(r.meshes).toBeGreaterThan(0);
       expect(r.tris).toBeGreaterThan(0);
       // oorsprong op maaiveld; een fundering mag tot 0.25 onder de grond zakken (zoals de gebouwen in de game)

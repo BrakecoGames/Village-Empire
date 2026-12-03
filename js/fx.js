@@ -730,14 +730,16 @@
     shoot(e) {
       if (this.list.length >= 64) this.list.shift();
       const d = Math.hypot(e.tx - e.x, e.tz - e.z);
-      this.list.push({ x0: e.x, y0: e.y, z0: e.z, x1: e.tx, y1: e.ty, z1: e.tz, t: 0, dur: Math.max(0.12, d / (e.bolt ? 9 : 6.5)), arc: e.bolt ? 0.02 : 0.05 + d * 0.03, stuck: 0, s: e.bolt ? 0.8 : 1 });
+      this.list.push({ tgt: e.tgt || null, dy: e.tgt ? e.ty - (e.tgt.y || 0) : 0, x0: e.x, y0: e.y, z0: e.z, x1: e.tx, y1: e.ty, z1: e.tz, t: 0, dur: Math.max(0.12, d / (e.bolt ? 9 : 6.5)), arc: e.bolt ? 0.02 : 0.05 + d * 0.03, stuck: 0, s: e.bolt ? 0.8 : 1 });
     }
     update(dt) {
       let n = 0; const keep = [];
       for (const a of this.list) {
         if (a.t < 1) {
           a.t = Math.min(1, a.t + dt / a.dur);
-          if (a.t >= 1) VE.bus.emit('sfx', { n: 'thud2', x: a.x1, z: a.z1 });
+          if (a.tgt && a.tgt.sol) { a.x1 = a.tgt.x; a.z1 = a.tgt.z; a.y1 = (a.tgt.y || 0) + a.dy; }   // gericht op een soldaat: meebewegen
+          if (a.t >= 1 && a.tgt) { a.stuck = 3.3; a.tgt = null; a.unit = 1; }                                   // in een soldaat: meteen weg (geen bloed)
+          if (a.t >= 1 && !a.unit) VE.bus.emit('sfx', { n: 'thud2', x: a.x1, z: a.z1 });
         } else a.stuck += dt;
         if (a.stuck > 3.5) continue;
         keep.push(a);
@@ -764,6 +766,8 @@
       this.ripples = new Puffs(root, 0xf2fbff, 40, 0.38, 2);
       this.sparks = new Puffs(root, 0xffb347, 90, 1.0, 0);
       this.poofs = new Puffs(root, 0xfffbe8, 60, 0.9, 1);
+      this.flash = new Puffs(root, 0xfff6d8, 60, 1.0, 0);
+      this.flash.mesh.material.emissive.setHex(0xffe9a8);
       this.sparks.mesh.material.emissive.setHex(0xff7a18);              // vonken gloeien
       this.poofs.mesh.material.emissive.setHex(0x555046);
       const bus = VE.bus;
@@ -773,7 +777,9 @@
         dust: e => { const k = e.small ? 0.22 : 1; for (let i = 0; i < (e.n || 8); i++) { const a = Math.random() * 6.28, sp = (0.4 + Math.random() * 0.6) * k; this.dust.emit({ x: e.x + Math.cos(a) * 0.3 * k, y: e.y + 0.1 * k, z: e.z + Math.sin(a) * 0.3 * k, vx: Math.cos(a) * sp, vy: (0.25 + Math.random() * 0.3) * (e.small ? 0.8 : 1), vz: Math.sin(a) * sp, g: e.small ? 1.2 : 0, life: (1.1 + Math.random() * 0.5) * (e.small ? 0.45 : 1), s0: 0.06 * k, s1: 0.2 * k }); } },
         chips: e => { for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28; this.chips.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.5 + (e.vx || 0), vy: 0.7 + Math.random() * 0.6, vz: Math.sin(a) * 0.5 + (e.vz || 0), g: 3.2, life: 0.55 + Math.random() * 0.3, s0: 0.012, s1: 0.014, sy: 0.5 }); } },
         leaves: e => { for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28; this.leaves.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.6, vy: 0.6 + Math.random() * 0.5, vz: Math.sin(a) * 0.6, g: 1.4, life: 1.4, s0: 0.03, s1: 0.035, sy: 0.4 }); } },
-        sparks: e => { for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; this.sparks.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.35, vy: 0.7 + Math.random() * 0.6, vz: Math.sin(a) * 0.35 + 0.15, g: 2.2, life: 0.5 + Math.random() * 0.3, s0: 0.012, s1: 0.004 }); } },
+        sparks: e => { const k = e.big ? 2.2 : 1; for (let i = 0; i < (e.n || 2); i++) { const a = Math.random() * 6.28; this.sparks.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.35 * k, vy: (0.7 + Math.random() * 0.6) * (e.big ? 1.3 : 1), vz: Math.sin(a) * 0.35 * k + (e.big ? 0 : 0.15), g: 2.2, life: 0.5 + Math.random() * 0.3, s0: 0.012 * (e.big ? 1.8 : 1), s1: 0.004 }); } },
+        // gevecht: korte lichtflits op het klappunt (ook van ver goed te zien; groter als de camera ver weg is)
+        clash: e => { const cam = VE.view && VE.view.camera, d = cam ? Math.hypot(cam.position.x - e.x, cam.position.y - (e.y || 0), cam.position.z - e.z) : 10, k = VE.clamp(d / 14, 1, 3.2) * (e.k || 1); this.flash.emit({ x: e.x, y: e.y, z: e.z, vx: 0, vy: 0.1, vz: 0, life: 0.18, s0: 0.075 * k, s1: 0.015 * k }); },
         poof: e => { for (let i = 0; i < 9; i++) { const a = i * 0.7; this.poofs.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.5, vy: 0.35 + (i % 3) * 0.15, vz: Math.sin(a) * 0.5, life: 0.8, s0: 0.05, s1: 0.16 }); } },
         arrow: e => this.arrows.shoot(e),
         // e.y: hoogte (standaard het wateroppervlak), e.small: kleine spatjes (waterval, iemand die door een beekje loopt)
@@ -802,7 +808,7 @@
       }
     }
     update(dt, t) {
-      this.smoke.update(dt); this.dust.update(dt); this.leaves.update(dt); this.chips.update(dt); this.splash.update(dt); this.ripples.update(dt); this.sparks.update(dt); this.poofs.update(dt); this.arrows.update(dt);
+      this.smoke.update(dt); this.dust.update(dt); this.leaves.update(dt); this.chips.update(dt); this.splash.update(dt); this.ripples.update(dt); this.sparks.update(dt); this.poofs.update(dt); this.flash.update(dt); this.arrows.update(dt);
       // clouds
       for (const c of this.clouds) {
         c.mesh.position.x += c.sp * dt;

@@ -14,7 +14,7 @@
   VE.AI_BUILD = [
     ['woodcutter', 1], ['fisher', 1], ['sawmill', 1], ['quarry', 1], ['hunter', 1], ['house', 1], ['woodcutter', 2],
     ['warehouse', 1], ['forester', 1], ['fisher', 2], ['house', 2], ['farm', 1], ['windmill', 1], ['bakery', 1],
-    ['coalmine', 1], ['ironmine', 1], ['smelter', 1], ['house', 3], ['weaponsmith', 1], ['barracks', 1],
+    ['coalmine', 1], ['ironmine', 1], ['smelter', 1], ['house', 3], ['barracks', 1], ['weaponsmith', 1],
     ['market', 1], ['sawmill', 2], ['woodcutter', 3], ['house', 4], ['hunter', 2], ['farm', 2], ['tower', 1],
     ['coalmine', 2], ['ironmine', 2], ['house', 5], ['quarry', 2], ['house', 6]
   ];
@@ -27,14 +27,18 @@
     sites(g, pid) { let n = 0; for (const b of g.buildings) if (b.alive && b.owner === pid && !b.built && b.def.cost) n++; return n; },
 
     /* geschikte plek: kandidaten binnen het eigen land, met een score per soort gebouw */
-    findSpot(g, pid, type) {
+    findSpot(g, pid, type, bad) {
       const hq = g.hqOf(pid); if (!hq) return null;
       const d = VE.DEFS[type], w = g.world, n = N(), R = 20;
       let best = null, bs = -1e9;
       const i0 = Math.max(0, Math.floor(hq.cx - R)), i1 = Math.min(n - 2, Math.ceil(hq.cx + R)), j0 = Math.max(0, Math.floor(hq.cz - R)), j1 = Math.min(n - 2, Math.ceil(hq.cz + R));
+      // alleen plekken die de dragers kunnen bereiken (vanaf de deur van het dorpshuis; een bergmijn: naast begaanbaar land)
+      const reach = this.reachable(g, hq, i0 - 1, i1 + 1, j0 - 1, j1 + 1);
+      const near = (i, j) => reach.has(j * n + i) || reach.has(j * n + i + 1) || reach.has(j * n + i - 1) || reach.has((j + 1) * n + i) || reach.has((j - 1) * n + i);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const k = j * n + i;
         if (w.owned[k] !== pid + 1) continue;
+        if (!near(i, j) || (bad && bad[k])) continue;
         if (d.mountain ? w.type[k] !== 2 : w.type[k] !== 0) continue;
         const dist = Math.hypot(i + 0.5 - hq.cx, j + 0.5 - hq.cz);
         if (dist < 2.5) continue;
@@ -43,6 +47,19 @@
         if (sc > bs) { bs = sc; best = [i, j]; }
       }
       return best;
+    },
+    /* begaanbare tegels die vanaf de deur van het dorpshuis te bereiken zijn, binnen een vak */
+    reachable(g, hq, i0, i1, j0, j1) {
+      const w = g.world, n = N(), seen = new Set([hq.doorK]), q = [hq.doorK];
+      while (q.length) {
+        const k = q.pop(), i = k % n, j = (k / n) | 0;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const x = i + a, z = j + b; if (x < i0 || x > i1 || z < j0 || z > j1 || !w.inb(x, z)) continue;
+          const m = z * n + x; if (seen.has(m) || !w.walkable(m)) continue;
+          seen.add(m); q.push(m);
+        }
+      }
+      return seen;
     },
     score(g, pid, type, i, j, dist) {
       const w = g.world, n = N(), d = VE.DEFS[type], x = i + 0.5, z = j + 0.5;
@@ -84,10 +101,14 @@
       const build = (type, why) => {
         const critical = why === 'planks' || why === 'stone' || why === 'storage' || why === 'carriers';
         if (A.sites(g, pid) >= L.sites + (critical ? 1 : 0)) return false;
-        if (VE.DEFS[type].worker && idle < 3 && !critical) return false;           // eerst meer volk (huisjes)
+        if (VE.DEFS[type].worker && idle < 3 && !critical && why !== 'army') return false;   // wapenketen: wel bouwen, een huisje levert straks de werker           // eerst meer volk (huisjes)
         if (!g.as(pid, () => g.unlocked(type))) return false;
         if (VE.DEFS[type].gold && me.gold < VE.DEFS[type].gold) return false;
-        let p = A.findSpot(g, pid, type);
+        // nog geen werkende zagerij: planken bewaren voor de zagerij (anders kan die nooit af en komen er nooit meer planken)
+        if (type === 'weaponsmith' && !g.buildings.some(b => b.alive && b.owner === pid && b.def.barracks && b.built)) return false;
+        const pc = (VE.DEFS[type].cost || {}).plank || 0;
+        if (pc && type !== 'sawmill' && !sawBuilt && plank - pc < sawNeed) return false;
+        let p = A.findSpot(g, pid, type, st.bad);
         if (!p && VE.DEFS[type].mountain && VE.DEFS[type].ore) {
           // geen plek binnen de grenzen: een toren richting de ader
           if (A.count(g, pid, 'tower') < 3 && me.gold >= VE.DEFS.tower.gold && !g.buildings.some(b => b.alive && b.owner === pid && b.type === 'tower' && !b.built)) {
@@ -104,6 +125,26 @@
       const f = g.as(pid, () => g.foodSummary());
       const cap = g.as(pid, () => g.popCap()), pop = g.popOf(pid);
       const plank = g.as(pid, () => g.avail('plank')), stone = g.as(pid, () => g.avail('stone')), log = g.as(pid, () => g.avail('log'));
+      const sawBuilt = g.buildings.some(b => b.alive && b.owner === pid && b.type === 'sawmill' && b.built);
+      const sawSite = sawBuilt ? null : g.buildings.find(b => b.alive && b.owner === pid && b.type === 'sawmill' && !b.built);
+      const sawCost = VE.DEFS.sawmill.cost.plank || 0;
+      const sawNeed = sawBuilt ? 0 : sawSite ? Math.max(0, sawCost - (sawSite.delivered.plank || 0) - (sawSite.incoming.plank || 0)) : sawCost;
+      // bouwplaats die de dragers niet kunnen bereiken (bv. achter water): afbreken en die plek voortaan overslaan
+      const hqp = g.hqOf(pid), okS = st.reachOk || (st.reachOk = {});
+      const lone = hqp && g.buildings.find(b => b.alive && b.owner === pid && !b.built && b.def.cost && !okS[b.id]);
+      if (lone) {
+        if (g.pf.find(hqp.doorK, lone.doorK)) okS[lone.id] = 1;
+        else {
+          (st.bad || (st.bad = {}))[lone.j * VE.N + lone.i] = 1;
+          g.issue({ type: 'demolish', playerId: pid, buildingId: lone.id }); did.push('cancel ' + lone.type + ' (unreachable)'); return did;
+        }
+      }
+      // impasse oplossen: de zagerij wacht op planken en er zijn er geen → een andere bouwplaats met planken afbreken
+      // (de geleverde planken komen terug in de voorraad)
+      if (sawSite && sawNeed > 0 && plank < sawNeed) {
+        const other = g.buildings.find(b => b.alive && b.owner === pid && !b.built && b !== sawSite && (b.delivered.plank || 0) > 0);
+        if (other) { g.issue({ type: 'demolish', playerId: pid, buildingId: other.id }); did.push('cancel ' + other.type + ' (planks for the sawmill)'); return did; }
+      }
       // 0. opslag: producenten lopen vol en de Storehouses zitten vol → nog een Storehouse
       const full = g.buildings.filter(b => b.alive && b.built && b.owner === pid && !b.store && b.output && g.outTotal(b) >= VE.LOCAL_CAP).length;
       const room = g.buildings.filter(b => b.alive && b.built && b.owner === pid && b.def.depot).reduce((n, b) => n + g.storeFree(b), 0);
@@ -127,6 +168,14 @@
       // steen: ook als een bouwplaats erop wacht
       const waitStone = g.buildings.some(b => b.alive && b.owner === pid && !b.built && b.def.cost && b.def.cost.stone > (b.delivered.stone || 0) + (b.incoming.stone || 0));
       if ((stone < 5 || (waitStone && stone < 2)) && A.count(g, pid, 'quarry') + A.count(g, pid, 'stonemine') < 3 && !A.building(g, pid, 'quarry')) { if (build('quarry', 'stone') || build('stonemine', 'stone')) return did; }
+      // 3b. kazerne staat: de wapenketen (kolen, ijzer, smelterij, smid) krijgt voorrang, anders blijft de kazerne leeg
+      if (g.buildings.some(b => b.alive && b.built && b.owner === pid && b.def.barracks) && L.mix && L.mix.length) {
+        for (const t of ['ironmine', 'coalmine', 'smelter', 'weaponsmith']) {
+          if (A.count(g, pid, t) > 0 || !VE.DEFS[t]) continue;
+          if (build(t, 'army')) return did;
+          break;                                                       // één stap tegelijk, in deze volgorde
+        }
+      }
       // 4. build order (slordig: soms een stap overslaan)
       for (const [type, n] of VE.AI_BUILD) {
         if (A.count(g, pid, type) >= n) continue;

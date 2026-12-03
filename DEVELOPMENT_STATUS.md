@@ -71,8 +71,96 @@ Tests: `tests/waterval.spec.js`
 
 De generatie kost gemiddeld 5–9 ms extra.
 
-## 3. Soldaten-armature en gevechtsclips in Blender (te doen)
+## 3. Soldaten-armature en gevechtsclips in Blender (klaar)
 
-## 4. Animaties gekoppeld aan gevechten, effecten en geluid (te doen)
+Gedeeld skelet: `tools/blender/lib/ve_rig.py` maakt één armature `Armature_ve` met botten `rig_*`
+(root, hips, benen, torso, hoofd, armen, beide handen, carry). Elk bot staat in rust rechtop met roll 0, zodat
+clips dezelfde assen gebruiken als de game. De meshdelen zijn star geskind (gewicht 1 per bot).
 
-## 5. Performance, savegames en visuele beoordeling (te doen)
+- `settler.glb` (`tools/blender/models/settler.py`): dorpelingen en soldaten, nu met armature en skin.
+  Werk- en loopclips zoals voorheen. Bestand 1030 KB (was 766 KB) door de skin-attributen.
+- `combat.glb` (`tools/blender/models/combat.py`, nieuw): alleen het skelet en 21 gevechtsclips,
+  162 KB. Gelijke keys worden bij de export weggelaten.
+  - Algemeen: `c_stance`, `c_ready`, `c_run`, `c_block`, `c_hit`, `c_stagger`, `c_death`, `c_victory`.
+  - Zwaard: horizontale slag, slag van boven, steek, pareren.
+  - Speer: verdedigende houding, steken met terugtrekken, steek van boven.
+  - Strijdbijl: klap van boven, zwaai opzij.
+  - Dolken: links-rechts combinatie, snee.
+  - Boog: pijl pakken, opleggen, uittrekken, richten, loslaten, zakken (één clip, loslaten op 0.62).
+  - Kruisboog: schot met terugslag, opspannen, weer richten.
+  - Vuurwapens bestaan niet in het spel; daarvoor zijn geen clips gemaakt.
+- `tools/blender/verify-glb.mjs` accepteert nu een GLB met alleen animaties.
+- Bouwen: `npm run models -- combat`.
+
+## 4. Animaties gekoppeld aan gevechten, effecten en geluid (klaar)
+
+Code: `js/combat.js`, `js/settler-glb.js`, `js/fx.js`, `js/audio.js`.
+
+Simulatie (deterministisch, vaste ticks, `this.rand`; zit in de snapshot):
+- Een aanval is een clip met een klapmoment (`VE.COMBAT_CLIPS`, gelijk aan combat.py). De schade valt pas op dat
+  moment; stapt het doel net weg, dan is het een misser (zoef).
+- Boog en kruisboog laten op het klapmoment de pijl los; de schade valt als de pijl aankomt
+  (`sol.inc`, zelfde vliegtijd als de zichtbare pijl). De pijl volgt het doel en verdwijnt bij een treffer.
+- Verdedigen: zwaardvechter en speerman vangen klappen en pijlen op met het schild, de zwaardvechter pareert ook
+  met de kling. Dat kan als hij de aanvaller aankijkt en niet midden in een eigen slag zit. Schade × 0,3.
+- Reacties: `c_hit`, of `c_stagger` bij bijl en kruisboog (dan ook iets later terugslaan).
+- Benaderen: elke soldaat zoekt een eigen plek rond de vijand, aan zijn eigen kant, op de juiste afstand.
+  Korte afstanden in een vrije rechte lijn gaan zonder padzoeker.
+- Soldaten die stilstaan duwen elkaar zacht opzij, en alleen naar begaanbare tegels.
+- Kameraden binnen 4 tegels van een gevecht schieten te hulp. Na de laatste vijand juicht de winnaar
+  (`c_victory`) en loopt dan terug naar zijn wachtplek.
+- Variatie: de aanvalsclip wordt willekeurig gekozen, het ritme wijkt ±6% af, en bij het begin van een gevecht
+  klinkt een strijdkreet.
+
+Beeld (renderer):
+- De clips uit `combat.glb` worden op botnaam aan de bestaande clips toegevoegd.
+- Volgorde: aanval, reactie, juichen, rennen naar de vijand, gevechtshouding per wapen. Overvloeien zoals altijd.
+- Wie sneuvelt valt om (`c_death`), blijft 5,5 s liggen en zakt weg. Geen bloed.
+
+Effecten:
+- Vonken bij metaal op metaal.
+- Een korte lichtflits op het klappunt, groter als de camera verder weg is (leesbaar van ver).
+- Stofjes bij de voeten en stof bij het omvallen.
+- Splinters bij klappen op gebouwen.
+
+Geluid (gesynthetiseerd): `clang`, `shieldhit`, `swish`, `thump`, `xbow`, `bodyfall`, `cry` (strijdkreet);
+`bow` bestond al.
+
+Tests: `tests/gevecht.spec.js`
+- Alle 36 combinaties van types:
+  - schade alleen op het klapmoment;
+  - pijlen raken bij aankomst;
+  - alle aanval-, verdedigings- en reactieclips komen voor.
+- Groot gevecht 2 × 150:
+  - eindigt;
+  - nauwelijks soldaten op elkaar;
+  - 1,4 ms per simulatiestap;
+  - deterministisch;
+  - snapshot midden in het gevecht.
+- Beeld dichtbij en van ver, omvallen, en CPU-tijd per beeld met 300 soldaten.
+
+## 5. Performance, savegames en visuele beoordeling (grotendeels klaar)
+
+Performance:
+- Groot gevecht 2 × 150: 1,4 ms per simulatiestap. Eerst was dat 27 ms; dat kwam door de padzoeker bij het
+  achtervolgen. Korte afstanden in een vrije rechte lijn gaan nu zonder padzoeker.
+- Met 300 vechtende soldaten in beeld kost de CPU-kant (simulatie plus animaties) ongeveer 7 ms per beeld.
+- De headless test rendert in software en zegt daarom niets over de GPU.
+- `combat.glb` is 162 KB. `settler.glb` werd 260 KB groter door de skin.
+
+Savegames:
+- Gevechtsvelden staan alleen in de snapshot (JSON); `serializeSoldiers` is onveranderd.
+- Oude saves laden goed (`opslag.spec.js`, `waterval.spec.js`).
+- Lijken zijn alleen beeld en worden niet opgeslagen.
+
+AI (oude fouten die met de nieuwe kaarten naar boven kwamen, `js/ai/planner.js`):
+- Planken-impasse: planken worden bewaard voor de zagerij. Zit de AI toch vast, dan breekt hij een andere
+  bouwplaats af.
+- De smid komt pas na een werkende kazerne. Staat er een kazerne, dan krijgt de wapenketen voorrang.
+- De AI kiest alleen bereikbare bouwplekken. Een onbereikbare bouwplaats breekt hij af en die plek slaat hij over.
+
+Getest: alle relevante specs groen op desktop en mobiel (ai, gevecht, kazerne, characters, autotrain, models,
+opslag, waterval).
+
+Nog open:
+- Soldaten buiten beeld overslaan in de renderer (frustum culling).
