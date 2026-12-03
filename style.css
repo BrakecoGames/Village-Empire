@@ -199,6 +199,9 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 #modalBox p { margin: 6px 0 10px; }
 .mbtns { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 .menu-col { display: flex; flex-direction: column; gap: 9px; max-width: 280px; margin: 0 auto; }
+.vol-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 12px 4px; border-radius: 10px; background: rgba(0, 0, 0, .18); font-weight: 700; font-size: 14px; }
+.vol-row b { font-variant-numeric: tabular-nums; }
+.vol-row input[type=range] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: #e9b949; touch-action: pan-x; cursor: pointer; }
 .copy { font-size: 12px; opacity: .65; margin-top: 14px !important; }
 .copy.version { margin-top: 4px !important; font-size: 11px; opacity: .5; }
 .celebrate { font-size: 60px; animation: bounce 1s infinite; }

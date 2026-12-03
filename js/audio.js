@@ -2,8 +2,9 @@
    All sounds and music are generated procedurally at runtime. */
 'use strict';
 (function (VE) {
+  const MUS_BASE = 0.5, MUS_GAP = 2.5;   // muziekbus bij 100%; stilte tussen twee stukken (s)
   const A = VE.audio = {
-    ctx: null, sfxOn: true, musicOn: true, lx: 32, lz: 32, ld: 20, last: {}, started: false,
+    ctx: null, sfxOn: true, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, lx: 32, lz: 32, ld: 20, last: {}, started: false,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -11,17 +12,17 @@
       this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(c.destination);
       this.sfx = c.createGain(); this.sfx.gain.value = this.sfxOn ? 0.55 : 0; this.sfx.connect(this.master);
       this.amb = c.createGain(); this.amb.gain.value = this.sfxOn ? 0.5 : 0; this.amb.connect(this.master);
-      this.mus = c.createGain(); this.mus.gain.value = this.musicOn ? 0.16 : 0; this.mus.connect(this.master);
+      this.mus = c.createGain(); this.mus.gain.value = this.musicGain(); this.mus.connect(this.master);
+      if (VE.music) this.synth = new VE.music.Synth(c, this.mus);
       const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
       this.startAmbience();
-      this.musicT = c.currentTime + 0.5; this.beat = 0;
       this.timer = setInterval(() => this.tick(), 120);
       this.birdT = c.currentTime + 2;
     },
     setSfx(on) { this.sfxOn = on; if (this.ctx) { this.sfx.gain.value = on ? 0.55 : 0; this.amb.gain.value = on ? 0.5 : 0; } },
-    setMusic(on) { this.musicOn = on; if (this.ctx) this.mus.gain.value = on ? 0.16 : 0; },
+    setMusic(on) { this.musicOn = on; this.applyMusic(); },
     noise(dest) { const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.connect(dest); return s; },
     startAmbience() {
       const c = this.ctx;
@@ -88,37 +89,55 @@
         case 'open': this.tone('triangle', 520, 780, 0.09, 0.12); break;
       }
     },
-    pluck(f, t, vol, dest) {
-      const c = this.ctx;
-      const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
-      o.type = 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.01;
-      const g2 = c.createGain(); g2.gain.value = 0.3;
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(3200, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.8);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
-      o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(dest);
-      o.start(t); o2.start(t); o.stop(t + 1.4); o2.stop(t + 1.4);
+    /* ---------- muziek (stukken: js/music.js) ---------- */
+    musicGain() { return this.musicOn ? MUS_BASE * this.musicVol * this.musicVol : 0; },   // kwadratisch: voelt gelijkmatig aan
+    applyMusic() {
+      if (!this.ctx) return;
+      const g = this.mus.gain, now = this.ctx.currentTime;
+      g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(this.musicGain(), now + 0.05);
+    },
+    /* schuifregelaar: 0..1; meteen hoorbaar, ook midden in een stuk */
+    setMusicVol(v) {
+      this.musicVol = VE.clamp(+v || 0, 0, 1);
+      if (this.musicVol > 0) this.musicOn = true;
+      this.applyMusic();
+    },
+    /* schudzak: alle stukken komen aan bod voordat er één terugkeert, nooit twee keer hetzelfde na elkaar */
+    pickTrack() {
+      if (!this.bag.length) {
+        const b = VE.music.TRACKS.map((_, i) => i);
+        for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+        if (b[0] === this.lastTrack) { const j = 1 + Math.floor(Math.random() * (b.length - 1)); [b[0], b[j]] = [b[j], b[0]]; }
+        this.bag = b;
+      }
+      return (this.lastTrack = this.bag.shift());
+    },
+    musicTick() {
+      const c = this.ctx, now = c.currentTime, M = VE.music;
+      let cur = this.cur;
+      if (!cur || now > cur.t0 + cur.len - 0.9) {
+        const due = cur ? cur.t0 + cur.len + MUS_GAP : now + 0.6;
+        if (!this.next) { const i = this.pickTrack(); this.next = M.build(i, (Math.random() * 1e9) | 0); }
+        if (now > due - 0.9) {
+          cur = this.cur = this.next; this.next = null;
+          cur.t0 = Math.max(due, now + 0.3); cur.k = 0;
+          this.synth.cache = {};
+          this.trackLog.push({ i: cur.i, name: cur.name, t0: cur.t0, len: cur.len });
+          if (this.trackLog.length > 50) this.trackLog.shift();
+        }
+      }
+      if (!cur || !cur.ev) return;
+      const audible = this.musicGain() > 0, horizon = now + 0.7;
+      while (cur.k < cur.ev.length && cur.t0 + cur.ev[cur.k].t < horizon) {
+        const e = cur.ev[cur.k++], t = cur.t0 + e.t;
+        if (!audible || t < now - 0.03) continue;   // stil, of gemist doordat de tab op de achtergrond stond
+        this.synth.play(e, cur.t0, cur.gain);
+        this.notesPlayed++;
+      }
     },
     tick() {
       const c = this.ctx; if (!c || c.state !== 'running') return;
-      // music: gentle lute in D major pentatonic over I–V–vi–IV
-      const step = 0.36;
-      const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-      const chords = [[62, 66, 69], [57, 61, 64], [59, 62, 66], [55, 59, 62]];
-      const scale = [74, 76, 78, 81, 83, 86];
-      while (this.musicT < c.currentTime + 0.4) {
-        const t = this.musicT, b = this.beat, bar = Math.floor(b / 8) % 4, ch = chords[bar], pos = b % 8;
-        if (this.musicOn) {
-          if (pos === 0) this.pluck(mtof(ch[0] - 12), t, 0.5, this.mus);
-          const arp = [0, 1, 2, 1, 2, 1, 0, 2][pos];
-          this.pluck(mtof(ch[arp]), t, 0.32, this.mus);
-          if ((pos === 2 || pos === 5 || pos === 7) && Math.random() < 0.45) {
-            const phrase = Math.floor(b / 32) % 2;
-            const n = scale[(Math.floor(Math.random() * 4) + bar + phrase) % scale.length];
-            this.pluck(mtof(n), t + 0.01, 0.22, this.mus);
-          }
-        }
-        this.musicT += step; this.beat++;
-      }
+      if (VE.music) this.musicTick();
       // birdsong
       if (c.currentTime > this.birdT) {
         this.birdT = c.currentTime + 2.5 + Math.random() * 6;

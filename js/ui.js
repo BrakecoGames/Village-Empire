@@ -765,7 +765,8 @@
       this.openModal('<h2>Village Empire</h2><div class="menu-col">' +
         '<button class="btn good" data-act="closeModal">▶ Resume</button>' +
         '<button class="btn" data-act="save">💾 Save now</button>' +
-        '<button class="btn" data-act="music">🎵 Music: ' + (a.musicOn ? 'on' : 'off') + '</button>' +
+        '<label class="vol-row" for="musicVol"><span>🎵 Music volume</span><b id="musicVolVal">' + Math.round(a.musicVol * 100) + '%</b>' +
+        '<input type="range" id="musicVol" min="0" max="100" step="1" value="' + Math.round(a.musicVol * 100) + '" aria-label="Music volume"></label>' +
         '<button class="btn" data-act="sfx">🔔 Sounds: ' + (a.sfxOn ? 'on' : 'off') + '</button>' +
         '<button class="btn" data-act="production">📊 Production overview</button>' +
         '<button class="btn" data-act="help">❓ How to play</button>' +
@@ -773,6 +774,14 @@
         '<button class="btn bad" data-act="newgame">🌱 Start a new village</button></div>' +
         '<p class="copy">© 2026 Brakeco Games · progress is saved automatically</p>' +
         '<p class="copy version">' + (VE.versionLabel ? VE.versionLabel() : '') + '</p>');
+      // schuifregelaar: direct hoorbaar tijdens het slepen, bewaard bij loslaten (en kort na elke wijziging)
+      const sl = $('musicVol'), val = $('musicVolVal');
+      let saveT = 0;
+      sl.addEventListener('input', () => {
+        VE.audio.setMusicVol(sl.value / 100); val.textContent = sl.value + '%'; this.syncSoundBtn();
+        clearTimeout(saveT); saveT = setTimeout(() => VE.saveSettings(), 400);
+      });
+      sl.addEventListener('change', () => { clearTimeout(saveT); VE.saveSettings(); });
     }
     /* overzicht per goed: voorraad, totaal gemaakt, en welke gebouwen het maken (aantal in je dorp) */
     openProduction() {

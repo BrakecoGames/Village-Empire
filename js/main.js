@@ -57,7 +57,7 @@
     if (!VE.game || !VE.game.started) return;
     try { VE.sdk.set(SAVE_KEY, JSON.stringify(VE.game.serialize({ x: view.cam.tx, z: view.cam.tz, d: view.cam.tdist, yaw: view.cam.tyaw }))); } catch (e) { console.warn('save failed', e); }
   };
-  VE.saveSettings = function () { try { VE.sdk.set(SET_KEY, JSON.stringify({ sfx: VE.audio.sfxOn, music: VE.audio.musicOn })); } catch (e) { /* ignore */ } };
+  VE.saveSettings = function () { try { VE.sdk.set(SET_KEY, JSON.stringify({ sfx: VE.audio.sfxOn, music: VE.audio.musicOn, musicVol: VE.audio.musicVol })); } catch (e) { /* ignore */ } };
 
   function createGame(save) {
     if (VE.game) VE.game.dispose();
@@ -199,7 +199,12 @@
     // Blender-modellen (GLB) laden parallel; bij een fout/time-out blijft het procedurele model in gebruik
     if (VE.glbReady) await VE.glbReady;
     VE.sdk.loadingStart();
-    try { const st = JSON.parse(VE.sdk.get(SET_KEY) || 'null'); if (st) { VE.audio.sfxOn = st.sfx !== false; VE.audio.musicOn = st.music !== false; } } catch (e) { /* ignore */ }
+    try { const st = JSON.parse(VE.sdk.get(SET_KEY) || 'null'); if (st) {
+      VE.audio.sfxOn = st.sfx !== false; VE.audio.musicOn = st.music !== false;
+      // muziekvolume (0..1); ook 0 blijft bewaard. Oude instellingen zonder volume: muziek uit = volume 0
+      if (typeof st.musicVol === 'number' && isFinite(st.musicVol)) VE.audio.musicVol = Math.min(1, Math.max(0, st.musicVol));
+      else if (st.music === false) { VE.audio.musicVol = 0; VE.audio.musicOn = true; }
+    } } catch (e) { /* ignore */ }
 
     ui = new VE.UI(view);
     VE.ui = ui;
