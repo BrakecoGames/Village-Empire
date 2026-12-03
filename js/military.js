@@ -354,7 +354,7 @@
   /* ---------------- status van de kazerne ---------------- */
   P.barracksStatus = function (b) {
     const Q = this.queueOf(b);
-    if (!Q.length) return 'Choose soldiers to train';
+    if (!Q.length) return b.auto && b.auto.on ? 'Auto-train: ' + (b.autoWhy || 'looking for soldiers').toLowerCase() : 'Choose soldiers to train';
     let tr = 0, wait = 0, walk = 0; for (const e of Q) { if (e.st === 'train') tr++; else if (e.st === 'wait' || e.st === 'gate') wait++; else if (e.s) walk++; }
     if (tr) return 'Training ' + tr + ' recruit' + (tr > 1 ? 's' : '');
     if (wait) return 'Recruits wait for their weapons';
@@ -373,9 +373,90 @@
     return null;
   };
 
+  /* ---------------- auto-train ----------------
+     Staat aan per kazerne (b.auto = { on, off: { type: true } }). Ongeveer elke seconde zet de kazerne zelf
+     één soldaat in de wachtrij, maar alleen als alles er is: een vrij wapen (nog niet aan een andere plek in een
+     wachtrij van deze speler toegewezen), een vrije oefenplek, een vrije dorpeling (boven KEEP_FREE) en goud.
+     Ontbreekt iets, dan wacht hij en toont de reden (b.autoWhy); komt het later binnen, dan gaat hij verder.
+     Handmatig trainen blijft gewoon werken. Kiest het ingeschakelde type waarvan er het minst zijn. */
+  VE.AUTO_WHY = { weapons: 'Waiting for weapons', recruits: 'Waiting for available recruits', training: 'Training in progress',
+    full: 'Barracks capacity reached', gold: 'Not enough gold', none: 'No soldier types selected' };
+  P.autoOf = function (b) { return b.auto || (b.auto = { on: false, off: {} }); };
+  P.setAutoTrain = function (b, on, t, enabled) {
+    const A = this.autoOf(b);
+    const was = A.on;
+    if (on !== undefined && on !== null) A.on = !!on;
+    if (t && SOL[t]) { if (enabled) delete A.off[t]; else A.off[t] = true; }
+    // volgende tick opnieuw beoordelen; de oude reden blijft tot dan staan (geen knipperend 'Recruiting')
+    b.autoT = 0; if (!A.on || !was) b.autoWhy = null;
+    this.sd = true;
+    return A;
+  };
+  /* vrije wapens per soort voor deze speler: wat in kazernes ligt of onderweg is plus het dorp, min wat
+     wachtende (nog niet trainende) plekken in alle eigen kazernes al nodig hebben */
+  P.freeWeapons = function () {
+    const pool = {};
+    for (const w of VE.WEAPONS) pool[w] = Math.max(0, this.avail(w));
+    for (const b of this.buildings) {
+      if (!b.alive || !b.def.barracks || b.owner !== this.cur) continue;
+      for (const w of VE.WEAPONS) pool[w] += (b.input[w] || 0) + (b.incoming[w] || 0);
+      if (b.queue) for (const e of b.queue) if (e.st !== 'train') { const need = this.trainNeeds(e.t); for (const r in need) if (r in pool) pool[r] -= need[r]; }
+    }
+    return pool;
+  };
+  /* vrije dorpelingen die een rekruut kunnen worden: idle min KEEP_FREE min plekken die al op iemand wachten */
+  P.freeRecruits = function () {
+    let n = 0;
+    for (const s of this.settlers) if (s.owner === this.cur && (s.mode === 'idle' || s.mode === 'wander')) n++;
+    for (const b of this.buildings) if (b.alive && b.def.barracks && b.owner === this.cur && b.queue) for (const e of b.queue) if (!e.s && e.st !== 'train') n--;
+    return n - KEEP_FREE;
+  };
+  /* één beoordeling: zet hooguit één soldaat in de wachtrij. Geeft het gekozen type, of null (reden in b.autoWhy). */
+  P.autoTrain = function (b) {
+    const A = b.auto;
+    if (!A || !A.on || !b.alive || !b.built || !b.def.barracks) { b.autoWhy = null; return null; }
+    const Q = this.queueOf(b);
+    const types = VE.SOLDIER_ORDER.filter(t => !A.off[t]);
+    if (!types.length) { b.autoWhy = VE.AUTO_WHY.none; return null; }
+    // oefenplekken: wat de wachtrij al bezet (ook wie nog moet komen)
+    const free = { dummy: 0, target: 0, drill: 0 };
+    for (const d of this.drillSpots(b)) free[d.kind]++;
+    for (const e of Q) claimSpot(free, e.t, e.spot);
+    const pool = this.freeWeapons(), recruits = this.freeRecruits();
+    const cnt = {}; for (const t of types) cnt[t] = 0;
+    for (const s of this.settlers) if (s.mode === 'soldier' && s.owner === this.cur && s.sol.t in cnt) cnt[s.sol.t]++;
+    for (const x of this.buildings) if (x.alive && x.def.barracks && x.owner === this.cur && x.queue) for (const e of x.queue) if (e.t in cnt) cnt[e.t]++;
+    let best = null, weapon = false, spot = false, gold = false;
+    for (const t of types) {
+      const S = SOL[t], need = this.trainNeeds(t);
+      let ok = true; for (const r in need) if ((pool[r] || 0) < need[r]) ok = false;
+      if (!ok) continue;
+      weapon = true;
+      if (!claimSpot(Object.assign({}, free), t)) continue;
+      spot = true;
+      if (this.gold < S.gold) continue;
+      gold = true;
+      if (!best || cnt[t] < cnt[best]) best = t;
+    }
+    if (best && recruits > 0 && Q.length < QUEUE_MAX) {
+      this.queueTraining(b, best, 1);
+      Q[Q.length - 1].auto = true;
+      b.autoWhy = null; this.sd = true;
+      return best;
+    }
+    const busy = Q.some(e => e.st === 'train');
+    if (!weapon) b.autoWhy = busy ? VE.AUTO_WHY.training : VE.AUTO_WHY.weapons;
+    else if (!spot) b.autoWhy = busy ? VE.AUTO_WHY.training : VE.AUTO_WHY.full;
+    else if (!gold) b.autoWhy = VE.AUTO_WHY.gold;
+    else if (Q.length >= QUEUE_MAX) b.autoWhy = VE.AUTO_WHY.full;
+    else b.autoWhy = VE.AUTO_WHY.recruits;
+    return null;
+  };
+
   /* ---------------- opslaan / laden ---------------- */
   /* rekruten in training: hun wapen en uitrusting gaan in de save terug in de kazerne (na laden traint hij opnieuw) */
   P.serializeBarracks = function (b, e) {
+    if (b.auto && (b.auto.on || Object.keys(b.auto.off).length)) e.at = { on: b.auto.on ? 1 : 0, off: Object.keys(b.auto.off) };
     if (!b.queue) return;
     e.q = b.queue.map(x => x.t);
     for (const x of b.queue) if (x.st === 'train') { const need = this.trainNeeds(x.t); for (const r in need) e.inp[r] = (e.inp[r] || 0) + need[r]; }
@@ -383,6 +464,7 @@
   P.loadBarracks = function (b, bs) {
     if (!b.def.barracks) return;
     b.queue = b.queue || [];
+    if (bs.at) { const A = this.autoOf(b); A.on = !!bs.at.on; for (const t of bs.at.off || []) if (SOL[t]) A.off[t] = true; }
     if (!bs.q) return;
     for (const t of bs.q) if (SOL[t]) this.queueOf(b).push({ t: t, st: 'queued', s: null, p: 0, id: ++this.bid });
   };

@@ -199,6 +199,14 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 #modalBox p { margin: 6px 0 10px; }
 .mbtns { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 .menu-col { display: flex; flex-direction: column; gap: 9px; max-width: 280px; margin: 0 auto; }
+.autotrain { align-items: center; gap: 6px 10px; }
+.at-sw { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.at-sw input { width: 18px; height: 18px; accent-color: #5a9a3a; cursor: pointer; }
+.at-why { font-size: 12px; font-weight: 800; color: #3f7a24; }
+.at-why.dim { color: #8a5a2b; }
+.at-types { gap: 4px; }
+.at-types .chip { cursor: pointer; opacity: .5; font-family: inherit; color: inherit; }
+.at-types .chip.on { opacity: 1; background: #e6f4d6; border-color: #5a9a3a; }
 .vol-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 12px 4px; border-radius: 10px; background: rgba(0, 0, 0, .18); font-weight: 700; font-size: 14px; }
 .vol-row b { font-variant-numeric: tabular-nums; }
 .vol-row input[type=range] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: #e9b949; touch-action: pan-x; cursor: pointer; }

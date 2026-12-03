@@ -229,7 +229,16 @@
       const here = b.input[r] || 0, av = g.avail(r);
       h += '<span class="cost' + (here + av ? '' : ' dim') + '" title="' + esc(VE.RES[r].name) + ': ' + av + ' in your village' + (here ? ', ' + here + ' at the barracks' : '') + '">' + VE.icon(r, 15) + av + (here ? '<small class="here">+' + here + '</small>' : '') + '</span>';
     }
-    h += '</div><div class="ip-sub">Train soldiers</div><div class="tgrid">';
+    const A = b.auto || { on: false, off: {} };
+    h += '</div><div class="ip-row wrap autotrain"><label class="at-sw"><input type="checkbox" data-act="autoTrain"' + (A.on ? ' checked' : '') + '> <b>Auto-train available soldiers</b></label>';
+    if (A.on) h += '<span class="at-why' + (b.autoWhy ? ' dim' : '') + '" data-autowhy="' + b.id + '">' + esc(b.autoWhy || (b.queue && b.queue.some(e => e.auto) ? 'Recruiting' : 'Looking for soldiers')) + '</span>';
+    h += '</div>';
+    if (A.on) {
+      h += '<div class="ip-row wrap at-types">';
+      for (const t of ORDER) h += '<button class="chip' + (A.off[t] ? '' : ' on') + '" data-act="autoType" data-arg="' + t + '" title="' + esc(SOL[t].name) + (A.off[t] ? ': not auto-trained' : ': auto-trained') + '">' + VE.icon(SOL[t].weapon, 15) + esc(SOL[t].name) + '</button>';
+      h += '</div>';
+    }
+    h += '<div class="ip-sub">Train soldiers</div><div class="tgrid">';
     for (const t of ORDER) {
       const S = SOL[t], q = Q.filter(e => e.t === t).length, ok = g.gold >= S.gold;
       h += '<div class="tcard" title="' + esc(S.tip) + '"><div class="tc-head">' + VE.icon(S.weapon, 22) + '<b>' + esc(S.name) + '</b>' + (q ? '<span class="tq-n">' + q + '</span>' : '') + '</div>' +
@@ -273,6 +282,8 @@
         });
         break;
       }
+      case 'autoTrain': if (e.type === 'change' && this.sel && this.sel.def.barracks) g.issue({ type: 'setAutoTrain', buildingId: this.sel.id, on: !!el.checked }, r => { if (r.ok) { this.toast(r.on ? 'Auto-train on' : 'Auto-train off'); VE.save(); } this.renderInfo(true); }); break;
+      case 'autoType': if (this.sel && this.sel.def.barracks) { const A = this.sel.auto || { off: {} }; g.issue({ type: 'setAutoTrain', buildingId: this.sel.id, unitType: arg, enabled: !!A.off[arg] }, r => { if (r.ok) VE.save(); this.renderInfo(true); }); } break;
       case 'trainCancel': if (this.sel && this.sel.queue) g.issue({ type: 'cancelTraining', buildingId: this.sel.id, entryId: +arg }, r => { if (r.ok) { this.toast('Training cancelled: gold returned'); VE.save(); } this.renderInfo(true); }); break;
       case 'armyAll': { const all = g.soldiers(); if (all.length) { this.selectArmy(all); this.focusArmy(); } break; }
       case 'armyType': this.selectArmy([...this.army].filter(s => s.sol.t === arg)); break;

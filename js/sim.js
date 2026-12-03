@@ -1496,7 +1496,7 @@
         }
         return;
       }
-      if (d.barracks) { b.stT = (b.stT || 0) - dt; if (b.stT <= 0) { b.stT = 0.5; b.status = this.barracksStatus(b); } b.working = !!(b.queue && b.queue.some(e => e.st === 'train')); return; }
+      if (d.barracks) { if (b.auto && b.auto.on) { b.autoT = (b.autoT || 0) - dt; if (b.autoT <= 0) { b.autoT = 1; this.autoTrain(b); } } b.stT = (b.stT || 0) - dt; if (b.stT <= 0) { b.stT = 0.5; b.status = this.barracksStatus(b); } b.working = !!(b.queue && b.queue.some(e => e.st === 'train')); return; }
       if (!d.inp) return;
       // werker weg (onderweg, aan het eten): de lopende partij wacht en gaat verder als hij terug is (niets kwijt)
       if (!present) { b.status = s ? (s.meal || s.wstate === 'eat' ? 'Worker is having a meal' : 'Worker is on the way') : 'Needs a worker'; return; }
@@ -1674,7 +1674,7 @@
         st: b.store ? Object.assign({}, b.store) : undefined, ac: b.accept ? VE.RES_ORDER.filter(r => b.accept[r]) : undefined,
         up: b.up ? { l: b.up.lvl, c: Object.assign({}, b.up.cost), g: b.up.gold, d: Object.assign({}, b.up.delivered), u: b.up.used } : undefined
       }));
-      for (const e of bl) { const b = this.bmap[e.id]; if (b && b.queue && this.serializeBarracks) this.serializeBarracks(b, e); }
+      for (const e of bl) { const b = this.bmap[e.id]; if (b && (b.queue || b.auto) && this.serializeBarracks) this.serializeBarracks(b, e); }
       // wat dragers op dit moment vasthouden, gaat terug naar waar het vandaan kwam (of het dorpshuis):
       // na het laden ligt het daar weer, er raakt niets kwijt
       const byId = {}; for (const e of bl) byId[e.id] = e;

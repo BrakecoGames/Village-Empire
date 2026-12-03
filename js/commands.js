@@ -142,6 +142,16 @@
       },
       run(g, c) { const n = g.queueTraining(g.bmap[c.buildingId], c.unitType, Math.max(1, c.count | 0)); return n ? { ok: true, queued: n } : no('The queue is full'); }
     },
+    /* auto-train: { buildingId, on?, unitType?, enabled? } */
+    setAutoTrain: {
+      check(g, c) {
+        const o = own(g, c); if (!o.b) return no(o.why);
+        if (!o.b.def.barracks) return no('Not a Barracks');
+        if (c.unitType !== undefined && !VE.SOLDIERS[c.unitType]) return no('Unknown soldier');
+        return OK;
+      },
+      run(g, c) { const A = g.setAutoTrain(g.bmap[c.buildingId], c.on, c.unitType, c.enabled); return { ok: true, on: A.on }; }
+    },
     /* { buildingId, entryId } */
     cancelTraining: {
       check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.queue && o.b.queue.some(e => e.id === c.entryId) ? OK : no('Not in the queue'); },
