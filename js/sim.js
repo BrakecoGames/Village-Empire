@@ -421,6 +421,7 @@
         if (w.type[k] === 4) return { ok: false, why: 'Too steep: a cliff' };
         if (w.type[k] === 5) return { ok: false, why: 'Cannot build on the bridge' };
         if (w.lmk && w.lmk[k]) return { ok: false, why: 'A landmark is in the way' };
+        if (w.stream && w.stream[k]) return { ok: false, why: 'A stream is in the way' };
         if (def.mountain) {
           if (def.ore === 6 && (!w.volc || w.volc[k] !== 1)) return { ok: false, why: 'Sulfur Mines can only be built on the slope of the volcano' };
           if (w.type[k] !== 2) return { ok: false, why: 'Mines can only be built on the mountain' };

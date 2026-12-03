@@ -62,6 +62,7 @@
         else if (v === 3) c = COL.fiss;
         else if (v === 1) c = mix(COL.volc, COL.mount, 0.15);
         else if (t === 2) c = h > 4.6 ? COL.snow : COL.mount;
+        else if (w.stream && w.stream[k]) c = COL.water;               // beekje
         else if (t === 3) c = COL.shore;
         else if (w.tree[k] && !w.tree[k].dead) c = COL.forest;
         else c = (i * 7 + j * 13) % 5 < 2 ? COL.grass2 : COL.grass;

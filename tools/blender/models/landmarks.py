@@ -6,6 +6,13 @@
   ruin            verlaten ruïne: ingestorte muren, een spitsboog, gebroken zuilen, puin en mos (2,4 × 2,4)
   cave            grotingang in een rotsheuvel, donkere opening naar +z, druipsteen, mos (2 × 2)
   falls_hidden    verborgen waterval: rotswand met een smalle cascade en een poel met stenen (3 × 2)
+  falls_mtn       waterval tegen een bergwand (generator 5), gebouwd voor een val van 2 (y 0..2, de game schaalt y):
+                  overhangende richel met een gootje bovenaan (z -1,9..-0,95), natte donkere rotsen achter het
+                  watergordijn, onregelmatige steunberen links en rechts die achter en opzij in de helling verdwijnen,
+                  mos en varens. Het water zelf is een shader in de game (js/streams.js).
+  falls_pool      rand van de poel onder die waterval (onschaals): natte stenen in een ring met een opening naar
+                  voren (+z, waar het beekje wegloopt), donkere bodem, riet en varens
+  stream_stone    één afgerond beeksteentje (de game zet er honderden neer langs de beekjes, instanced)
   falls_canyon    waterval langs een canyonwand: cascade van y = 0 tot y = -3 met schuim (de game schaalt y)
   stones          oude stenen kring: negen menhirs met twee dekstenen en een altaarsteen (r 1,3)
   monument        verweerd stenen monument: getrapte sokkel, obelisk met runen, mos
@@ -41,6 +48,9 @@ setup(seed=6611, extra_palette={
     "DuckY": (0xF6D32D, 0.02), "DuckO": (0xF08A24, 0.02), "Sword": (0xC9D0D6, 0.02), "Hilt": (0xE0B040, 0.02),
     "ShroomR": (0xD8382E, 0.03), "ShroomW": (0xF7F1E3, 0.02), "ShroomB": (0xB27A48, 0.04), "GnomeHat": (0xC8402F, 0.02),
     "Lamp": (0xFFD27A, 0.0), "BannerB": (0x2F5FA8, 0.02),
+    "WetR": (0x56524D, 0.06), "WetR2": (0x67615A, 0.06), "RockF": (0x9C9385, 0.07), "RockFL": (0xB3AA9B, 0.06),
+    "PoolBed": (0x2B5560, 0.05), "Fern": (0x4C8A33, 0.06), "FernD": (0x3A6E28, 0.05), "Reed": (0x8FA04A, 0.05),
+    "BeckStone": (0x8E887E, 0.0),
 })
 NODES = []
 
@@ -215,6 +225,82 @@ def falls_canyon():
         rock(rnd.uniform(-0.6, 0.6), 0.0, rnd.uniform(-0.3, 0.0), 0.12, "CaveR", sy=0.5)
 
 
+# ------------------------------------------------------------------ waterval tegen een bergwand
+def crag(r, mat, pos, scale=(1, 1, 1), jit=0.2, sub=1):
+    """Onregelmatige rots: icosfeer met verschoven hoekpunten, platte vlakken."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+    for v in bm.verts:
+        k = 1.0 + rnd.uniform(-jit, jit)
+        g = Vector((v.co.x * r * scale[0] * k, v.co.z * r * scale[1] * k, -v.co.y * r * scale[2] * k))
+        if g.y < -r * scale[1] * 0.35:
+            g.y = -r * scale[1] * 0.35 - (g.y + r * scale[1] * 0.35) * 0.3     # plattere onderkant
+        v.co = M3 @ g
+    return place(new_obj("crag", bm, mat, False), pos)
+
+
+def fern(x, y, z, s=1.0):
+    for k in range(5):
+        a = k / 5 * math.tau + rnd.uniform(-0.3, 0.3)
+        cyl(0.0, 0.022 * s, 0.13 * s, 3, rnd.choice(("Fern", "FernD")), pos=(x, y, z),
+            rot=(math.sin(a) * 1.0, 0, -math.cos(a) * 1.0), smooth=False, cap=False)
+
+
+def falls_mtn():
+    # richel bovenaan: platen met een lager gootje in het midden, steekt iets uit over de wand
+    crag(0.26, "RockF", (-0.4, 1.95, -1.4), scale=(1.0, 0.45, 1.5), jit=0.14, sub=2)
+    crag(0.26, "RockFL", (0.42, 1.97, -1.45), scale=(1.0, 0.48, 1.45), jit=0.14, sub=2)
+    crag(0.22, "WetR2", (0.0, 1.88, -1.35), scale=(1.1, 0.4, 1.5), jit=0.08, sub=2)
+    crag(0.17, "WetR", (0.0, 1.84, -1.0), scale=(1.4, 0.45, 0.7), jit=0.1, sub=1)      # natte voorrand
+    # wand achter het watergordijn: donker en nat, in lagen naar beneden
+    for k in range(7):
+        y = 0.15 + k * 0.27
+        crag(0.2, "WetR" if k % 2 else "WetR2", (rnd.uniform(-0.1, 0.1), y, -1.0 - k * 0.05), scale=(1.7, 0.75, 0.9), jit=0.18, sub=1)
+    # steunberen links en rechts: van hoog en achter naar laag en voor, deels onder de grond (in de helling)
+    for side in (-1, 1):
+        for k in range(9):
+            f = k / 8
+            x = side * (0.6 + f * 0.8 + rnd.uniform(-0.06, 0.06))
+            y = 2.0 - f * 1.95 + rnd.uniform(-0.08, 0.08)
+            z = -1.65 + f * 1.05 + rnd.uniform(-0.08, 0.08)
+            crag(0.3 - f * 0.08, rnd.choice(("RockF", "RockF", "RockFL")), (x, y, z), scale=(1.0, 1.3, 1.1), jit=0.2, sub=2 if k % 2 == 0 else 1)
+        for k in range(2):                                                                # achterkant: de berg in
+            crag(0.3, "RockF", (side * rnd.uniform(0.45, 0.95), rnd.uniform(1.75, 2.0), rnd.uniform(-2.2, -1.85)), scale=(1.25, 0.7, 1.0), jit=0.2, sub=1)
+        for k in range(3):                                                                # stenen naast het gordijn
+            crag(0.17, "WetR2", (side * rnd.uniform(0.38, 0.55), rnd.uniform(0.1, 0.9), rnd.uniform(-0.95, -0.72)), scale=(1.0, 1.2, 0.9), jit=0.2, sub=1)
+        # mos en varens bovenop en opzij
+        blob(0.18, "Moss2", (side * 0.55, 2.16, -1.55), scale=(1.4, 0.32, 1.2), sub=1)
+        blob(0.13, "Ivy", (side * 0.85, 1.45, -1.0), scale=(1.0, 0.9, 0.5), sub=1)
+        fern(side * 0.72, 2.1, -1.25, 1.2)
+        fern(side * 1.2, 0.95, -0.65, 1.0)
+        blob(0.1, "Moss2", (side * 0.34, 0.85, -0.9), scale=(0.8, 1.0, 0.4), sub=1)
+
+
+def falls_pool():
+    # donkere bodem (door het transparante water te zien) en een ring natte stenen met een opening naar voren
+    cyl(0.9, 0.7, 0.04, 14, "PoolBed", pos=(0, -0.13, -0.05), smooth=False)
+    for k in range(15):
+        a = k / 15 * math.tau
+        if abs(math.atan2(math.cos(a), math.sin(a))) < 0.42:
+            continue                                                                       # opening naar +z
+        r = 0.98 + rnd.uniform(-0.05, 0.08)
+        x, z = math.cos(a) * r, -0.05 + math.sin(a) * r
+        crag(rnd.uniform(0.1, 0.15), "WetR2" if k % 3 else "WetR", (x, 0.0, z), scale=(1.2, 0.65, 1.0), jit=0.2, sub=2 if k % 2 else 1)
+    for k in range(5):
+        a = rnd.uniform(0, math.tau)
+        crag(0.06, "BeckStone", (math.cos(a) * 0.45, -0.1, -0.05 + math.sin(a) * 0.45), scale=(1.2, 0.6, 1.0), jit=0.15)
+    for x, z in ((-1.15, 0.45), (1.2, 0.35), (-1.05, -0.55)):
+        for q in range(4):
+            cyl(0.0, 0.01, rnd.uniform(0.18, 0.26), 3, "Reed", pos=(x + rnd.uniform(-0.06, 0.06), 0.0, z + rnd.uniform(-0.06, 0.06)),
+                rot=(rnd.uniform(-0.15, 0.15), 0, rnd.uniform(-0.15, 0.15)), smooth=False, cap=False)
+    fern(1.12, 0.0, -0.4, 1.1)
+    fern(-1.2, 0.0, 0.0, 1.0)
+
+
+def stream_stone():
+    crag(0.07, "BeckStone", (0, 0.015, 0), scale=(1.25, 0.6, 1.0), jit=0.12)
+
+
 # ------------------------------------------------------------------ stenen kring en monument
 def stones():
     n, R = 9, 1.3
@@ -293,7 +379,8 @@ def egg_gnomes():
 
 
 ASSETS = [("bridge", bridge, 9000), ("ruin", ruin, 1500), ("cave", cave, 1500), ("falls_hidden", falls_hidden, 1500),
-          ("falls_canyon", falls_canyon, 600), ("stones", stones, 1200), ("monument", monument, 900), ("vent", vent, 500),
+          ("falls_canyon", falls_canyon, 600), ("falls_mtn", falls_mtn, 3000), ("falls_pool", falls_pool, 1500),
+          ("stream_stone", stream_stone, 80), ("stones", stones, 1200), ("monument", monument, 900), ("vent", vent, 500),
           ("egg_sword", egg_sword, 900), ("egg_duck", egg_duck, 1500), ("egg_gnomes", egg_gnomes, 2400)]
 over = []
 for n, (name, fn, lim) in enumerate(ASSETS):

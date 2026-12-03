@@ -24,6 +24,7 @@
     ruin: { name: 'Ancient Ruins', icon: '🏛️', gold: 30, size: 3 },
     cave: { name: 'Mysterious Cave', icon: '🕳️', gold: 30, size: 2, mount: true },
     falls_hidden: { name: 'Hidden Waterfall', icon: '💧', gold: 40, size: 3, mount: true },
+    falls_mtn: { name: 'Hidden Waterfall', icon: '💧', gold: 40, size: 0, mount: true },     // generator 5: tegen een bergwand (js/streams.js)
     stones: { name: 'Old Stone Circle', icon: '🪨', gold: 30, size: 3 },
     monument: { name: 'Forgotten Monument', icon: '🗿', gold: 30, size: 2 },
     egg_sword: { name: 'The Sword in the Stone', icon: '🗡️', gold: 60, size: 1, forest: true, egg: true },
@@ -49,7 +50,7 @@
         const a = i + di, b = j + dj; if (!w.inb(a, b)) return false;
         const k = b * N + a, t = w.type[k];
         if (t !== 0 && t !== 3 && !(opt.mount && t === 2)) return false;
-        if (w.bld[k] || w.door[k] || (w.lmk && w.lmk[k]) || lava.has(k) || (w.volc && w.volc[k] >= 2)) return false;
+        if (w.bld[k] || w.door[k] || (w.lmk && w.lmk[k]) || (w.stream && w.stream[k]) || lava.has(k) || (w.volc && w.volc[k] >= 2)) return false;
         if (opt.forest && w.forest[k] < 0.5) return false;
         if (t === 2) mountain++;
       }
@@ -90,7 +91,10 @@
       const s = S[k], o = [Math.cos(s.a), Math.sin(s.a)], t = [-Math.sin(s.a), Math.cos(s.a)];
       add('cave', spot(s.i + 1 + o[0] * 18 + t[0] * 19 * (k === 1 ? 1 : -1), s.j + 1 + o[1] * 18 + t[1] * 19 * (k === 1 ? 1 : -1), 'cave'));
     }
-    { const s = S[0], o = [Math.cos(s.a), Math.sin(s.a)], t = [-Math.sin(s.a), Math.cos(s.a)];
+    // generator 5: de watervallen liggen al vast in de wereld (tegen een bergwand, met beekjes)
+    const G5 = !!F.falls;
+    if (G5) for (const f of F.falls) add('falls_mtn', { x: f.x, z: f.z, i: f.i, j: f.j }, { rot: f.rot, y: f.y, drop: f.drop, tiles: f.tiles });
+    if (!G5) { const s = S[0], o = [Math.cos(s.a), Math.sin(s.a)], t = [-Math.sin(s.a), Math.cos(s.a)];
       add('falls_hidden', spot(s.i + 1 + o[0] * 26 + t[0] * 8, s.j + 1 + o[1] * 26 + t[1] * 8, 'falls_hidden')); }
     add('stones', spot(...at(ang(0) + Math.PI - 0.7, N * 0.3), 'stones'));
     add('monument', spot(...at(ang(0) + 0.35, N * 0.2), 'monument'));
@@ -100,7 +104,7 @@
     if (N >= 180) for (let k = 0; k < 3; k++) {
       const a = (ang(k) + ang((k + 1) % 3)) / 2 + (Math.abs(ang(k) - ang((k + 1) % 3)) > Math.PI ? Math.PI : 0);
       add(['ruin', 'stones', 'monument'][k], spot(...at(a + 0.35, N * 0.46), ['ruin', 'stones', 'monument'][k]));
-      add(k === 1 ? 'falls_hidden' : 'cave', spot(...at(ang(k) + Math.PI * 0.62, N * 0.47), k === 1 ? 'falls_hidden' : 'cave'));
+      if (!(G5 && k === 1)) add(k === 1 ? 'falls_hidden' : 'cave', spot(...at(ang(k) + Math.PI * 0.62, N * 0.47), k === 1 ? 'falls_hidden' : 'cave'));
     }
     // stoomgaten rond de krater
     for (let k = 0; k < 5; k++) {
@@ -121,6 +125,13 @@
   function occupy(game, L) {
     const w = game.world, N = VE.N, I = INFO[L.kind];
     if (!w.lmk) w.lmk = new Uint8Array(N * N);
+    if (L.tiles) for (const k of L.tiles) {
+      w.lmk[k] = 1;
+      if (w.tree[k]) game.nature.removeTree(w.tree[k]);
+      if (w.rock[k]) { w.rock[k].amount = 1; game.nature.mineRock(w.rock[k]); }
+      w.clearDeco(k);
+      if (w.veg && w.veg.clearBig) w.veg.clearBig(k);
+    }
     if (!I.size) return;
     for (let dj = 0; dj < I.size; dj++) for (let di = 0; di < I.size; di++) {
       const i = L.i + di, j = L.j + dj; if (!w.inb(i, j)) continue;
@@ -148,6 +159,7 @@
       const w = game.world;
       w.landmarks = game.landmarks = plan(game);
       const found = new Set(save && Array.isArray(save.disc) ? save.disc : []);
+      if (VE.Streams) VE.Streams.clear(game);                         // beekjes vrij van bomen en rotsen
       for (const L of game.landmarks) { occupy(game, L); L.found = L.seen = found.has(L.id); }
       game.lmT = 0;
       // volledige snapshot (js/snapshot.js): ook wat gezien maar nog niet gemeld is, en de timer
@@ -160,6 +172,17 @@
       game.lmAttached = true;
       const w = game.world, mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 6, specular: 0x161616 }), fm = fallMat();
       for (const L of game.landmarks) {
+        if (L.kind === 'falls_mtn') {
+          // rotsen gebouwd voor een val van 2 (y 0..2): de game schaalt naar de echte hoogte; poel onschaald
+          for (const [nm, sy] of [['falls_mtn', L.drop / 2], ['falls_pool', 1]]) {
+            if (!GEO[nm]) continue;
+            const m = new THREE.Mesh(GEO[nm], mat); m.castShadow = true; m.receiveShadow = true; m.name = 'landmark_' + nm;
+            const off = nm === 'falls_pool' ? 0.22 : 0;                // poel aan de voet van de wand
+            m.position.set(L.x - Math.sin(L.rot) * off, L.y, L.z - Math.cos(L.rot) * off); m.rotation.y = L.rot; if (nm === 'falls_pool') m.scale.set(0.86, 1, 0.86); else m.scale.set(1, sy, 1);
+            game.root.add(m); if (nm === 'falls_mtn') L.mesh = m;
+          }
+          continue;
+        }
         const geo = GEO[L.kind]; if (!geo) continue;
         const m = new THREE.Mesh(geo, L.kind.indexOf('falls') === 0 ? fm : mat);
         m.castShadow = L.kind !== 'falls_canyon'; m.receiveShadow = true; m.name = 'landmark_' + L.kind;
@@ -169,11 +192,13 @@
         if (L.kind === 'falls_canyon') m.scale.set(1, L.drop / 3, 1);
         game.root.add(m); L.mesh = m;
       }
+      if (VE.Streams) VE.Streams.build(game, GEO);
     },
     update(game, dt) {
       if (!game.landmarks) return;
       if (!game.lmAttached && GEO) this.attach(game);              // modellen later binnen dan de wereld
       const w = game.world, N = VE.N;
+      if (VE.Streams && game.lmAttached) VE.Streams.update(game, dt);
       game.lmT -= dt;
       if (game.lmT > 0) return;
       game.lmT = 0.5;

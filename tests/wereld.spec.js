@@ -87,7 +87,7 @@ test.describe('Grote wereld', () => {
     expect(r.canyonCliffs).toBeGreaterThan(80);
     expect(r.rivers).toBe(2);
     expect(r.lakes).toBeGreaterThanOrEqual(6);
-    for (const k of ['bridge', 'falls_canyon', 'falls_hidden', 'ruin', 'cave', 'stones', 'monument', 'egg_sword', 'egg_duck', 'egg_gnomes', 'vent']) expect(r.landmarks).toContain(k);
+    for (const k of ['bridge', 'falls_canyon', 'falls_mtn', 'ruin', 'cave', 'stones', 'monument', 'egg_sword', 'egg_duck', 'egg_gnomes', 'vent']) expect(r.landmarks).toContain(k);
     expect(errs(errors)).toEqual([]);
   });
 

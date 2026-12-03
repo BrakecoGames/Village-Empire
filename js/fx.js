@@ -447,7 +447,9 @@
     smoulder: { s0: 0.07, s1: 0.4, life: 3.8, vy: 0.18, a: 0.45, tint: [0.66, 0.64, 0.62], jitter: 0.015 },
     // vulkaan: trage, brede grijze pluim uit de krater; stoom: lichte witte wolkjes uit spleten
     volcano: { s0: 0.7, s1: 3.4, life: 11, vy: 0.42, a: 0.42, tint: [0.56, 0.54, 0.53], jitter: 0.2 },
-    steam: { s0: 0.12, s1: 0.85, life: 3.4, vy: 0.5, a: 0.3, tint: [0.98, 0.98, 0.99], jitter: 0.05 }
+    steam: { s0: 0.12, s1: 0.85, life: 3.4, vy: 0.5, a: 0.3, tint: [0.98, 0.98, 0.99], jitter: 0.05 },
+    // nevel onderaan een waterval: laag, licht en traag
+    mist: { s0: 0.2, s1: 0.95, life: 2.4, vy: 0.16, a: 0.2, tint: [0.95, 0.98, 1.0], jitter: 0.12 }
   };
   VE.SMOKE_KIND = SMOKE_KIND;
   class Smoke {
@@ -758,7 +760,8 @@
       this.dust = new Puffs(root, 0xcdb88e, 160, 0.7, 1);
       this.leaves = new Puffs(root, 0x5aa83a, 120, 1.0, 0);
       this.chips = new Puffs(root, 0xd9b07a, 90, 1.0, 0);        // houtsnippers bij elke bijlslag
-      this.splash = new Puffs(root, 0xe8f6ff, 80, 0.85, 0);
+      this.splash = new Puffs(root, 0xe8f6ff, 120, 0.85, 0);
+      this.ripples = new Puffs(root, 0xf2fbff, 40, 0.38, 2);
       this.sparks = new Puffs(root, 0xffb347, 90, 1.0, 0);
       this.poofs = new Puffs(root, 0xfffbe8, 60, 0.9, 1);
       this.sparks.mesh.material.emissive.setHex(0xff7a18);              // vonken gloeien
@@ -773,7 +776,10 @@
         sparks: e => { for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; this.sparks.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.35, vy: 0.7 + Math.random() * 0.6, vz: Math.sin(a) * 0.35 + 0.15, g: 2.2, life: 0.5 + Math.random() * 0.3, s0: 0.012, s1: 0.004 }); } },
         poof: e => { for (let i = 0; i < 9; i++) { const a = i * 0.7; this.poofs.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.5, vy: 0.35 + (i % 3) * 0.15, vz: Math.sin(a) * 0.5, life: 0.8, s0: 0.05, s1: 0.16 }); } },
         arrow: e => this.arrows.shoot(e),
-        splash: e => { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; this.splash.emit({ x: e.x, y: 0.03, z: e.z, vx: Math.cos(a) * 0.4, vy: 0.9 + Math.random() * 0.5, vz: Math.sin(a) * 0.4, g: 4, life: 0.6, s0: 0.025, s1: 0.03 }); } }
+        // e.y: hoogte (standaard het wateroppervlak), e.small: kleine spatjes (waterval, iemand die door een beekje loopt)
+        splash: e => { const k = e.small ? 0.55 : 1; for (let i = 0; i < (e.n || 8); i++) { const a = Math.random() * 6.28; this.splash.emit({ x: e.x, y: e.y !== undefined ? e.y : 0.03, z: e.z, vx: Math.cos(a) * 0.4 * k, vy: (0.9 + Math.random() * 0.5) * k, vz: Math.sin(a) * 0.4 * k, g: 4, life: 0.6 * (e.small ? 0.8 : 1), s0: 0.025 * k, s1: 0.03 * k }); } },
+        // rimpel: plat, uitdijend schijfje op het water
+        ripple: e => this.ripples.emit({ x: e.x, y: e.y, z: e.z, vx: 0, vy: 0, vz: 0, life: 0.9, s0: 0.05, s1: 0.3, sy: 0.04 })
       };
       this.arrows = new Arrows(root);
       for (const k in this.handlers) bus.on(k, a => { if (this.game === VE.game) this.handlers[k](a); });
@@ -796,7 +802,7 @@
       }
     }
     update(dt, t) {
-      this.smoke.update(dt); this.dust.update(dt); this.leaves.update(dt); this.chips.update(dt); this.splash.update(dt); this.sparks.update(dt); this.poofs.update(dt); this.arrows.update(dt);
+      this.smoke.update(dt); this.dust.update(dt); this.leaves.update(dt); this.chips.update(dt); this.splash.update(dt); this.ripples.update(dt); this.sparks.update(dt); this.poofs.update(dt); this.arrows.update(dt);
       // clouds
       for (const c of this.clouds) {
         c.mesh.position.x += c.sp * dt;

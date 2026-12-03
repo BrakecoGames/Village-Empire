@@ -279,6 +279,8 @@
     const addPath = pts => { for (let q = 1; q < pts.length; q++) { const a = pts[q - 1], b = pts[q], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s2 = 0; s2 < l; s2 += 0.4) { const x = a[0] + (b[0] - a[0]) * s2 / l, z = a[1] + (b[1] - a[1]) * s2 / l, k = Math.floor(z) * N + Math.floor(x); if (this.inb(Math.floor(x), Math.floor(z)) && lp[lp.length - 1] !== k) lp.push(k); } } };
     addPath([[C, C]].concat(fiss).concat(canyon.slice(0, 8)));
     this.lavaPath = lp;
+    // generator 5: waterval tegen een bergwand met beekjes erboven en eronder (js/streams.js)
+    if ((this.gen || 1) >= 5 && this.makeFalls) this.makeFalls();
   };
 
   /* Vulkaantop: het deel van de vulkaan dat boven de mistlaag (fogTop) uitsteekt, nog een keer getekend zonder de
