@@ -127,8 +127,11 @@
     const parts = {};
     const inv = new THREE.Matrix4();
     scene.traverse(o => {
-      // alleen delen op het hoogste niveau (bij meerdere materialen maakt GLTFLoader kind-meshes aan)
-      if (o.parent !== scene || !o.name || o.name.indexOf('__') < 0 || o.name.indexOf('rig_') === 0) return;
+      // alleen hele delen: direct onder de scène of onder de armature (bij meerdere materialen maakt GLTFLoader
+      // kind-meshes aan; die zitten in het deel zelf). Skinned delen staan in bindpose = rustpose.
+      const par = o.parent;
+      if (!par || par.isBone || (par !== scene && par.name && par.name.indexOf('__') >= 0)) return;
+      if (!o.name || o.name.indexOf('__') < 0 || o.name.indexOf('rig_') === 0 || o.isBone) return;
       const [node, name] = o.name.split('__');
       if (idx[node] === undefined || parts[o.name]) return;
       const geo = VE.bakeGlbNode(o, 90 + Object.keys(parts).length);

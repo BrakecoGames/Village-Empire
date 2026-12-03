@@ -1,10 +1,12 @@
 """Village Empire — dorpelingen: gedeeld rig, losse lichaamsdelen/varianten en alle animaties in één GLB.
 
 Opbouw (game-assen: Y omhoog, gezicht naar +Z, voeten op y = 0; de game schaalt ×1.28):
-  rig_*            lege nodes = het gedeelde 'skelet' (root, hips, torso, head, armR/L, legR/L, tool, carry)
+  rig_*            botten van de gedeelde armature (tools/blender/lib/ve_rig.py): root, hips, torso, head,
+                   armR/L, legR/L, tool, toolL, carry. Elk deel is star aan één bot gebonden (skin, gewicht 1).
   <node>__<deel>   meshdelen die aan die node vastzitten, bijv. head__face_a, head__hat_straw, legR__boot
                    'Tint'-materiaal = wit; de game kleurt het per bewoner (huid, kleding, haar, beroep)
-  animaties        NLA-tracks op de rig-nodes → één glTF-animatie per clip (idle, walk, chop, ...)
+  animaties        NLA-tracks op de armature → één glTF-animatie per clip (idle, walk, chop, ...).
+                   Gevechtsclips staan in combat.glb (zelfde skelet, tools/blender/models/combat.py).
 
 Waarom zo (en geen skinned mesh): elke deel-variant wordt in de game één InstancedMesh voor ALLE
 bewoners samen, dus een vast, klein aantal draw calls — ook met 100+ bewoners. De animaties
@@ -21,6 +23,8 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 import ve_blender as ve  # noqa: E402
+import ve_rig  # noqa: E402
+from ve_rig import clip, k  # noqa: E402
 from ve_parts import *  # noqa: E402,F401,F403
 from ve_parts import rnd, LEVEL, MATS, M3, M4  # noqa: E402
 
@@ -46,33 +50,16 @@ setup(seed=8101, extra_palette={
     "Fletch": (0xF2F0E6, 0.0), "ShieldW": (0xA0703F, 0.05), "Bolt": (0x8A6A40, 0.03),
 })
 
-# ------------------------------------------------------------------ rig (game-coördinaten, rustpose)
-NODES = {   # naam: (ouder, wereldpositie in rust)
-    "root": (None, (0, 0, 0)),
-    "hips": ("root", (0, 0.085, 0)),
-    "legR": ("hips", (0.027, 0.085, 0)), "legL": ("hips", (-0.027, 0.085, 0)),
-    "torso": ("hips", (0, 0.09, 0)),
-    "head": ("torso", (0, 0.195, 0)),
-    "armR": ("torso", (0.062, 0.18, 0)), "armL": ("torso", (-0.062, 0.18, 0)),
-    "tool": ("armR", (0.062, 0.092, 0.012)),
-    "toolL": ("armL", (-0.062, 0.092, 0.012)),          # linkerhand: boog, tweede dolk (soldaten)
-    "carry": ("torso", (0, 0.15, 0.09)),
-}
-RIG = {}
+# ------------------------------------------------------------------ rig: gedeelde armature (ve_rig.py)
+NODES = ve_rig.NODES
 
 
 def make_rig():
-    for name, (parent, pos) in NODES.items():
-        o = bpy.data.objects.new("rig_" + name, None)
-        bpy.context.collection.objects.link(o)
-        o.rotation_mode = "XYZ"
-        if parent:
-            o.parent = RIG[parent]
-            local = Vector(pos) - Vector(NODES[parent][1])
-        else:
-            local = Vector(pos)
-        o.location = M3 @ local
-        RIG[name] = o
+    global ARM
+    ARM = ve_rig.make_armature()
+
+
+ARM = None
 
 
 # ------------------------------------------------------------------ hulpjes
@@ -554,23 +541,7 @@ P.append(part("armR", "bracer", lambda: cyl(0.02, 0.019, 0.03, 8, "Leather", pos
 
 # ------------------------------------------------------------------ animaties
 FPS = 24
-CLIPS = {}
-
-
-def clip(name, frames, keys):
-    """keys: lijst van (t 0..1, {node: dict(rx, ry, rz in game-assen, dy = extra hoogte)}).
-    'tool' wordt opgegeven als hoek t.o.v. het LICHAAM (zoals de oude renderer: 0 = gereedschap
-    rechtop in de hand); omdat de tool-node aan de arm hangt, trekken we hier de armhoek eraf."""
-    for _, d in keys:
-        if "tool" in d and "armR" in d:
-            d["tool"] = dict(d["tool"], rx=d["tool"].get("rx", 0.0) - d["armR"].get("rx", 0.0))
-        if "toolL" in d and "armL" in d:
-            d["toolL"] = dict(d["toolL"], rx=d["toolL"].get("rx", 0.0) - d["armL"].get("rx", 0.0))
-    CLIPS[name] = (frames, keys)
-
-
-def k(**kw):
-    return kw
+CLIPS = ve_rig.CLIPS
 
 
 A = 0.12   # standaard spreiding van de armen
@@ -761,37 +732,9 @@ clip("xbow", 62, [       # kruisboog: richten, schieten (terugslag), laten zakke
 ])
 
 
-def bake_clips():
-    """Elke clip als NLA-track op alle rig-nodes; niet-genoemde nodes blijven in rust.
-    Waarden worden per node lineair tussen de keys gezet (cyclisch: t = 1 == t = 0)."""
-    for cname, (frames, keys) in CLIPS.items():
-        for nname, o in RIG.items():
-            # sleutels voor deze node: houd de laatst genoemde waarde vast tot de volgende key
-            pts = [(t, d[nname]) for t, d in keys if nname in d]
-            o.animation_data_create()
-            act = bpy.data.actions.new(f"{cname}_{nname}")
-            o.animation_data.action = act
-            rest = Vector(o.location)
-            if not pts:
-                pts = [(0.0, {}), (1.0, {})]
-            for t, v in pts:
-                f = round(t * frames)
-                rx, ry, rz = v.get("rx", 0.0), v.get("ry", 0.0), v.get("rz", 0.0)
-                o.rotation_euler = (rx, -rz, ry)                  # game (X, Y, Z) → blender (X, -Z, Y)
-                o.location = rest + Vector((0, 0, v.get("dy", 0.0)))
-                o.keyframe_insert("rotation_euler", frame=f)
-                if nname == "hips":
-                    o.keyframe_insert("location", frame=f)
-            o.location = rest
-            o.rotation_euler = (0, 0, 0)
-            tr = o.animation_data.nla_tracks.new()
-            tr.name = cname
-            tr.strips.new(cname, 0, act)
-            o.animation_data.action = None
-
-
-bake_clips()
-bpy.context.scene.render.fps = FPS
+# alle meshdelen star aan hun bot, daarna de clips als NLA-tracks op de armature
+ve_rig.bind_rigid(ARM, [o for o in bpy.data.objects if o.type == "MESH" and "__" in o.name])
+ve_rig.bake_clips(ARM, fps=FPS)
 
 # ------------------------------------------------------------------ statistiek + export
 tri = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in P}
@@ -803,13 +746,6 @@ print("VE-SETTLER parts=%d clips=%d typical_tris=%d max_part=%s" % (
 for n_, t_ in sorted(tri.items()):
     print("VE-PART", n_, t_)
 
-avail = {p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
-opts = dict(filepath=os.path.abspath(args.out), export_format="GLB", use_selection=False, export_apply=True,
-            export_yup=True, export_cameras=False, export_lights=False, export_texcoords=False, export_normals=True,
-            export_materials="EXPORT", export_animations=True, export_animation_mode="NLA_TRACKS",
-            export_force_sampling=True, export_draco_mesh_compression_enable=False, export_vertex_color="NONE",
-            export_optimize_animation_size=False, export_optimize_animation_keep_anim_object=True)
-os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-bpy.ops.export_scene.gltf(**{k_: v_ for k_, v_ in opts.items() if k_ in avail or k_ == "filepath"})
+size = ve_rig.export_rig_glb(args.out)
 size = os.path.getsize(args.out)
 print(f"VE-BLENDER-OK {args.out} tris={sum(tri.values())} bytes={size}")
