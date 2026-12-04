@@ -19,7 +19,7 @@ const out = path.resolve(repo, '..');                     // de gamemap zelf (bi
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 // wat er online staat: alles behalve ontwikkelbestanden
 const DEPLOY = p => !/^(tests|tools|docs|node_modules|playwright-report|test-results|\.claude)\//.test(p) &&
-  !/^(package(-lock)?\.json|playwright\.config\.js|\.gitignore|RAPPORT-.*|VOORTGANG-.*|STIJLGIDS.*|.*\.zip)$/.test(p);
+  !/^(package(-lock)?\.json|playwright\.config\.js|\.gitignore|RAPPORT-.*|VOORTGANG-.*|DEVELOPMENT_STATUS.*|STIJLGIDS.*|.*\.zip)$/.test(p);
 
 function archive(sha) {
   const files = git('ls-tree', '-r', '--name-only', sha).split('\n').filter(Boolean).filter(DEPLOY);
