@@ -169,3 +169,57 @@ Frustum culling (`js/settler-glb.js`):
 
 Bekend: `kazerne.spec.js` kan op mobiel wisselvallig zijn als er meerdere testbestanden tegelijk draaien (de tests
 lopen in echte tijd). Los gedraaid slaagt hij steeds (3 × herhaald: 12/12).
+
+## 6. Rotsblokken en steenafzettingen (Quarry) uit Blender (klaar)
+
+Gestart op 2026-12-04. Back-up: tag `checkpoint-voor-rotsen` (commit `74d8f02`, live versie 1.15.1). Niet geüpload.
+
+Aanleiding: de oude rotsen hadden scherpe punten en driehoekige uitsteeksels, en losse stukjes (korstmos op de
+rotskop) zweefden boven de grond.
+
+Modellen (Blender, bpy):
+- `tools/blender/lib/ve_rocks.py`: gedeelde bouwsteen. Convex omhulsel van gelijkmatig verdeelde punten (geen
+  spitse punten), brede breukvlakken, alle randen afgeschuind (percentage van de rand), lichte ruis, kleur per vlak:
+  grijstinten met wat bruin en groen, mos in samenhangende plekken op de bovenkant, donkere voet, subtiele scheuren.
+  Elk los deel loopt door tot onder het maaiveld en wordt daarop gecontroleerd bij het bouwen (`check_grounded`).
+- `models/crags.py` → `crags.glb` (200 KB, 7 334 driehoeken): 8 losse rotsblokken (`rock_a…h`), 3 kiezels en de
+  formaties `tor`, `outcrop`, `ridge`, `scree`, `cliff` (allemaal opnieuw, in dezelfde stijl).
+- `models/deposits.py` → `deposits.glb` (167 KB, 4 624 driehoeken): 5 steensoorten (graniet, zandsteen, kalksteen,
+  leisteen, basalt) × 3 stadia (vol, deels gewonnen, bijna op) plus puin. Lichte zaagvlakken en ruw behakte blokken
+  aan de voet maken ze herkenbaar als grondstof. 180–360 driehoeken per afzetting.
+- Export zonder normalen (`export_glb(normals=False)`): gedeelde hoekpunten, ruim drie keer kleiner. De game
+  rekent vlakke normalen uit. `verify-glb.mjs` waarschuwt daar niet meer over als geen enkele mesh normalen heeft.
+
+Game:
+- `js/rocks.js` (nieuw):
+  - `VE.groundRock`: de rots volgt de helling deels en zakt tot elk punt van zijn voet onder het terrein zit.
+  - Afzettingen: de steensoort volgt de streek (vulkaan basalt, bergen leisteen/graniet, kust zand/kalksteen)
+    en volgt uit de tegel, dus niets nieuws in de save. Stadium volgt uit de hoeveelheid; daarnaast krimpt de
+    afzetting bij elke gewonnen steen. Op = weg, met puin (alleen beeld, verdwijnt als er later iets komt).
+  - Eén InstancedMesh per soort+stadium met gedeelde geometrie en materiaal; alleen wat in beeld is gaat naar de GPU.
+  - Spelregels (`w.rock`, hoeveelheden, bereikbaarheid, keuze door de groeve, opslaan) zijn niet veranderd.
+    Lukt het laden niet, dan blijft het oude procedurele rotsblok.
+- `js/crags.js` (herschreven): losse rotsblokken ook op grasland en kust (vaker aan de voet van de bergen, niet bij
+  de startplek), buren nooit hetzelfde model, kiezels rond rotsblokken, formaties en afzettingen. Weg als er later
+  een gebouw, akker, boom of uitgesleten pad komt.
+- `index.html`: `js/rocks.js` vóór `js/crags.js`.
+
+Tests: `tests/rotsen.spec.js` (5 tests × desktop/mobiel):
+- 6 kaarten: alles uit Blender, niets zweeft (voet overal onder het terrein), nooit op bezette tegels, buren
+  verschillend, alle 8 rotsblokken en 5 steensoorten komen voor, gedeelde geometrie;
+- groeve: stadia 0 → 1 → 2, elke slag kleiner, op = weg met puin; echte groeve wint steen zonder "Cannot reach";
+- opslaan en laden: hoeveelheden en stadia gelijk, save-formaat ongewijzigd (`[tegel, hoeveelheid]`);
+- prestaties: hooguit één draw call per model, geen nieuwe geometrieën per wereld;
+- beelden: `tests/screenshots/<project>/rotsen-*.png` (vlak, helling, berg, afzetting, midden en ver).
+- `tests/eiland.spec.js` bijgewerkt: `boulders` heet nu `rock_a…h` (ook op gras en strand), hoogtes uit `VE.cragInfo`.
+
+Resultaten (2026-12-04):
+- `rotsen.spec.js` + `models.spec.js`: 46/46 groen op desktop en mobiel.
+- Regressie (opslag, bergen, natuur, wereld, game, eiland, paden, houthakken): groen, op twee punten na die niets met
+  rotsen te maken hebben:
+  - `eiland.spec.js` "brede stranden" (314 < 450): faalt ook op de checkpoint `74d8f02`; bestaand.
+  - `opslag.spec.js` "startvoorraad" faalde één keer per project; daarna 3/3 groen, op de checkpoint ook 3/3:
+    wisselvallig (de houthakker loopt in gesimuleerde tijd met toeval).
+- Zweven: hoogste voetpunt van alle rotsen op 6 kaarten ligt onder het terrein (≤ 0,000; afzettingen ≤ −0,012).
+- Prestaties (N = 208, desktop): rotsen kosten 8 draw calls en 3–13k driehoeken in beeld; alle afzettingen tekenen
+  zonder culling kostte eerst 180k driehoeken. Geen nieuwe geometrieën bij een nieuwe wereld (32 gedeeld).

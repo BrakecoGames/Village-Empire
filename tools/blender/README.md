@@ -134,3 +134,24 @@ In de game (`js/wildlife.js`) is elk deel één InstancedMesh voor alle dieren v
   en `Vein2` krijgen per mijntype de kleur van het erts (`TYPES.<mijn>.tint` in `js/glb-models.js`). Het
   karretje (`anim_cart`) rijdt over de rails en de katrol (`anim_wheel`) draait.
 - Ertsen zitten ondergronds (geen model): de mijnbouw-informatielaag zit in de terreinshader (`js/paths.js`).
+
+## Rotsen en steenafzettingen (`lib/ve_rocks.py`, `models/crags.py`, `models/deposits.py`)
+
+Eén bouwsteen voor alle natuurlijke rotsen: `ve_rocks.stone(...)` maakt een rotsblok uit een convex omhulsel van
+gelijkmatig verdeelde punten (geen spitse punten), voegt bijna-vlakke driehoeken samen tot brede breukvlakken,
+schuint alle randen af als percentage van de rand (`offset_type="PERCENT"`; een vaste maat met `clamp_overlap` maakt
+alle randen zo smal als de kortste), vervormt licht met ruis, en kleurt per vlak: gevlekte grijstinten met wat bruin
+en groen, mos in samenhangende plekken op de bovenkant, een donkere voet en subtiele scheuren (ondiepe groef).
+`hewn_block(...)` maakt een ruw behakt steenblok (44 driehoeken) en `cuts=[(punt, normaal, merk)]` zaagt een rots vlak af.
+
+**Geen zwevende delen:** elk los deel loopt door tot `-depth` onder het maaiveld en is daar vlak afgesneden.
+`ve_rocks.finish` controleert dat bij het bouwen (`check_grounded`) en stopt de build als een deel niet tot de bodem
+reikt. In de game laat `VE.groundRock` (`js/rocks.js`) elk exemplaar zo ver zakken dat al die bodempunten onder het
+terrein liggen, ook op een helling.
+
+- `crags.glb`: `crag_rock_a … _h` (acht losse rotsblokken), `crag_pebble_1 … _3` (kiezels) en de formaties
+  `crag_tor`, `crag_outcrop`, `crag_ridge`, `crag_scree`, `crag_cliff`. Game: `js/crags.js`.
+- `deposits.glb`: `deposit_<soort>_<stadium>` (5 steensoorten × 3 stadia) en `deposit_rubble`. Game: `js/rocks.js`.
+- Beide exporteren **zonder normalen** (`ve.export_glb(..., normals=False)`): hoekpunten worden gedeeld en het
+  bestand is ruim drie keer kleiner. De game rekent per driehoek een vlakke normaal uit (`VE.bakeGlbNode`).
+- Bouwen: `npm run models -- crags deposits`.

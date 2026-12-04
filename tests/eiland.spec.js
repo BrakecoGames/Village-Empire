@@ -114,8 +114,8 @@ test.describe('Eiland en mist', () => {
       out.trees = chk(g.nature.trees.filter(t => !t.dead).map(t => [t.x, t.z]), (x, z) => w.heightAt(x, z) + 1.4);
       out.landmarks = chk((g.landmarks || []).map(L => [L.x, L.z]), (x, z) => w.heightAt(x, z) + 1.2);
       // rotsformaties (Blender): ook onder de mist; hoogte uit het model × schaal
-      const CH = { tor: 1.2, outcrop: 0.65, ridge: 0.6, boulders: 0.35, scree: 0.15, cliff: 1.1 };
-      out.crags = (() => { let n = 0, bad = 0; for (const c of (g.crags ? g.crags.list : [])) { if (!unexp(c.x, c.z) || Math.hypot(c.x - F.x, c.z - F.z) < F.r * 0.6) continue; n++; if (!hidden(c.x, c.z, w.heightAt(c.x, c.z) + CH[c.kind] * c.sc)) bad++; } return [n, bad]; })();
+      const CH = k => VE.cragInfo[k].h;                                  // hoogte van het model (crags.glb)
+      out.crags = (() => { let n = 0, bad = 0; for (const c of (g.crags ? g.crags.list : [])) { if (!unexp(c.x, c.z) || Math.hypot(c.x - F.x, c.z - F.z) < F.r * 0.6) continue; n++; if (!hidden(c.x, c.z, w.heightAt(c.x, c.z) + CH(c.kind) * c.sc)) bad++; } return [n, bad]; })();
       // vulkaantop: boven de mist en apart getekend (zonder afstandsnevel)
       out.peakVisible = !!w.peak && w.peak.visible && w.heightAt(F.x + 4, F.z) > w.fogTop + 2;
       // zachte rand: van ontdekt naar onontdekt loopt de mist geleidelijk op (geen muur)
@@ -196,11 +196,14 @@ test.describe('Eiland en mist', () => {
       const out = { src: VE.cragSource, kinds: {} };
       for (const c of R.list) out.kinds[c.kind] = (out.kinds[c.kind] || 0) + 1;
       // nooit op een boom, rotsblok, gebouw of ingang
-      out.onBlocked = R.list.filter(c => !c.gone && (w.tree[c.k] || w.rock[c.k] || w.bld[c.k] || w.door[c.k])).length;
-      // waar: kliffen op kustkliffen, de rest in de bergen of op het strand
-      out.where = R.list.every(c => c.kind === 'cliff' ? w.type[c.k] === 4 : c.kind === 'boulders' ? (w.type[c.k] === 2 || w.type[c.k] === 3) : w.type[c.k] === 2);
-      // bouwen haalt de rotsformatie op die plek weg
-      const c0 = R.list.find(c => c.kind === 'boulders' && w.type[c.k] === 2 && !c.gone);
+      // (kiezels mogen naast een steenafzetting op dezelfde tegel liggen: c.dep)
+      out.onBlocked = R.list.filter(c => !c.gone && (w.tree[c.k] || (w.rock[c.k] && !c.dep) || w.bld[c.k] || w.door[c.k])).length;
+      // waar: kliffen op kustkliffen, formaties in de bergen; losse rotsblokken en kiezels ook op gras en strand (nooit in het water)
+      const loose = k => k.startsWith('rock_') || k.startsWith('pebble_');
+      out.where = R.list.every(c => c.kind === 'cliff' ? w.type[c.k] === 4 : loose(c.kind) ? w.type[c.k] !== 1 : w.type[c.k] === 2);
+      for (const c of R.list) if (c.kind.startsWith('rock_')) out.kinds.rocks = (out.kinds.rocks || 0) + 1;
+      // bouwen haalt de rotsen op die plek weg
+      const c0 = R.list.find(c => c.kind.startsWith('rock_') && w.type[c.k] === 2 && !c.gone);
       out.cleared = null;
       if (c0) { const i = c0.k % N, j = (c0.k / N) | 0; g.rank = VE.RANKS.length - 1; w.owned.fill(1); const b = g.placeBuilding('house', i, j, true); out.cleared = !!b && c0.gone === true && !R.byTile.has(c0.k); }
       // bergkleuren: groen op de plateaus, grijs op steile stukken
@@ -219,7 +222,7 @@ test.describe('Eiland en mist', () => {
     });
     console.log('bergkust', JSON.stringify(r));
     expect(r.src).toBe('glb');
-    for (const k of ['tor', 'outcrop', 'ridge', 'boulders', 'scree', 'cliff']) expect(r.kinds[k] || 0, k).toBeGreaterThan(5);
+    for (const k of ['tor', 'outcrop', 'ridge', 'rocks', 'scree', 'cliff']) expect(r.kinds[k] || 0, k).toBeGreaterThan(5);
     expect(r.onBlocked, 'niet op bomen, rotsen of gebouwen').toBe(0);
     expect(r.where).toBe(true);
     expect(r.cleared, 'bouwen haalt de rotsen weg').toBe(true);

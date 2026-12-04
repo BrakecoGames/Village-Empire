@@ -133,9 +133,11 @@ def triangle_count(objs=None):
 
 
 # ---------------------------------------------------------------- export
-def export_glb(path, budget=DEFAULT_TRI_BUDGET, vertex_colors=False):
+def export_glb(path, budget=DEFAULT_TRI_BUDGET, vertex_colors=False, normals=True):
     """Exporteert alle meshes als .glb, geschikt voor Three.js r128 (GLTFLoader, zonder Draco).
-    vertex_colors: de actieve kleur-attribuut (bijv. gebakken AO) meesturen als COLOR_0."""
+    vertex_colors: de actieve kleur-attribuut (bijv. gebakken AO) meesturen als COLOR_0.
+    normals=False: geen normalen; hoekpunten worden dan gedeeld (veel kleiner bestand). Alleen voor modellen die
+    de game zelf vlak belicht (VE.bakeGlbNode rekent bij ontbrekende normalen per driehoek een vlakke normaal uit)."""
     import os
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if not meshes:
@@ -154,7 +156,7 @@ def export_glb(path, budget=DEFAULT_TRI_BUDGET, vertex_colors=False):
         export_lights=False,
         export_extras=False,
         export_texcoords=False,       # geen textures -> geen UV's nodig (kleiner bestand)
-        export_normals=True,
+        export_normals=normals,
         export_materials="EXPORT",
         export_animations=False,
         export_draco_mesh_compression_enable=False,  # r128 zonder DRACOLoader

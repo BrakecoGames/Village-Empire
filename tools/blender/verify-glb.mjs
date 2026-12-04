@@ -25,12 +25,14 @@ export function verifyGlb(file, { maxKb = 200 } = {}) {
   const anims = gltf.animations || [];
   if (!meshes.length && !anims.length) errors.push('geen meshes'); // alleen-animatie (bv. combat.glb) mag
   let tris = 0, verts = 0;
+  // geen enkele mesh met normalen = bewust weggelaten (export_glb(normals=False): de game belicht vlak per driehoek)
+  const noNormals = meshes.length > 0 && meshes.every(m => m.primitives.every(p => !p.attributes.NORMAL));
   for (const m of meshes) for (const p of m.primitives) {
     const pos = gltf.accessors[p.attributes.POSITION];
     if (!pos) { errors.push(`mesh ${m.name} zonder POSITION`); continue; }
     verts += pos.count;
     tris += (p.indices != null ? gltf.accessors[p.indices].count : pos.count) / 3;
-    if (!p.attributes.NORMAL) warnings.push(`mesh ${m.name} zonder normalen`);
+    if (!p.attributes.NORMAL && !noNormals) warnings.push(`mesh ${m.name} zonder normalen`);
   }
   for (const b of gltf.buffers || []) if (b.uri) warnings.push('externe buffer-URI (verwacht ingebed in GLB)');
   const req = gltf.extensionsRequired || [];
