@@ -18,6 +18,8 @@ function trackErrors(page) {
   page.on('requestfailed', r => {
     const u = r.url();
     if (u.includes('crazygames.com')) return; // bewust geblokkeerd, zie isolate()
+    // muziekstream afgebroken door herladen of een ander stuk: normaal gedrag van een audio-element
+    if (u.includes('/public/music/') && r.failure() && r.failure().errorText === 'net::ERR_ABORTED') return;
     errors.push({ kind: 'requestfailed', text: u + ' — ' + (r.failure() && r.failure().errorText) });
   });
   return errors;

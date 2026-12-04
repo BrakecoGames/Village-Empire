@@ -1,10 +1,31 @@
 /* Village Empire — © 2026 Brakeco Games. All rights reserved.
-   All sounds and music are generated procedurally at runtime. */
+   Sound effects and three music pieces are generated at runtime; three more pieces and the battle theme are
+   streamed MP3 files (public/music, -20 LUFS like the generated pieces). */
 'use strict';
 (function (VE) {
   const MUS_BASE = 0.5, MUS_GAP = 2.5;   // muziekbus bij 100%; stilte tussen twee stukken (s)
+  /* MP3-stukken (gestreamd met een audio-element: geen 80 MB aan gedecodeerde samples in het geheugen) */
+  const FILES = [
+    { name: 'Peaceful Lands', src: 'public/music/peaceful_lands.mp3' },
+    { name: 'The Growing Kingdom', src: 'public/music/the_growing_kingdom.mp3' },
+    { name: 'A New Beginning', src: 'public/music/a_new_beginning.mp3' }
+  ];
+  const BATTLE = { name: 'Defend the Kingdom', src: 'public/music/defend_the_kingdom.mp3' };
+  /* gevechtsmuziek: blijft nog BATTLE_HOLD s na de laatste melding en speelt minstens BATTLE_MIN s;
+     in 1,5 s erin, in 3 s eruit; daarna komt de vredesmuziek terug waar hij gebleven was */
+  const BATTLE_HOLD = 3, BATTLE_MIN = 15, FADE_IN = 1.5, FADE_OUT = 3, RESTART_AFTER = 45;
+  const url = src => src + (VE.VERSION ? '?v=' + VE.VERSION : '');
+  /* stille WAV van 0,05 s: ontgrendelt de audio-elementen tijdens het eerste tikje (iOS) */
+  function silentWav() {
+    const n = 2205, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
   const A = VE.audio = {
-    ctx: null, sfxOn: true, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, lx: 32, lz: 32, ld: 20, last: {}, started: false,
+    ctx: null, sfxOn: true, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE,
+    battleOn: false, battleUntil: -1, battleT0: -1e9, battleEnd: -1e9, battleLog: [], peaceFadeEnd: 0, battleFadeEnd: 0, lx: 32, lz: 32, ld: 20, last: {}, started: false,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -13,7 +34,10 @@
       this.sfx = c.createGain(); this.sfx.gain.value = this.sfxOn ? 0.55 : 0; this.sfx.connect(this.master);
       this.amb = c.createGain(); this.amb.gain.value = this.sfxOn ? 0.5 : 0; this.amb.connect(this.master);
       this.mus = c.createGain(); this.mus.gain.value = this.musicGain(); this.mus.connect(this.master);
-      if (VE.music) this.synth = new VE.music.Synth(c, this.mus);
+      this.peace = c.createGain(); this.peace.connect(this.mus);                                  // vredesmuziek
+      this.war = c.createGain(); this.war.gain.value = 0; this.war.connect(this.mus);             // gevechtsmuziek
+      if (VE.music) this.synth = new VE.music.Synth(c, this.peace);
+      this.initFiles();
       const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
@@ -110,32 +134,112 @@
       if (this.musicVol > 0) this.musicOn = true;
       this.applyMusic();
     },
+    /* twee audio-elementen (vrede en gevecht), elk via de Web Audio-graaf naar zijn eigen bus */
+    initFiles() {
+      if (typeof Audio === 'undefined' || !this.ctx.createMediaElementSource) return;
+      const mk = (bus, loop) => {
+        const el = new Audio(); el.preload = 'none'; el.loop = loop;
+        try { this.ctx.createMediaElementSource(el).connect(bus); } catch (e) { return null; }
+        // ontgrendelen binnen het tikje dat init() aanroept (iOS staat later afspelen dan ook zonder tikje toe)
+        el.src = silentWav(); const p = el.play(); if (p && p.catch) p.catch(() => {});
+        return el;
+      };
+      this.peaceEl = mk(this.peace, false);
+      this.warEl = mk(this.war, true);
+      if (this.peaceEl) this.peaceEl.addEventListener('ended', () => {
+        const cur = this.cur;
+        if (cur && cur.file && cur.started && cur.el === this.peaceEl && !cur.ended) { cur.ended = true; cur.len = Math.min(cur.len, this.ctx.currentTime - cur.t0); }
+      });
+      document.addEventListener('visibilitychange', () => this.syncEls());
+    },
+    nTracks() { return (VE.music ? VE.music.TRACKS.length : 0) + (this.peaceEl ? FILES.length : 0); },
+    /* stuk i: eerst de gespeelde stukken uit js/music.js, daarna de MP3's */
+    buildTrack(i) {
+      const nT = VE.music ? VE.music.TRACKS.length : 0;
+      if (i < nT) return VE.music.build(i, (Math.random() * 1e9) | 0);
+      const F = FILES[i - nT];
+      return { file: true, i, name: F.name, src: F.src, len: Infinity, el: this.peaceEl, started: false, ended: false };
+    },
     /* schudzak: alle stukken komen aan bod voordat er één terugkeert, nooit twee keer hetzelfde na elkaar */
     pickTrack() {
       if (!this.bag.length) {
-        const b = VE.music.TRACKS.map((_, i) => i);
+        const b = Array.from({ length: this.nTracks() }, (_, i) => i);
         for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
         if (b[0] === this.lastTrack) { const j = 1 + Math.floor(Math.random() * (b.length - 1)); [b[0], b[j]] = [b[j], b[0]]; }
         this.bag = b;
       }
       return (this.lastTrack = this.bag.shift());
     },
+    /* gevecht bij mij (js/army-ui.js, 2× per seconde): true houdt de gevechtsmuziek aan */
+    setBattle(on) {
+      if (!this.ctx || !on) return;
+      this.battleUntil = this.ctx.currentTime + BATTLE_HOLD;
+    },
+    fade(g, to, sec) {
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(to, now + sec);
+    },
+    battleTick(now) {
+      const want = now < this.battleUntil || (this.battleOn && now < this.battleT0 + BATTLE_MIN);
+      if (want === this.battleOn) return;
+      this.battleOn = want;
+      if (want) {
+        if (this.warEl && now - this.battleEnd > RESTART_AFTER) this.warNew = true;   // nieuw gevecht: van het begin
+        this.battleT0 = now;
+        this.fade(this.peace.gain, 0, FADE_IN); this.peaceFadeEnd = now + FADE_IN;
+        this.fade(this.war.gain, 1, FADE_IN);
+      } else {
+        this.battleEnd = now;
+        this.fade(this.war.gain, 0, FADE_OUT); this.battleFadeEnd = now + FADE_OUT;
+        this.fade(this.peace.gain, 1, FADE_OUT);
+      }
+      this.battleLog.push({ on: want, t: now });
+      if (this.battleLog.length > 50) this.battleLog.shift();
+    },
+    /* audio-elementen laten spelen of pauzeren: alleen als ze te horen zijn (niet bij 0%, niet in een verborgen tab) */
+    syncEls() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime, ok = this.musicGain() > 0 && !document.hidden && this.ctx.state === 'running';
+      const run = (el, play) => {
+        if (!el) return;
+        if (play && el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
+        else if (!play && !el.paused) el.pause();
+      };
+      const cur = this.cur, pf = cur && cur.file && cur.started && !cur.ended && now < cur.t0 + cur.len;
+      run(this.peaceEl, ok && pf && (!this.battleOn || now < this.peaceFadeEnd));
+      run(this.warEl, ok && this.warSet && (this.battleOn || now < this.battleFadeEnd));
+      if (ok && pf && !this.peaceEl.paused && this.peaceEl.readyState >= 3) this.fileTicks++;
+      if (ok && this.battleOn && this.warEl && !this.warEl.paused && this.warEl.readyState >= 3) this.fileTicks++;
+    },
     musicTick() {
-      const c = this.ctx, now = c.currentTime, M = VE.music;
+      const c = this.ctx, now = c.currentTime;
+      this.battleTick(now);
+      if (this.battleOn && this.warEl && (!this.warSet || this.warNew)) {
+        if (!this.warSet) { this.warEl.src = url(BATTLE.src); this.warSet = true; }
+        else this.warEl.currentTime = 0;
+        this.warNew = false;
+      }
       let cur = this.cur;
       if (!cur || now > cur.t0 + cur.len - 0.9) {
         const due = cur ? cur.t0 + cur.len + MUS_GAP : now + 0.6;
-        if (!this.next) { const i = this.pickTrack(); this.next = M.build(i, (Math.random() * 1e9) | 0); }
+        if (!this.next) this.next = this.buildTrack(this.pickTrack());
         if (now > due - 0.9) {
+          if (cur && cur.file && cur.el && !cur.el.paused) cur.el.pause();
           cur = this.cur = this.next; this.next = null;
           cur.t0 = Math.max(due, now + 0.3); cur.k = 0;
-          this.synth.cache = {};
+          if (this.synth) this.synth.cache = {};
           this.trackLog.push({ i: cur.i, name: cur.name, t0: cur.t0, len: cur.len });
           if (this.trackLog.length > 50) this.trackLog.shift();
         }
       }
+      // MP3-stuk: op tijd starten (niet midden in een gevecht: dan wacht het tot de vrede terug is)
+      if (cur && cur.file && !cur.started && now >= cur.t0 && !this.battleOn) {
+        cur.started = true; cur.t0 = now;
+        cur.el.src = url(cur.src); cur.el.currentTime = 0;
+      }
+      this.syncEls();
       if (!cur || !cur.ev) return;
-      const audible = this.musicGain() > 0, horizon = now + 0.7;
+      const audible = this.musicGain() > 0 && (!this.battleOn || now < this.peaceFadeEnd), horizon = now + 0.7;
       while (cur.k < cur.ev.length && cur.t0 + cur.ev[cur.k].t < horizon) {
         const e = cur.ev[cur.k++], t = cur.t0 + e.t;
         if (!audible || t < now - 0.03) continue;   // stil, of gemist doordat de tab op de achtergrond stond

@@ -362,6 +362,8 @@
       B.next = now + 500;
       const sp = this.battleSpots();
       if (sp.length) { B.spots = sp; B.last = now; }
+      // gevechtsmuziek: alleen echte gevechten met/bij mij, niet de 5 s nadat het laatste gevecht voorbij is
+      if (VE.audio && VE.audio.setBattle) VE.audio.setBattle(sp.length > 0 && !g.players[g.me].defeated);
       if (now - B.last > 5000) { B.spots = []; B.i = 0; }
       const show = B.spots.length > 0 && !g.players[g.me].defeated;
       if (btn.classList.contains('hidden') === show) btn.classList.toggle('hidden', !show);
