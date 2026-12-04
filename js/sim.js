@@ -1185,7 +1185,11 @@
           const sp = spots[Math.floor(this.rand() * Math.min(6, spots.length))];
           const fx = VE.lerp(sp.i + 0.5, sp.wx, 0.42), fz = VE.lerp(sp.j + 0.5, sp.wz, 0.42);
           b.status = 'Fishing';
-          const ok = this.goAct(s, b, sp.k, fx, fz, [sp.wx, sp.wz], 'fish', d.time / gm, K('fished', b, fx, fz, sp.wx, sp.wz));
+          // vangst of niet staat bij het uitwerpen al vast (zelfde kans): zo kan het beeld de beet en het binnenhalen
+          // tonen vóór k_fished. s.fhit is alleen voor de weergave (js/fishing.js).
+          const hit = this.rand() < 0.85;
+          s.fhit = hit;
+          const ok = this.goAct(s, b, sp.k, fx, fz, [sp.wx, sp.wz], 'fish', d.time / gm, K('fished', b, fx, fz, sp.wx, sp.wz, hit));
           if (!ok) { s.hidden = true; s.wstate = 'inside'; s.wt = 3; }
         }
       }
@@ -1268,9 +1272,12 @@
       if (!f.dead) { f.state = 'empty'; f.growth = 0; this.nature.setFieldM(f); }
       this.goHome(s, b, b.def.out, K('produce', b, b.def.out, 1));
     }
-    k_fished(s, b, fx, fz, wx, wz) {
-      emit('splash', { x: VE.lerp(fx, wx, 0.9), z: VE.lerp(fz, wz, 0.9) });
-      if (this.rand() < 0.85) this.goHome(s, b, 'fish', K('produce', b, 'fish', 1));
+    k_fished(s, b, fx, fz, wx, wz, hit) {
+      // de plons en de vis aan de lijn tekent js/fishing.js; zonder die weergave een plons bij de oever
+      emit('fished', { x: VE.lerp(fx, wx, 0.9), z: VE.lerp(fz, wz, 0.9), hit: hit !== false, s: s });
+      if (hit === undefined) hit = this.rand() < 0.85;           // visbeurt uit een oudere save (zonder vooraf bepaalde vangst)
+      s.fhit = undefined;
+      if (hit) this.goHome(s, b, 'fish', K('produce', b, 'fish', 1));
       else this.goHome(s, b, null);
     }
     /* thuis afgeleverd: in de lokale voorraad (stop: het gebouw werkt niet meer, bijv. zwavelmijn) */

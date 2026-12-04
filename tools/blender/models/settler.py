@@ -43,6 +43,11 @@ setup(seed=8101, extra_palette={
     "Bandaid": (0xF0C9A0, 0.0), "Ribbon": (0xD94A8A, 0.0), "Nest": (0x8A6A3A, 0.0), "EggB": (0xBFE0F0, 0.0),
     "Pencil": (0xF2C14E, 0.0), "Spoon": (0xC9CED4, 0.0), "Quill": (0xF7F3EA, 0.0), "Horse": (0x7A7F86, 0.0),
     "Lantern": (0xFFD27A, 0.0),
+    # visser: grijstinten op het gekleurde Tint-materiaal (naden, plooien), huidtinten, iris, vliegje, hengel
+    "TintD": (0xC9C9C9, 0.02), "TintDD": (0xA8A8A8, 0.02), "SkinD": (0xE9D2CA, 0.0), "SkinR": (0xF6C9BE, 0.0),
+    "Iris": (0x5E8CAE, 0.0), "Fly": (0xC8402F, 0.0), "FlyY": (0xF2C230, 0.0), "Pouch": (0x8A5A34, 0.04),
+    "LeatherL": (0x9A6A3E, 0.04), "RodW": (0xC9A465, 0.04), "RodN": (0x7E5E34, 0.03), "Rope": (0xD8C392, 0.04),
+    "RopeD": (0xB49C6A, 0.03),
     # soldaten (vaste kleuren; het lijf krijgt in de game de kleur van het soldatentype)
     "SteelH": (0xB4BCC4, 0.02), "SteelD": (0x7E868E, 0.02), "Mail": (0x8C949C, 0.04), "Leather": (0x7A4E2C, 0.04),
     "LeatherD": (0x553420, 0.03), "Fur": (0x8A6A4A, 0.06), "FurL": (0xB8A07A, 0.05), "HoodG": (0x3E6B2E, 0.03),
@@ -539,6 +544,241 @@ P.append(part("armL", "shield_round", shield_round))
 P.append(part("armL", "shield_kite", shield_kite))
 P.append(part("armR", "bracer", lambda: cyl(0.02, 0.019, 0.03, 8, "Leather", pos=(0.062, 0.1, 0), smooth=False)))
 
+# ------------------------------------------------------------------ visser (eigen uiterlijk, hengel)
+# Vriendelijk, verzorgd gezicht met korte baard; blauwe tuniek met plooien en naden, opgerolde mouwen,
+# leren riem met buideltje, hoge leren laarzen en een gebreide vissersmuts met een vliegje. 'Tint' wordt
+# in de game gekleurd (tuniek en muts: beroepskleur, gezicht en onderarmen: huid, baard en wenkbrauwen: haar).
+# 'TintD'/'TintDD' zijn grijs: na het kleuren een donkerdere tint van dezelfde kleur (naden, plooien, rand).
+# De hengel zit aan de 'tool'-node (rechterhand) en bestaat uit drie delen die de game laat doorbuigen.
+ROD_J1, ROD_J2 = 0.2, 0.38          # scharnieren van de hengel (lengte vanaf de rechterhand, langs tool-y)
+TX, TY, TZ = NODES["tool"][1]
+
+
+def multi_obj(bm, mats, smooth=True):
+    me = bpy.data.meshes.new("multi")
+    bm.to_mesh(me); bm.free()
+    obj = bpy.data.objects.new("multi", me)
+    bpy.context.collection.objects.link(obj)
+    for m in mats:
+        me.materials.append(MATS[m])
+    for p in me.polygons:
+        p.use_smooth = smooth
+    if smooth:
+        me.set_sharp_from_angle(angle=math.radians(50))
+    LEVEL.append(obj)
+    return obj
+
+
+def face_fisher():
+    """Natuurlijker dan de cartoongezichten: kleinere amandelogen met iris, oogleden, een stevige neus,
+    zachte wangen, een lichte glimlach en duidelijke oren."""
+    blob(HR, "Tint", (0, HC, 0), scale=(1.0, 0.97, 0.98), sub=2)
+    blob(0.034, "Tint", (0, HC - 0.03, 0.026), scale=(1.2, 0.8, 0.9), sub=2)              # kaak en kin
+    for sx in (-1, 1):
+        x = sx * HR * 0.97
+        blob(0.016, "Tint", (x, HC - 0.002, -0.004), scale=(0.5, 1.05, 0.85), sub=1)      # oor
+        blob(0.008, "SkinD", (x + sx * 0.004, HC - 0.002, -0.0015), scale=(0.35, 0.9, 0.6), sub=1)   # oorschelp
+        ex, ey = sx * 0.023, HC + 0.01
+        z = fz(ex, ey)
+        blob(0.0125, "Sparkle", (ex, ey, z - 0.0012), scale=(1.2, 0.8, 0.5), sub=2)      # oogwit
+        blob(0.0058, "Iris", (ex - sx * 0.0008, ey - 0.0004, z + 0.0034), scale=(0.95, 1.05, 0.4), sub=2)
+        blob(0.0029, "Eye", (ex - sx * 0.0008, ey - 0.0004, z + 0.0054), scale=(1, 1, 0.4), sub=1)
+        blob(0.0014, "Sparkle", (ex + 0.0015, ey + 0.0018, z + 0.0066), sub=0)
+        box(0.025, 0.0026, 0.006, "SkinD", pos=(ex, ey + 0.0092, fz(ex, ey + 0.0092, 0.0)), rot=(-0.3, 0, -sx * 0.08), base=False)   # bovenooglid
+        blob(0.011, "SkinR", (sx * 0.036, HC - 0.013, fz(sx * 0.036, HC - 0.013, -0.0045)), scale=(1.1, 0.75, 0.4), sub=1)            # blos
+        blob(0.0058, "SkinD", (sx * 0.0085, HC - 0.0135, fz(sx * 0.0085, HC - 0.0135, 0.0002)), scale=(1, 0.8, 0.9), sub=1)            # neusvleugel
+    # neus: rug en ronde punt
+    box(0.0105, 0.02, 0.012, "Tint", pos=(0, HC + 0.0005, fz(0, HC + 0.0005, -0.0035)), rot=(-0.32, 0, 0), base=False, bevel=0.004, smooth=True)
+    blob(0.0098, "SkinD", (0, HC - 0.0105, fz(0, HC - 0.0105, 0.0045)), scale=(1.05, 0.95, 1.0), sub=2)
+    # mond: lichte glimlach, onderlip
+    y = HC - 0.031
+    box(0.014, 0.0042, 0.005, "Mouth", pos=(0, y, fz(0, y, 0.0006)), base=False)
+    for sx in (-1, 1):
+        box(0.007, 0.0038, 0.005, "Mouth", pos=(sx * 0.0095, y + 0.0018, fz(sx * 0.0095, y + 0.0018, 0.0)), rot=(0, sx * 0.25, sx * 0.42), base=False)
+    blob(0.0062, "SkinR", (0, y - 0.0052, fz(0, y - 0.0052, -0.0012)), scale=(1.3, 0.55, 0.5), sub=1)
+
+
+def brows_fisher():
+    for sx in (-1, 1):
+        x, y = sx * 0.024, HC + 0.028
+        box(0.0235, 0.006, 0.0065, "Tint", pos=(x, y, fz(x, y, 0.0018)), rot=(-0.25, 0, sx * 0.13), base=False, bevel=0.0025, smooth=True)
+
+
+def beard_fisher():
+    """Korte, verzorgde baard: een schil om kaak en kin (vrij rond de mond), bakkebaarden en een snor."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0)
+    keep = lambda g: g.z > -0.012 and g.y < HC - 0.037
+    dead = []
+    for v in bm.verts:
+        g = Vector((v.co.x * (HR + 0.0045), v.co.z * (HR + 0.0045) * 0.97 + HC, -v.co.y * (HR + 0.0045) * 0.98))
+        # kaak en kin: zelfde vorm als het gezicht, iets voller naar onderen
+        if g.y < HC - 0.03 and g.z > 0:
+            g.z += 0.012 * min(1.0, (HC - 0.03 - g.y) / 0.03)
+            g.y -= 0.004
+        v.co = M3 @ g
+        if not keep(g):
+            dead.append(v)
+    bmesh.ops.delete(bm, geom=dead, context="VERTS")
+    obj = new_obj("beard", bm, "Tint", smooth=True)
+    for sx in (-1, 1):                                                                       # bakkebaarden
+        blob(0.011, "Tint", (sx * (HR - 0.004), HC - 0.024, 0.006), scale=(0.45, 1.5, 0.9), sub=2)
+    for sx in (-1, 1):                                                                       # snor
+        blob(0.0115, "Tint", (sx * 0.0115, HC - 0.0222, fz(sx * 0.0115, HC - 0.0222, 0.003)), scale=(1.4, 0.36, 0.45), sub=1)
+        blob(0.0045, "Tint", (sx * 0.0235, HC - 0.0272, fz(sx * 0.0235, HC - 0.0272, 0.0015)), scale=(0.8, 1.3, 0.6), sub=1)
+    return obj
+
+
+def hat_fisher():
+    """Gebreide vissersmuts: geribde bol met omgeslagen rand boven de wenkbrauwen, een kort topje en een vliegje
+    (rood-geel veertje met haakje) op de rand."""
+    bm = bmesh.new()
+    seg, rings = 16, 6
+    R = HR + 0.008
+    rows = []
+    for r in range(rings + 1):
+        th = r / rings * (math.pi / 2) * 0.98
+        y = HC + 0.042 + math.sin(th) * R * 0.98
+        rr = math.cos(th) * R * (1.0 + 0.04 * (1 - r / rings))
+        rows.append([bm.verts.new(M3 @ Vector((math.cos(j / seg * 2 * math.pi) * rr * 1.03, y,
+                                                   math.sin(j / seg * 2 * math.pi) * rr * 1.04 - 0.002 - 0.006 * r / rings))) for j in range(seg)])
+    for r in range(rings):
+        for j in range(seg):
+            jn = (j + 1) % seg
+            f = bm.faces.new((rows[r][j], rows[r][jn], rows[r + 1][jn], rows[r + 1][j]))
+            f.material_index = j % 2                                                       # ribbels
+    cap = bm.faces.new(rows[-1])
+    cap.material_index = 0
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    multi_obj(bm, ["Tint", "TintD"], smooth=True)
+    # omgeslagen rand: dikke ring, iets schuin (achter lager)
+    cyl(R + 0.007, R + 0.009, 0.019, 16, "TintD", pos=(0, HC + 0.036, -0.003), rot=(-0.08, 0, 0), smooth=True)
+    cyl(R + 0.0075, R + 0.0075, 0.004, 16, "TintDD", pos=(0, HC + 0.0525, -0.0045), rot=(-0.08, 0, 0), smooth=True, cap=False)
+    blob(0.012, "TintD", (0.006, HC + 0.042 + R * 0.98, -0.01), scale=(1.1, 0.7, 1.0), sub=1)        # topje
+    # vliegje op de rand, rechts voor
+    a = 1.05
+    px, pz = math.sin(a) * (R + 0.01), math.cos(a) * (R + 0.01)
+    blob(0.0065, "Fly", (px, HC + 0.045, pz), scale=(0.7, 1.6, 0.5), sub=1)
+    blob(0.0052, "FlyY", (px + 0.003, HC + 0.039, pz + 0.002), scale=(0.7, 1.5, 0.5), sub=1)
+    cyl(0.0009, 0.0009, 0.012, 4, "Steel", pos=(px, HC + 0.051, pz + 0.002), rot=(0.3, 0, 0.4), smooth=False)
+
+
+def tunic(round_=False):
+    """Blauwe stoffen tuniek tot halverwege de dij: lijf, rok met plooien, naden en een veterhals."""
+    if round_:
+        cyl(0.05, 0.066, 0.1, 14, "Tint", pos=(0, 0.09, 0))
+        blob(0.058, "Tint", (0, 0.125, 0.014), scale=(1.0, 0.9, 0.95), sub=2)
+    else:
+        cyl(0.047, 0.06, 0.1, 14, "Tint", pos=(0, 0.09, 0))
+    W = 0.066 if round_ else 0.06
+    cyl(W + 0.001, W + 0.011, 0.05, 14, "Tint", pos=(0, 0.044, 0.002))                   # rok
+    cyl(W + 0.0115, W + 0.0125, 0.006, 14, "TintDD", pos=(0, 0.041, 0.002), cap=False)     # zoom
+    for k in range(10):                                                                      # plooien
+        a = (k + 0.5) / 10 * 2 * math.pi
+        r = W + 0.008
+        box(0.0045, 0.042, 0.004, "TintD", pos=(math.sin(a) * r, 0.046, math.cos(a) * r + 0.002), rot=(0, a, 0))
+    for sx in (-1, 1):
+        blob(0.021, "Tint", (sx * 0.055, 0.18, 0), sub=1)                                  # schouders
+        box(0.003, 0.085, 0.003, "TintD", pos=(sx * (W - 0.004), 0.1, 0.0), rot=(0, 0, sx * 0.12), base=True)   # zijnaad
+    cyl(0.03, 0.04, 0.013, 12, "TintD", pos=(0, 0.186, 0))                                  # kraag
+    # veterhals: V met hemd eronder en een gekruist veter
+    zf = 0.046 if not round_ else 0.05
+    cyl(0.0, 0.013, 0.03, 3, "Collar", pos=(0, 0.168, zf - 0.006), rot=(math.pi + 0.18, 0, 0), smooth=False)
+    for k in range(2):
+        box(0.014, 0.0022, 0.002, "BeltC", pos=(0, 0.172 + k * 0.007, zf - 0.001), rot=(-0.18, 0, 0.5 * (1 if k else -1)), base=False)
+    box(0.003, 0.06, 0.003, "TintD", pos=(0, 0.1, zf + (0.012 if round_ else 0.0)), rot=(-0.12, 0, 0), base=True)   # middennaad
+
+
+def belt_fisher(round_=False):
+    r = 0.072 if round_ else 0.062
+    cyl(r, r, 0.015, 14, "BeltC", pos=(0, 0.098, 0.004 if round_ else 0), smooth=False)
+    box(0.017, 0.016, 0.006, "Buckle", pos=(0, 0.097, r + (0.004 if round_ else 0)))
+    box(0.008, 0.01, 0.007, "BeltC", pos=(0, 0.1, r + 0.003 + (0.004 if round_ else 0)))
+    # buideltje aan de rechterheup met klep en trekkoord
+    a = 0.95
+    px, pz = math.sin(a) * (r + 0.008), math.cos(a) * (r + 0.008)
+    box(0.024, 0.026, 0.014, "Pouch", pos=(px, 0.072, pz), rot=(0, a, 0), bevel=0.005, smooth=True)
+    box(0.026, 0.011, 0.016, "LeatherL", pos=(px + math.sin(a) * 0.001, 0.09, pz + math.cos(a) * 0.001), rot=(0.12, a, 0), bevel=0.003, smooth=True)
+    blob(0.0032, "Buckle", (px + math.sin(a) * 0.009, 0.088, pz + math.cos(a) * 0.009), sub=0)
+
+
+def sleeve_rolled():
+    """Opgerolde mouw: stof tot de elleboog en een dikke omgeslagen rol (de onderarm is een eigen deel)."""
+    cyl(0.0185, 0.018, 0.046, 8, "Tint", pos=(0.062, 0.138, 0))
+    blob(0.0185, "Tint", (0.062, 0.178, 0), sub=1)
+    cyl(0.0215, 0.022, 0.012, 10, "TintD", pos=(0.062, 0.128, 0), smooth=True)
+    cyl(0.0218, 0.0218, 0.003, 10, "TintDD", pos=(0.062, 0.1335, 0), smooth=True, cap=False)
+
+
+def forearm():
+    cyl(0.0148, 0.0128, 0.034, 8, "Tint", pos=(0.062, 0.098, 0))
+
+
+def fist(sx=1):
+    """Vuist om de hengel (de steel loopt door het midden, langs node-y): handrug, vier knokkels, duim erover."""
+    x0 = sx * TX
+    blob(0.0172, "Tint", (x0 + sx * 0.004, TY, TZ - 0.001), scale=(1.0, 1.12, 1.02), sub=2)
+    for k in range(4):
+        blob(0.0058, "Tint", (x0 - sx * 0.002, TY + 0.012 - k * 0.0078, TZ + 0.0148), scale=(1.15, 0.85, 1.0), sub=1)
+    blob(0.0068, "Tint", (x0 - sx * 0.008, TY + 0.0135, TZ + 0.006), scale=(1.5, 0.85, 0.95), sub=1)
+
+
+def boot_tall():
+    """Hoge leren laars: voet, schacht, omgeslagen kraag en een donkere zool."""
+    blob(0.0235, "Leather", (0.027, 0.018, 0.01), scale=(0.95, 0.62, 1.38), sub=1)
+    cyl(0.0205, 0.021, 0.034, 9, "Leather", pos=(0.027, 0.014, 0.0))
+    cyl(0.0232, 0.0228, 0.009, 9, "LeatherL", pos=(0.027, 0.045, 0.0))
+    cyl(0.0225, 0.0225, 0.004, 9, "LeatherD", pos=(0.027, 0.0, 0.009), smooth=False)
+    box(0.034, 0.004, 0.05, "LeatherD", pos=(0.027, 0.0, 0.012), bevel=0.0015)
+
+
+def rod(seg):
+    """Bamboehengel in drie delen (a: handvat en onderstuk, b: midden, c: top). Wordt geleidelijk dunner,
+    met donkere knopen, een met touw omwikkeld handvat met leren kraagjes en een geknoopt lijntje aan de top.
+    Lengtes langs de tool-node (y), vanaf de rechterhand."""
+    def blank(y0, y1, r0, r1, n=6):
+        cyl(r1, r0, y1 - y0, n, "RodW", pos=(TX, TY + y0, TZ), smooth=True, cap=False)
+    def node(y, r):
+        cyl(r * 1.22, r * 1.22, 0.0035, 6, "RodN", pos=(TX, TY + y - 0.00175, TZ), smooth=False)
+    if seg == "a":
+        blank(-0.058, ROD_J1, 0.0058, 0.0042)
+        cyl(0.0068, 0.0068, 0.004, 8, "LeatherD", pos=(TX, TY - 0.062, TZ), smooth=False)          # dop
+        cyl(0.0074, 0.0074, 0.13, 8, "Rope", pos=(TX, TY - 0.052, TZ), smooth=True)                # touw
+        for k in range(10):                                                                        # windingen
+            cyl(0.0079, 0.0079, 0.0035, 8, "RopeD", pos=(TX, TY - 0.048 + k * 0.0126, TZ), smooth=False, cap=False)
+        for y in (-0.055, 0.078):
+            cyl(0.0084, 0.0084, 0.006, 8, "LeatherL", pos=(TX, TY + y, TZ), smooth=False)
+        for y in (0.12, 0.165):
+            node(y, 0.0047)
+    elif seg == "b":
+        blank(ROD_J1 - 0.002, ROD_J2, 0.0042, 0.0029)
+        node(ROD_J1, 0.0042)
+        for y in (0.255, 0.31, 0.36):
+            node(y, 0.0035)
+    else:
+        blank(ROD_J2 - 0.002, 0.56, 0.0029, 0.0013, n=5)
+        node(ROD_J2, 0.0029)
+        for y in (0.43, 0.49):
+            node(y, 0.0023)
+        blob(0.0022, "Rope", (TX, TY + 0.556, TZ), scale=(1, 1.6, 1), sub=0)                       # geknoopt lijntje
+
+
+P.append(part("head", "face_fisher", face_fisher))
+P.append(part("head", "brows_fisher", brows_fisher))
+P.append(part("head", "beard_fisher", beard_fisher))
+P.append(part("head", "hat_fisher", hat_fisher))
+P.append(part("torso", "tunic_slim", lambda: tunic(False)))
+P.append(part("torso", "tunic_round", lambda: tunic(True)))
+P.append(part("torso", "beltf_slim", lambda: belt_fisher(False)))
+P.append(part("torso", "beltf_round", lambda: belt_fisher(True)))
+P.append(part("armR", "sleeve_rolled", sleeve_rolled))
+P.append(part("armR", "forearm", forearm))
+P.append(part("legR", "boot_tall", boot_tall))
+P.append(part("tool", "fist", lambda: fist(1)))
+P.append(part("toolL", "fist", lambda: fist(-1)))
+for s_ in ("a", "b", "c"):
+    P.append(part("tool", "rod_" + s_, lambda s_=s_: rod(s_)))
+
 # ------------------------------------------------------------------ animaties
 FPS = 24
 CLIPS = ve_rig.CLIPS
@@ -659,6 +899,63 @@ clip("fish", 108, [      # hengel vasthouden, af en toe een rukje
     (1.0, {"armR": k(rx=-0.9, rz=0.06), "armL": k(rx=-0.85, rz=-0.25), "tool": k(rx=0.85), "torso": k(rx=0.05), "head": k(rx=0.08)}),
 ])
 
+# visser: losse clips per fase (js/settler-glb.js kiest ze aan de hand van de voortgang van de visbeurt).
+# 'tool' = hoek van de hengel t.o.v. het lijf (0 = rechtop, 1.57 = horizontaal naar voren); altijd samen met armR.
+FW = {"legR": k(rx=-0.14, rz=0.04), "legL": k(rx=0.12, rz=-0.04), "hips": k(dy=-0.002), "torso": k(rx=0.05, ry=0.32),
+      "head": k(rx=0.16, ry=-0.20), "armR": k(rx=-0.60, ry=-0.7, rz=0.0), "tool": k(rx=0.98), "armL": k(rx=-0.75, rz=-0.1)}
+clip("fish_wait", 96, [  # rustig vasthouden, ademen, af en toe een klein rukje aan de hengel
+    (0.0, dict(FW)),
+    (0.25, {"hips": k(dy=-0.0028), "torso": k(rx=0.035, ry=0.32), "armR": k(rx=-0.62, ry=-0.7, rz=0.0), "tool": k(rx=1.0), "head": k(rx=0.14, ry=-0.25)}),
+    (0.5, {"hips": k(dy=-0.002), "torso": k(rx=0.05, ry=0.32), "armR": k(rx=-0.60, ry=-0.7, rz=0.0), "tool": k(rx=0.96), "head": k(rx=0.17, ry=-0.16)}),
+    (0.6, {"armR": k(rx=-0.60, ry=-0.7, rz=0.0), "tool": k(rx=0.97)}),
+    (0.64, {"armR": k(rx=-0.68, ry=-0.7, rz=0.0), "tool": k(rx=0.86)}),
+    (0.7, {"armR": k(rx=-0.60, ry=-0.7, rz=0.0), "tool": k(rx=0.98)}),
+    (0.8, {"hips": k(dy=-0.0028), "torso": k(rx=0.035, ry=0.32), "head": k(rx=0.19, ry=-0.22)}),
+    (1.0, dict(FW)),
+])
+clip("fish_cast", 48, [  # uitwerpen: hengel over de schouder naar achteren, vloeiend naar voren, uitzwaaien
+    (0.0, dict(FW)),
+    (0.3, {"armR": k(rx=-2.0, rz=0.32), "tool": k(rx=-0.5), "torso": k(rx=-0.1, ry=-0.35), "head": k(rx=0.0, ry=0.2),
+           "legR": k(rx=-0.05, rz=0.04), "legL": k(rx=0.25, rz=-0.04), "hips": k(dy=-0.002), "armL": k(rx=-0.5, rz=-0.15)}),
+    (0.42, {"armR": k(rx=-2.05, rz=0.32), "tool": k(rx=-0.55)}),
+    (0.58, {"armR": k(rx=-1.25, rz=0.18), "tool": k(rx=1.3), "torso": k(rx=0.18, ry=-0.02), "head": k(rx=0.12, ry=0.05),
+            "legR": k(rx=-0.28, rz=0.04), "legL": k(rx=0.1, rz=-0.04), "hips": k(dy=-0.006), "armL": k(rx=-0.8, rz=-0.1)}),
+    (0.72, {"armR": k(rx=-0.83, ry=-0.7, rz=0.0), "tool": k(rx=1.2), "torso": k(rx=0.1, ry=0.2)}),
+    (1.0, dict(FW)),
+])
+FS = {"armR": k(rx=-1.50, ry=-0.72, rz=0.0), "tool": k(rx=0.36), "torso": k(rx=-0.1, ry=0.3), "head": k(rx=0.06, ry=-0.24),
+      "legR": k(rx=-0.3, rz=0.04), "legL": k(rx=0.24, rz=-0.04), "hips": k(dy=-0.007), "armL": k(rx=-1.1, rz=-0.05)}
+clip("fish_strike", 18, [  # beet: aanslaan, hengel omhoog, naar achteren leunen
+    (0.0, dict(FW)),
+    (0.4, dict(FS, armR=k(rx=-1.58, ry=-0.72, rz=0.0), tool=k(rx=0.3))),
+    (1.0, dict(FS)),
+])
+clip("fish_reel", 24, [   # binnenhalen: kleine pompbewegingen met de gebogen hengel
+    (0.0, dict(FS, armR=k(rx=-1.45, ry=-0.72, rz=0.0), tool=k(rx=0.42))),
+    (0.5, {"armR": k(rx=-1.28, ry=-0.72, rz=0.0), "tool": k(rx=0.56), "torso": k(rx=-0.04, ry=0.3), "hips": k(dy=-0.005)}),
+    (1.0, dict(FS, armR=k(rx=-1.45, ry=-0.72, rz=0.0), tool=k(rx=0.42))),
+])
+clip("fish_land", 24, [   # landen: hengel bijna rechtop, de vis zwaait naar binnen, de linkerhand pakt hem
+    (0.0, dict(FS, armR=k(rx=-1.45, ry=-0.72, rz=0.0), tool=k(rx=0.42))),
+    (0.4, {"armR": k(rx=-2.1, rz=0.25), "tool": k(rx=0.12), "torso": k(rx=-0.04, ry=0.18), "head": k(rx=0.24, ry=0.3),
+           "armL": k(rx=-1.25, rz=0.2), "legR": k(rx=-0.12, rz=0.04), "legL": k(rx=0.1, rz=-0.04), "hips": k(dy=-0.003)}),
+    (1.0, {"armR": k(rx=-2.0, rz=0.25), "tool": k(rx=0.18), "torso": k(rx=0.02, ry=0.24), "head": k(rx=0.2, ry=0.34),
+           "armL": k(rx=-0.95, rz=0.12), "hips": k(dy=-0.002)}),
+])
+RODW = dict(armR=k(rx=-0.42, rz=0.2), tool=k(rx=0.62))      # hengel schuin omhoog naast het lijf
+for name_, armL_ in (("fish_walk", None), ("fish_walk_fish", k(rx=-1.05, rz=-0.12))):
+    def wk(t, legR, legL, armL, hips, torso, head):
+        d = {"legR": k(rx=legR), "legL": k(rx=legL), "hips": k(dy=hips), "torso": torso, "head": head, **RODW}
+        d["armL"] = armL_ if armL_ else k(rx=armL, rz=-A)
+        return (t, d)
+    clip(name_, 24, [
+        wk(0.0, -WALK_LEG, WALK_LEG, -WALK_ARM, 0.0, k(ry=0.05, rx=0.04), k(ry=-0.05)),
+        wk(0.25, 0.0, 0.0, 0.0, 0.012, k(rx=0.03), k(rx=-0.03)),
+        wk(0.5, WALK_LEG, -WALK_LEG, WALK_ARM, 0.0, k(ry=-0.05, rx=0.04), k(ry=0.05)),
+        wk(0.75, 0.0, 0.0, 0.0, 0.012, k(rx=0.03), k(rx=-0.03)),
+        wk(1.0, -WALK_LEG, WALK_LEG, -WALK_ARM, 0.0, k(ry=0.05, rx=0.04), k(ry=-0.05)),
+    ])
+
 
 # ------------------------------------------------------------------ soldaten: houding, marcheren, oefenen
 # 'tool' = rechterhand (zwaard, speer, bijl, dolk, kruisboog), 'toolL' = linkerhand (boog, tweede dolk);
@@ -747,5 +1044,6 @@ for n_, t_ in sorted(tri.items()):
     print("VE-PART", n_, t_)
 
 size = ve_rig.export_rig_glb(args.out)
+ve.save_blend(args.out)
 size = os.path.getsize(args.out)
 print(f"VE-BLENDER-OK {args.out} tris={sum(tri.values())} bytes={size}")

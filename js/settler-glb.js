@@ -90,6 +90,10 @@
     { id: 'patch', part: 'legR__egg_patch' }                              // roze lap op de knie
   ];
   const EGG_RATE = 13;                // procent
+  /* Visser: eigen gezicht, baard, muts, tuniek, opgerolde mouwen, laarzen en een hengel in drie delen
+     (settler.glb, delen *_fisher, tool__rod_a/b/c, tool__fist, toolL__fist). Broek: bruin. */
+  const FISHER_PANTS = C(0x5a4030);
+  const FISH_CLIP = { cast: 'fish_cast', wait: 'fish_wait', bite: 'fish_wait', strike: 'fish_strike', reel: 'fish_reel', land: 'fish_land' };
 
   const hash = (a, b) => { let h = Math.imul((a + 1) ^ Math.imul(b + 7, 0x9e3779b1), 2654435761) >>> 0; h ^= h >>> 15; return Math.imul(h, 0x85ebca6b) >>> 0; };
 
@@ -167,6 +171,9 @@
     _p = new THREE.Vector3(), _s = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _e = new THREE.Euler(),
     _cam = new THREE.Vector3(), _rz = new THREE.Matrix4(), _ry = new THREE.Matrix4(), _sv = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
+  const _ma = new THREE.Matrix4(), _mb = new THREE.Matrix4(), _mc = new THREE.Matrix4(), _mt = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _fistL = new THREE.Matrix4(),
+    _sh = new THREE.Vector3(), _ho = new THREE.Vector3(), _r0 = new THREE.Vector3(), _rd = new THREE.Vector3(), _tg = new THREE.Vector3(), _dir = new THREE.Vector3(),
+    _tip = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _fx = new THREE.Vector3(), _fz = new THREE.Vector3(), _fy = new THREE.Vector3();
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.5);   // 2.5: ruim, ook voor speren en schaduwen aan de rand
 
   class SettlerRenderGLB {
@@ -183,16 +190,25 @@
         root.add(m); this.meshes.push(m);
         return m;
       };
-      const SHADOW = /^(torso__body|head__face|head__hat|head__hair_long|legR__leg|armR__sleeve|head__egg_tall|head__egg_night)/;
+      const SHADOW = /^(torso__body|torso__tunic|head__face|head__hat|head__hair_long|legR__leg|armR__sleeve|head__egg_tall|head__egg_night|tool__rod_a)/;
       this.part = {};
       for (const k in A.parts) {
-        const pairs = /^(legR__leg|legR__boot|armR__sleeve|armR__hand|armR__bracer)$/.test(k);   // links + rechts
+        const pairs = /^(legR__leg|legR__boot|legR__boot_tall|armR__sleeve|armR__sleeve_rolled|armR__forearm|armR__hand|armR__bracer)$/.test(k);   // links + rechts
         this.part[k] = { mesh: mk(A.parts[k].geo, pairs ? cap * 2 : cap, SHADOW.test(k)), node: A.parts[k].node, n: 0 };
       }
       this.tools = {};
       for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net']) this.tools[t] = { mesh: mk(VE.toolGeo(t), 100, true), n: 0 };
       this.items = {};
       for (const r of VE.RES_ORDER) this.items[r] = { mesh: mk(VE.itemGeo(r), 140, true), n: 0 };
+      // vis in de hand of bij dragers: vier soorten (0 = karper = items.fish)
+      this.fishSp = [null, 1, 2, 3].map(i => i ? { mesh: mk(VE.fishGeo(i), 60, true), n: 0 } : this.items.fish);
+      // visser met hengel, lijn en dobber (js/fishing.js); alleen als settler.glb de visserdelen heeft
+      this.fisherOK = !!(A.parts.tool__rod_a && A.parts.tool__rod_c && A.parts.head__face_fisher && A.clips.fish_wait && VE.FishingRender);
+      if (this.fisherOK) {
+        const bb = k => { const g = A.parts[k].geo; g.computeBoundingBox(); return g.boundingBox; };
+        this.rodJ1 = bb('tool__rod_b').min.y + 0.002; this.rodJ2 = bb('tool__rod_c').min.y + 0.002; this.rodTip = bb('tool__rod_c').max.y - 0.001;
+        this.fr = new VE.FishingRender(root, this.mat);
+      }
       // wapens in de hand van rekruten en soldaten (dolkvechters dragen er twee)
       this.weapons = {};
       for (const r of VE.WEAPONS || []) this.weapons[r] = { mesh: mk(VE.itemGeo(r), r === 'dagger' ? cap * 2 : cap, true), n: 0 };
@@ -215,7 +231,7 @@
         sol: { t: s.sol.t, hp: 0 }, _look: s._look, _pose: s._pose, _from: s._from, _blend: 0, _clip: s._clip, _dead: 0, wp: 0 };
       this.corpses.push(c);
     }
-    dispose() { for (const m of this.meshes) this.root.remove(m); }
+    dispose() { for (const m of this.meshes) this.root.remove(m); if (this.fr) this.fr.dispose(); }
 
     /* vast uiterlijk per bewoner (beroep kan wisselen: hoed/eggs volgen het huidige beroep) */
     look(s) {
@@ -253,6 +269,21 @@
           if (s.moving) return ['c_run', (((s.wp / TAU) % 1) + 1) % 1 * clips.c_run.dur];
           const sc = clips[st.stance] ? st.stance : 'c_stance';
           return [sc, (T + s.id * 0.71) % clips[sc].dur];
+        }
+      }
+      // visser: een clip per fase van de visbeurt, lopen met de hengel (en de vangst in de linkerhand)
+      if (this.fisherOK && s.role === 'fisher' && s.mode !== 'soldier') {
+        if (s.act === 'fish') {
+          const ph = s._fph = VE.fishPhase(s, s._fph), c = FISH_CLIP[ph.ph], d = clips[c].dur;
+          if (ph.ph === 'wait' || ph.ph === 'bite') return [c, (ph.t + s.id * 1.37) % d];
+          if (ph.ph === 'reel') return [c, (ph.t * 1.7) % d];
+          return [c, Math.min(ph.k, 0.999) * d];
+        }
+        s._fph = null;
+        if (s.tool === 'rod') {
+          const c = s.carry === 'fish' ? 'fish_walk_fish' : 'fish_walk';
+          if (s.moving) return [c, (((s.wp / TAU) % 1) + 1) % 1 * clips[c].dur];
+          if (s.carry === 'fish') return [c, clips[c].dur * 0.25];
         }
       }
       const act = s.act && !clips[s.act] ? ACT_ALIAS[s.act] : s.act;
@@ -295,6 +326,55 @@
       _ry.multiplyMatrices(node, this.grip(r)); w.mesh.setMatrixAt(w.n++, _ry);
     }
 
+    /* linkerarm naar een punt (hengel of vis) richten: de arm is één star deel, dus zoeken we op de hengel het
+       punt op armlengte van de schouder (bol ∩ lijn). Geeft de matrix voor de linkervuist, of null (onbereikbaar:
+       de arm blijft in de clip-houding). rod = wereldmatrix van de rechterhand (hengel langs y). */
+    ikArmL(s, W, I, target, rod) {
+      const P = s._pose, iA = I.armL, iT = I.toolL;
+      if (iA === undefined || iT === undefined) return null;
+      _inv.copy(W[I.torso]).invert();
+      const oA = iA * 7, oT = iT * 7;
+      _sh.set(P[oA], P[oA + 1], P[oA + 2]);
+      _ho.set(P[oT], P[oT + 1], P[oT + 2]);
+      const L = _ho.length();
+      let stretch = 1;
+      if (rod) {
+        _r0.setFromMatrixPosition(rod).applyMatrix4(_inv);
+        _rd.set(0, 1, 0).transformDirection(rod).transformDirection(_inv);
+        _dir.subVectors(_r0, _sh);
+        const b = _dir.dot(_rd), c = _dir.lengthSq() - L * L, disc = b * b - c, lo = 0.035, hi = 0.16, pref = 0.085;
+        let t = -1;
+        if (disc >= 0) {
+          const q = Math.sqrt(disc), t1 = -b - q, t2 = -b + q;
+          const ok1 = t1 >= lo && t1 <= hi, ok2 = t2 >= lo && t2 <= hi;
+          if (ok1 || ok2) t = ok1 && ok2 ? (Math.abs(t1 - pref) < Math.abs(t2 - pref) ? t1 : t2) : ok1 ? t1 : t2;
+        }
+        if (t < 0) {
+          // net buiten bereik: dichtstbijzijnde punt op de hengel nemen en de arm iets oprekken (max. 40%)
+          t = Math.min(hi, Math.max(lo, -b));
+          _tg.copy(_rd).multiplyScalar(t).add(_r0);
+          stretch = Math.max(1, _tg.distanceTo(_sh) / L);
+          if (stretch > 1.4) return null;
+        }
+        _tg.copy(_rd).multiplyScalar(t).add(_r0);
+      } else {
+        _tg.copy(target).applyMatrix4(_inv);
+        const d = _tg.distanceTo(_sh);
+        if (d > L * 1.06 || d < L * 0.4) return null;
+        if (d > L) _tg.sub(_sh).multiplyScalar(L / d).add(_sh);
+      }
+      _dir.subVectors(_tg, _sh).normalize();
+      _qa.setFromUnitVectors(_fy.copy(_ho).normalize(), _dir);
+      _l.compose(_sh, _qa, _sv.set(1, stretch, 1)); W[iA].multiplyMatrices(W[I.torso], _l);
+      s._ikS = stretch;
+      _qb.set(P[oT + 3], P[oT + 4], P[oT + 5], P[oT + 6]);
+      _l.compose(_ho, _qb, _one); W[iT].multiplyMatrices(W[iA], _l);
+      if (!rod) return W[iT];
+      _qa.setFromUnitVectors(UP, _rd);                         // vuist om de hengel
+      _l.compose(_tg, _qa, _one);
+      return _fistL.multiplyMatrices(W[I.torso], _l);
+    }
+
     sample(name, t, out) {
       const c = this.A.clips[name], nodes = this.A.nodes;
       for (let i = 0; i < this.N; i++) {
@@ -322,10 +402,13 @@
       for (const k in this.tools) this.tools[k].n = 0;
       for (const k in this.items) this.items[k].n = 0;
       for (const k in this.weapons) this.weapons[k].n = 0;
+      for (let i = 1; i < 4; i++) this.fishSp[i].n = 0;
+      if (this.fr) this.fr.begin();
       if ((VE.itemGeoVer || 0) !== this.gv) {                           // goederen uit Blender later binnen
         this.gv = VE.itemGeoVer || 0; this.grips = {};
         for (const k in this.items) this.items[k].mesh.geometry = VE.itemGeo(k);
         for (const k in this.weapons) this.weapons[k].mesh.geometry = VE.itemGeo(k);
+        for (let i = 1; i < 4; i++) this.fishSp[i].mesh.geometry = VE.fishGeo(i);
       }
       const cam = VE.view && VE.view.camera; if (cam) _cam.copy(cam.position);
       // buiten beeld: niet sampelen en niet tekenen (scheelt veel bij grote legers)
@@ -386,14 +469,17 @@
         const W = this.world, I = A.idx;
         // ---- delen plaatsen
         const egg = this.egg(s, look, role);
-        this.put('torso__body_' + look.body, W[I.torso], rc[0]);
-        this.put('torso__belt_' + look.body, W[I.torso], WHITE);
-        if (APRON.has(role) || (role === 'carrier' && look.apronLike)) this.put('torso__apron', W[I.torso], WHITE);
-        this.put('head__' + look.face, W[I.head], look.skin);
-        if (look.hair) this.put('head__' + look.hair, W[I.head], look.hairC);
-        const beard = egg && egg.beard ? egg.beard : look.beard;
+        const fisher = this.fisherOK && role === 'fisher' && !kit;
+        this.put('torso__' + (fisher ? 'tunic_' : 'body_') + look.body, W[I.torso], rc[0]);
+        this.put('torso__' + (fisher ? 'beltf_' : 'belt_') + look.body, W[I.torso], WHITE);
+        if (!fisher && (APRON.has(role) || (role === 'carrier' && look.apronLike))) this.put('torso__apron', W[I.torso], WHITE);
+        this.put('head__' + (fisher ? 'face_fisher' : look.face), W[I.head], look.skin);
+        if (fisher) this.put('head__brows_fisher', W[I.head], look.hairC);
+        const hair = fisher ? (look.hair || 'hair_short') : look.hair;
+        if (hair) this.put('head__' + hair, W[I.head], look.hairC);
+        const beard = egg && egg.beard ? egg.beard : fisher ? 'beard_fisher' : look.beard;
         if (beard && !far) this.put('head__' + beard, W[I.head], look.hairC);
-        let hat = egg && egg.hat ? egg.hat : (HAT[role] || 'hat_straw');
+        let hat = egg && egg.hat ? egg.hat : fisher ? 'hat_fisher' : (HAT[role] || 'hat_straw');
         if (kit) {
           // soldaat: helm of kap in plaats van de hoed, uitrusting over het lijf, schild aan de linkerarm
           this.put('head__' + kit.helm, W[I.head], WHITE);
@@ -402,7 +488,36 @@
           hat = null;
         } else if (egg && egg.fx === 'tilt') { _rz.makeRotationZ(0.32); _ry.multiplyMatrices(W[I.head], _rz); this.put('head__' + hat, _ry, rc[1]); }
         else this.put('head__' + hat, W[I.head], hat === 'egg_nightcap' ? SOCK_FUN[1] : rc[1]);
+        // ---- visser: hengel (drie delen die doorbuigen), lijn en dobber, tweehandige greep
+        let fistL = null, holdFish = false;
+        if (fisher && s.tool === 'rod') {
+          const ph = s.act === 'fish' ? s._fph : null;
+          const bend = this.fr.bend(s, ph) + (ph ? 0 : 0.03);
+          _ma.copy(W[I.tool]);
+          _mt.makeTranslation(0, this.rodJ1, 0); _mb.multiplyMatrices(_ma, _mt); _l.makeRotationX(bend * 0.4); _mb.multiply(_l); _mt.makeTranslation(0, -this.rodJ1, 0); _mb.multiply(_mt);
+          _mt.makeTranslation(0, this.rodJ2, 0); _mc.multiplyMatrices(_mb, _mt); _l.makeRotationX(bend * 0.75); _mc.multiply(_l); _mt.makeTranslation(0, -this.rodJ2, 0); _mc.multiply(_mt);
+          this.put('tool__rod_a', _ma, WHITE); this.put('tool__rod_b', _mb, WHITE); this.put('tool__rod_c', _mc, WHITE);
+          this.put('tool__fist', W[I.tool], look.skin);
+          let grab = null;
+          if (ph) { _tip.set(0, this.rodTip, 0).applyMatrix4(_mc); grab = this.fr.fisher(s, ph, _tip, W[I.torso], far, fdt); }
+          if (grab) fistL = this.ikArmL(s, W, I, grab, null);
+          else if (s.carry === 'fish') holdFish = true;
+          else if (!s.moving && !(ph && ph.ph === 'cast' && ph.k > 0.12 && ph.k < 0.8)) fistL = this.ikArmL(s, W, I, null, W[I.tool]);
+        }
         for (const side of ['R', 'L']) {
+          if (fisher) {
+            this.put('armR__sleeve_rolled', W[I['arm' + side]], rc[0]);
+            this.put('armR__forearm', W[I['arm' + side]], look.skin);
+            if (side === 'R' && s.tool !== 'rod') this.put('armR__hand', W[I.armR], look.skin);
+            if (side === 'L') {
+              if (fistL) this.put('toolL__fist', fistL, look.skin);
+              else if (holdFish && I.toolL !== undefined) this.put('toolL__fist', W[I.toolL], look.skin);
+              else this.put('armR__hand', W[I.armL], look.skin);
+            }
+            this.put('legR__leg', W[I['leg' + side]], FISHER_PANTS);
+            this.put('legR__boot_tall', W[I['leg' + side]], WHITE);
+            continue;
+          }
           this.put('armR__sleeve', W[I['arm' + side]], rc[0]);
           this.put('armR__hand', W[I['arm' + side]], look.skin);
           if (kit && kit.bracer) this.put('armR__bracer', W[I['arm' + side]], WHITE);
@@ -415,7 +530,7 @@
           else this.put(egg.part, W[egg.part.indexOf('legR') === 0 ? I.legR : egg.part.indexOf('torso') === 0 ? I.torso : I.head], WHITE);
         }
         // ---- gereedschap en vracht
-        if (s.tool && this.tools[s.tool]) {
+        if (s.tool && this.tools[s.tool] && !(fisher && s.tool === 'rod')) {
           const tl = this.tools[s.tool];
           if (tl.n < tl.mesh.instanceMatrix.count) { tl.mesh.setMatrixAt(tl.n++, W[I.tool]); }
         }
@@ -425,8 +540,19 @@
           if (s.weapon === 'dagger') this.putWeapon('dagger', left);
         }
         if (s.carry && this.items[s.carry]) {
-          const it = this.items[s.carry];
-          if (it.n < it.mesh.instanceMatrix.count) { _l.makeRotationY(0.08); _l.scale(_sv.set(VE.ITEM_SCALE, VE.ITEM_SCALE, VE.ITEM_SCALE)); _ry.multiplyMatrices(W[I.carry], _l); it.mesh.setMatrixAt(it.n++, _ry); }
+          let it = this.items[s.carry];
+          if (s.carry === 'fish') it = this.fishSp[s._fsp !== undefined ? s._fsp : hash(s.id, 5) % 4];
+          if (holdFish && I.toolL !== undefined) {
+            // de vangst in de linkerhand: kop iets omlaag, langs de kijkrichting, naar buiten gedraaid
+            if (it.n < it.mesh.instanceMatrix.count) {
+              _fx.set(0, 0, 1).transformDirection(W[I.torso]); _fy.set(0, 1, 0).transformDirection(W[I.torso]);
+              _fz.crossVectors(_fx, _fy).normalize(); _fy.crossVectors(_fz, _fx).normalize();
+              _mt.makeBasis(_fx, _fy, _fz); _l.makeRotationY(-0.5); _mt.multiply(_l); _l.makeRotationZ(-0.35 + Math.sin(T * 9 + s.id) * 0.06); _mt.multiply(_l);
+              const sc = VE.ITEM_SCALE * 0.85 * S * look.sx; _mt.scale(_sv.set(sc, sc, sc));
+              _mt.setPosition(_sv.setFromMatrixPosition(W[I.toolL]));
+              it.mesh.setMatrixAt(it.n++, _mt);
+            }
+          } else if (it.n < it.mesh.instanceMatrix.count) { _l.makeRotationY(0.08); _l.scale(_sv.set(VE.ITEM_SCALE, VE.ITEM_SCALE, VE.ITEM_SCALE)); _ry.multiplyMatrices(W[I.carry], _l); it.mesh.setMatrixAt(it.n++, _ry); }
         }
       }
       let inst = 0, drawn = 0;
@@ -435,6 +561,8 @@
       for (const k in this.tools) fin(this.tools[k]);
       for (const k in this.items) fin(this.items[k]);
       for (const k in this.weapons) fin(this.weapons[k]);
+      for (let i = 1; i < 4; i++) fin(this.fishSp[i]);
+      if (this.fr) this.fr.end(fdt);
       this.stats = { settlers: count, culled: culled, instances: inst, drawn: drawn, quality: this.quality, frameMs: +this.ft.toFixed(1) };
     }
 

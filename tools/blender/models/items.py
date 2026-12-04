@@ -20,16 +20,16 @@ from mathutils import Matrix  # noqa: E402
 import ve_blender as ve  # noqa: E402
 from ve_parts import *  # noqa: E402,F401,F403
 from ve_parts import LEVEL, gverts, new_obj  # noqa: E402
+import ve_fish  # noqa: E402
 
 args = ve.parse_args()
 ve.reset_scene()
-setup(seed=7301, extra_palette={
+PAL = {
     "Bark": (0x8A5A2B, 0.05), "BarkD": (0x6E4522, 0.04), "EndW": (0xE2B77C, 0.03), "Ring": (0xC89A5E, 0.02),
     "Board": (0xE0AA66, 0.04), "Board2": (0xD39A55, 0.04),
     "Cut": (0xA9AAA4, 0.035), "CutTop": (0xB9BAB3, 0.03),
     "Flour": (0xF4ECDB, 0.02), "Tie": (0xA89474, 0.03),
     "Crust": (0xD08B3E, 0.04), "CrustL": (0xE8B070, 0.03),
-    "Fish": (0x79B3DF, 0.03), "FishD": (0x5F9BC9, 0.03), "Belly": (0xD8E8F0, 0.02),
     "Basket": (0xB08050, 0.05), "Grape": (0x6B2D7A, 0.05),
     "Barrel": (0x9C6B3F, 0.05), "Hoop": (0x55575C, 0.0),
     "Ham": (0xC8553F, 0.03), "Fat": (0xF2B8A0, 0.02), "Bone": (0xF3EAD6, 0.02),
@@ -45,12 +45,14 @@ setup(seed=7301, extra_palette={
     "Sulf": (0xE0BD2C, 0.06), "SulfL": (0xFFF08A, 0.04), "SulfD": (0xB8961E, 0.05), "Keg": (0x6A4A30, 0.05), "KegD": (0x4E3622, 0.04),
     "Powder": (0x2A2A2E, 0.03), "Fuse": (0xC9A24A, 0.03), "Seal": (0xA8322A, 0.03),
     "Pad": (0x8A5A3A, 0.05), "PadL": (0xA8744A, 0.04), "Practice": (0xC89A5E, 0.05), "Tie2": (0xCDB384, 0.03), "Boss": (0xC9A24A, 0.02),
-})
+}
+PAL.update(ve_fish.FISH_PALETTE)
+setup(seed=7301, extra_palette=PAL)
 STONE = (0.09, 0.05, 0.06)
 NODES = []
 
 
-def finish(name):
+def finish(name, node=None):
     objs = list(LEVEL)
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -58,7 +60,7 @@ def finish(name):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
-    obj.name = obj.data.name = "item_" + name
+    obj.name = obj.data.name = node or "item_" + name
     obj.data.transform(obj.matrix_world)
     obj.matrix_world = Matrix.Identity(4)
     bm = bmesh.new()
@@ -108,10 +110,15 @@ def bread():
 
 
 def fish():
-    blob(0.04, "Fish", (0, 0, 0), scale=(2.0, 0.75, 0.6), sub=2)
-    blob(0.03, "Belly", (0, -0.012, 0), scale=(2.1, 0.45, 0.55), sub=1)
-    cyl(0.0, 0.03, 0.05, 4, "FishD", pos=(-0.1, 0, 0), rot=(0, 0, math.pi / 2), center=True)
+    """Vis (goed): de karper is het standaardmodel; de andere soorten (fish_<soort>) gebruikt de game voor
+    afwisseling in stapels, manden, handen en aan de haak. Zie lib/ve_fish.py."""
+    ve_fish.fish("carp")
     finish("fish")
+    for sp in ("trout", "perch", "roach"):          # karper = item_fish
+        ve_fish.fish(sp)
+        finish(sp, node="fish_" + sp)
+    ve_fish.bobber()
+    finish("bobber", node="fishing_bobber")
 
 
 def grape():
@@ -287,4 +294,5 @@ sword(); spear(); battleaxe(); dagger(); bow(); crossbow(); gear()
 sulfur(); gunpowder()
 for obj, tris in NODES:
     print(f"VE-BLENDER-ITEM {obj.name} tris={tris}")
-ve.export_glb(args.out, budget=8000)
+ve.export_glb(args.out, budget=12000)
+ve.save_blend(args.out)

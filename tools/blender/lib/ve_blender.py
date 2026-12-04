@@ -176,3 +176,21 @@ def export_glb(path, budget=DEFAULT_TRI_BUDGET, vertex_colors=False, normals=Tru
     size = os.path.getsize(path)
     print(f"VE-BLENDER-OK {path} tris={tris} bytes={size}")
     return tris, size
+
+
+# ---------------------------------------------------------------- .blend bewaren
+def save_blend(glb_path):
+    """Bewaart de scène als .blend naast de bronnen, buiten git (te groot voor de online versie):
+    <gamemap>/03. Bronmateriaal/Blender/<naam>.blend, of de map in VE_BLEND_DIR. Stil overslaan als die map
+    niet bestaat (bijv. op een andere computer)."""
+    import os
+    name = os.path.splitext(os.path.basename(glb_path))[0]
+    here = os.path.dirname(os.path.abspath(__file__))
+    d = os.environ.get("VE_BLEND_DIR") or os.path.join(here, "..", "..", "..", "..", "03. Bronmateriaal", "Blender")
+    if not os.path.isdir(os.path.dirname(os.path.abspath(d))):
+        return None
+    os.makedirs(d, exist_ok=True)
+    out = os.path.abspath(os.path.join(d, name + ".blend"))
+    bpy.ops.wm.save_as_mainfile(filepath=out, compress=True, copy=True)
+    print("VE-BLEND", out)
+    return out

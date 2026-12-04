@@ -245,6 +245,11 @@
       const geo = bakeNode(node, 900 + r.length * 7);
       if (geo) { VE.itemGlb[r] = geo; n++; }
     }
+    // vissoorten (karper = item_fish) en de dobber, voor js/fishing.js en de stapels
+    const fg = VE.fishGlb = VE.fishGlb || {};
+    for (const sp of ['trout', 'perch', 'roach']) { const node = gltf.scene.getObjectByName('fish_' + sp); const geo = node && bakeNode(node, 950 + sp.length * 11); if (geo) fg[sp] = geo; }
+    const bob = gltf.scene.getObjectByName('fishing_bobber');
+    if (bob) VE.bobberGeo = bakeNode(bob, 977);
     VE.itemSource = n ? 'glb' : 'procedural';
     VE.itemGeoVer = (VE.itemGeoVer || 0) + 1;
   }).catch(e => { VE.itemSource = 'procedural'; console.warn('[Village Empire] items: GLB niet geladen, procedurele goederen.', e && e.message || e); });

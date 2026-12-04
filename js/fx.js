@@ -261,6 +261,15 @@
         m.userData.item = r; m.name = 'pile_' + r;
         root.add(m); this.meshes[r] = m;
       }
+      // vis: gemengde soorten (karper = gewone itemvorm, plus forel, baars en voorn uit js/fishing.js)
+      this.fishX = [];
+      if (VE.fishGeo && this.meshes.fish) for (let i = 1; i < 4; i++) {
+        const m = new THREE.InstancedMesh(VE.fishGeo(i), mat, INST);
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(INST * 3).fill(1), 3);
+        m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+        m.userData.item = 'fish'; m.name = 'pile_fish' + i;
+        root.add(m); this.fishX[i] = { mesh: m, n: 0 };
+      }
       this.sig = ''; this.gv = VE.itemGeoVer || 0;
     }
     /* vakken van een opslag (game-lokaal x, y, z): uit het Blender-model, anders de procedurele reserve */
@@ -270,7 +279,11 @@
     }
     update(game) {
       // itemmodellen uit Blender later binnen: geometrie verwisselen
-      if ((VE.itemGeoVer || 0) !== this.gv) { this.gv = VE.itemGeoVer; for (const r in this.meshes) this.meshes[r].geometry = VE.itemGeo(r); this.sig = ''; }
+      if ((VE.itemGeoVer || 0) !== this.gv) {
+        this.gv = VE.itemGeoVer; for (const r in this.meshes) this.meshes[r].geometry = VE.itemGeo(r);
+        for (let i = 1; i < this.fishX.length; i++) this.fishX[i].mesh.geometry = VE.fishGeo(i);
+        this.sig = '';
+      }
       let sig = '';
       const stores = [];
       for (const b of game.buildings) {
@@ -334,15 +347,19 @@
       this.sig = sig;
       VE.RES_ORDER.forEach((r, ri) => {
         const mesh = this.meshes[r], lay = LAYOUT[r], L = lay.length, neat = NEAT.has(r);
+        const FX = r === 'fish' && this.fishX.length ? this.fishX : null;
+        if (FX) for (let i = 1; i < FX.length; i++) FX[i].n = 0;
         let n = 0;
         const put = (b, ox, oy, oz, sc, q, seed) => {
           if (n >= INST) return;
+          const sp = FX ? (q * 7 + seed * 3 + (q >> 2)) % 4 : 0;
           oy += Math.floor(q / L) * LAYER_H[r] * sc; q %= L;
           const p = lay[q], jit = neat ? 0 : ((q * 37 + seed * 13) % 7 - 3) * 0.012;
           pileRot(p, jit);
           // het vak draait mee met het gebouw (alle gebouwen staan recht, deur naar +z)
           _m.compose(_p.set(b.cx + ox + p.x * sc, b.y + oy + p.y * sc, b.cz + oz + p.z * sc), _q, _s.set(sc, sc, sc));
-          mesh.setMatrixAt(n++, _m);
+          if (sp) FX[sp].mesh.setMatrixAt(FX[sp].n++, _m);
+          else mesh.setMatrixAt(n++, _m);
         };
         for (const st of stores) {
           const S = st.A[r]; if (!S) continue;
@@ -400,6 +417,7 @@
           for (let q = 0; q < amt; q++) put(b, x, 0.02, z, PILE_B, q, b.id * 7);
         }
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+        if (FX) for (let i = 1; i < FX.length; i++) { FX[i].mesh.count = FX[i].n; FX[i].mesh.instanceMatrix.needsUpdate = true; }
       });
     }
   }
