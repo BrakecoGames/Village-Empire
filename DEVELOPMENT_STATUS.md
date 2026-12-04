@@ -223,3 +223,60 @@ Resultaten (2026-12-04):
 - Zweven: hoogste voetpunt van alle rotsen op 6 kaarten ligt onder het terrein (≤ 0,000; afzettingen ≤ −0,012).
 - Prestaties (N = 208, desktop): rotsen kosten 8 draw calls en 3–13k driehoeken in beeld; alle afzettingen tekenen
   zonder culling kostte eerst 180k driehoeken. Geen nieuwe geometrieën bij een nieuwe wereld (32 gedeeld).
+
+## 7. Visser, hengel, lijn, dobber en vissen (klaar)
+
+Gestart op 2026-12-04. Back-up: tag `checkpoint-voor-visser` (commit `db3fc6c`, live versie 1.16.0). Niet geüpload.
+
+Aanleiding: de visser had een stok zonder lijn of dobber, één handje aan de hengel en de vis was een grijs blokje.
+
+Modellen (Blender, bpy; `.blend`-bestanden in `03. Bronmateriaal/Blender/`, buiten git):
+- `tools/blender/models/settler.py` (zelfde armature en botnamen, zelfde maten als de andere bewoners):
+  - eigen gezicht: amandelogen met oogwit, iris en ooglid, wenkbrauwen, neus, blos, lichte glimlach, oren,
+    korte baard met bakkebaarden en een snor (`head__face_fisher`, `brows_fisher`, `beard_fisher`);
+  - gebreide vissersmuts met omslag en een vliegje (`hat_fisher`), blauwe tuniek met plooien, naden en veterhals,
+    leren riem met buideltje, opgerolde mouwen, onderarmen, vuisten, hoge leren laarzen;
+  - bamboehengel in drie delen (`tool__rod_a/b/c`) met knopen, touwgreep en dunner wordende top;
+  - clips per fase: `fish_cast`, `fish_wait`, `fish_strike`, `fish_reel`, `fish_land`, `fish_walk`,
+    `fish_walk_fish`. Bij wachten, aanslaan en binnenhalen staat de rechterhand voor het lijf en wijst de hengel
+    schuin over het lijf (armR `ry` −0,7, bovenlijf `ry` +0,3), zodat de linkerhand erbij kan.
+- `tools/blender/lib/ve_fish.py` + `models/items.py`: vier vissoorten (karper = `item_fish`, `fish_trout`,
+  `fish_perch`, `fish_roach`; ~460 driehoeken, vinnen, kieuwen, ogen, vlekken/strepen per soort) en een dobber
+  (`fishing_bobber`, ~190 driehoeken: zwart lijf, oranjerode kop, witte ring, stokje onder water).
+
+Game:
+- `js/fishing.js` (nieuw):
+  - `VE.fishPhase`: uitwerpen, wachten, beet, aanslaan, binnenhalen, landen, afgeleid van de voortgang van de
+    visbeurt (`s.ap`/`s.wt`); alleen beeld, deterministisch.
+  - `VE.waterY`: hoogte van het echte wateroppervlak (zelfde golven en oeverdemping als de watershader).
+  - `VE.castTarget`: dobberplek vóór de visser, altijd in bevisbaar water (niet tegen de oever).
+  - `FishingRender`: één `LineSegments`-buffer voor alle lijnen (hergebruikt, 14 of 6 segmenten), dobbers en
+    vissen als InstancedMesh, rimpels als additieve ringen. Lijn van hengeltop naar dobber, doorhangend als hij
+    slap is en strak bij een beet, nooit door de grond; kort stukje onder water. Max. 48 vissers tegelijk.
+- `js/settler-glb.js`: visser-onderdelen, buigende hengel (drie delen), linkerarm-IK naar de hengel (mag
+  hooguit 40% oprekken, in de praktijk 10–17%) of naar de vis bij het landen, vis in de linkerhand op weg naar huis.
+- `js/sim.js`: de vangst (85%) wordt bij het begin van de visbeurt bepaald (`s.fhit`), zodat het beeld weet of
+  er een vis aan de lijn komt. Oudere saves zonder `hit` trekken zelf, zoals vroeger. Economie ongewijzigd.
+- `js/fx.js`: stapels vis tonen gemengde soorten. `js/glb-models.js`: laadt de soorten en de dobber.
+
+Tests:
+- `tests/visser-functie.spec.js` (5 tests × desktop/mobiel): lijnbegin = hengeltop (< 2 mm), dobber op een
+  watertegel en op het wateroppervlak, linkerhand aan de hengel; 6 vissers tegelijk, zelfde lijngeometrie;
+  5 kaarten: elke oeverplek geeft een dobber op water; oudere save zonder vooraf bepaalde vangst; prestaties
+  (CPU-tijd bewoners + vissers, geen nieuwe geometrie).
+- `tests/visser.spec.js` (@visual, `VISUAL=1`): close-ups van alle fasen en oevers, in
+  `tests/screenshots/visser/<SHOTS_DIR>/` (`voor` = 1.16.0, `na3` = nu; `vergelijk/` = voor en na naast elkaar).
+- Gedeelde hulpjes: `tests/visser-helpers.js`.
+
+Resultaten (2026-12-04):
+- `visser-functie.spec.js`: 10/10 groen (desktop en mobiel). Lijnbegin = hengeltop, dobber op het water,
+  linkerarm 10–17% opgerekt, 5 kaarten zonder dobber op land. Prestaties met 5–7 vissers in beeld:
+  0,26–0,27 ms CPU per frame voor alle bewoners samen, geen nieuwe geometrieën per frame, 93–116 draw calls.
+- Stapeltests (`piles`, `upgrades`, `opslag`) tellen vis nu over alle soorten (`g.piles.count(r)` en
+  `g.piles.meshesOf(r)`): groen. `opslag` "Storehouses" faalde één keer, daarna 2/2 groen (wisselvallig).
+- Volledige suite: 295 groen. Rood, maar niet door de visser (falen al vóór er gevist wordt, in de kaartmaker en
+  bij mijnen; bestanden van deze klus komen er niet in voor):
+  - `ai.spec.js` determinisme (`AI.make(4242)`: startplek ontbreekt) en "tegen 1 AI" (mobiel);
+  - `wildlife.spec.js`: mijningang "Entrance is blocked" in plaats van "No coal found", en één dier in het water;
+  - `eiland.spec.js`: 0 rotspilaren (na de nieuwe rotsen uit 1.16.0).
+- Beelden: `tests/screenshots/visser/voor` (1.16.0), `na3` (nu) en `vergelijk/` (naast elkaar).

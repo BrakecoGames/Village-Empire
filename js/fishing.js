@@ -240,7 +240,7 @@
         }
         if (ph.ph !== 'land') F.out = false;
       }
-      F.bx = bx; F.by = by; F.bz = bz;
+      F.bx = bx; F.by = by; F.bz = bz; F.lv = this.nv;                // (voor de tests: waar de lijn van deze visser begint)
       // ---- dobber
       if (hang) _q.identity(); else { _e.x += tilt; _q.setFromEuler(_e); }
       _m.compose(_v.set(bx, by - under, bz), _q, _s.set(1, 1, 1));

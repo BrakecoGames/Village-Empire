@@ -108,7 +108,7 @@ test.describe('Voorraadstapels', () => {
       const r = await page.evaluate(({ type, res, spot }) => {
         const VE = window.VE, g = VE.game, piles = g.piles;
         const b = g.placeBuilding(type, spot.i, spot.j, true);
-        const count = () => { piles.update(g); return piles.meshes[res].count; };
+        const count = () => { piles.update(g); return piles.count(res); };
         const base = (() => { b.output = {}; return count(); })();     // andere stapels (opslagerf) tellen mee
         const out = { type, cap: VE.LOCAL_CAP, glbPile: !!VE.buildModel(type, 1).pile };
         out.empty = count() - base;

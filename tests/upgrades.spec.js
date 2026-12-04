@@ -27,9 +27,12 @@ async function setup(page) {
       // zichtbare stuks van een goed binnen een gebouw (plus rand), uit de InstancedMesh van de stapels
       visible(b, r, pad) {
         g.piles.update(g);
-        const m = g.piles.meshes[r], a = m.instanceMatrix.array, h = b.size / 2 + (pad === undefined ? 0.75 : pad);
+        const h = b.size / 2 + (pad === undefined ? 0.75 : pad);
         let n = 0;
-        for (let i = 0; i < m.count; i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14]; if (Math.abs(x - b.cx) < h && Math.abs(z - b.cz) < h) n++; }
+        for (const m of g.piles.meshesOf(r)) {      // vis: alle soorten samen
+          const a = m.instanceMatrix.array;
+          for (let i = 0; i < m.count; i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14]; if (Math.abs(x - b.cx) < h && Math.abs(z - b.cz) < h) n++; }
+        }
         return n;
       },
       look(b, dist, pitch, yaw, dz) {

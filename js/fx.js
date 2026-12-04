@@ -272,6 +272,9 @@
       }
       this.sig = ''; this.gv = VE.itemGeoVer || 0;
     }
+    /* alle InstancedMeshes van een goed (vis: ook de andere soorten) */
+    meshesOf(r) { return r === 'fish' && this.fishX.length ? [this.meshes.fish, ...this.fishX.slice(1).map(o => o.mesh)] : [this.meshes[r]]; }
+    count(r) { return this.meshesOf(r).reduce((n, m) => n + m.count, 0); }
     /* vakken van een opslag (game-lokaal x, y, z): uit het Blender-model, anders de procedurele reserve */
     slotsOf(b) {
       const md = VE.buildModel(b.type, b.level);

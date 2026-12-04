@@ -70,7 +70,7 @@ test.describe('Opslag en productie', () => {
       const start = Object.assign({}, pile.store);
       const total = Object.assign({}, g.stock);
       g.piles.update(g);
-      const shown = {}; for (const k in start) shown[k] = g.piles.meshes[k].count;
+      const shown = {}; for (const k in start) shown[k] = g.piles.count(k);
       return { start, total, shown, vault: Object.keys(g.hq.store).length, name: pile.def.name, depots: g.buildings.filter(b => b.def.depot).length,
         dist: Math.hypot(pile.cx - g.hq.cx, pile.cz - g.hq.cz), itemSrc: VE.itemSource, pileSrc: VE.modelSource.yard,
         slots: VE.buildModel('yard', 1).slots.length };
