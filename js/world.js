@@ -614,6 +614,17 @@
   VE.World = World;
 
   /* ================= Nature: trees, rocks, fields ================= */
+  /* Valparameters van een omgehakte boom: beginhoek en -snelheid, zwaartekracht (g0 + g1 * sin(hoek + off))
+     en de minimale snelheid voor een klap met stuit. Gedeeld met het valgeluid (js/audio.js, 'fall'). */
+  const FALL = VE.FALL = { f0: 0.012, v0: 0.05, g0: 0.9, g1: 5.2, off: 0.05, hit: 0.7 };
+  /* speltijd (s) van omhakken tot de klap op de grond: dezelfde integratie als Nature.update, met vaste ticks */
+  VE.fallImpactTime = function (max) {
+    const dt = VE.TICK || 0.05;
+    let f = FALL.f0, v = FALL.v0, t = 0;
+    max = max || 1.45;
+    while (f < max && t < 10) { v += dt * (FALL.g0 + FALL.g1 * Math.sin(f + FALL.off)); f += v * dt; t += dt; }
+    return t;
+  };
   class Nature {
     constructor(world, root) {
       this.w = world; this.root = root;
@@ -726,7 +737,7 @@
        kroon de grond raakt (het terrein meegerekend), met een kleine stuit. Daarna blijft hij liggen tot de
        houthakker hem in stukken hakt (buckTree). */
     fellTree(t, dir) {
-      t.falling = true; t.fall = 0.012; t.fallV = 0.05; t.landed = false;
+      t.falling = true; t.fall = FALL.f0; t.fallV = FALL.v0; t.landed = false;
       t.fallDir = dir || [Math.sin(t.rot), Math.cos(t.rot)];
       const s = t.sc * (0.18 + 0.82 * Math.min(1, t.growth)), w = this.w, sp = t.sp || '';
       const hc = (sp === 'tree_pine' ? 0.88 : sp === 'tree_birch' ? 0.8 : sp === 'tree_spruce' ? 0.55 : /apple|pear|blossom/.test(sp) ? 0.52 : 0.72) * s;
@@ -909,15 +920,14 @@
         if (t.falling) {
           if (t.landed) continue;
           // vallen: zwaartekracht (sneller naarmate hij schuiner hangt), stilstaan op de grond met een stuit
-          t.fallV += dt * (0.9 + 5.2 * Math.sin(t.fall + 0.05)); t.fall += t.fallV * dt;
+          t.fallV += dt * (FALL.g0 + FALL.g1 * Math.sin(t.fall + FALL.off)); t.fall += t.fallV * dt;
           const max = t.fallMax || 1.45;
           if (t.fall >= max) {
             t.fall = max;
-            if (t.fallV > 0.7) {
+            if (t.fallV > FALL.hit) {
               if (!t.thud) {
-                t.thud = true;
+                t.thud = true;                              // de klap zelf zit al in het valgeluid ('fall')
                 const d = t.fallDir || [0, 1], r = (t.trunkLen || 0.5) * 1.3;
-                VE.bus.emit('sfx', { n: 'thud', x: t.x, z: t.z });
                 VE.bus.emit('dust', { x: t.x + d[0] * r, y: this.w.heightAt(t.x + d[0] * r, t.z + d[1] * r), z: t.z + d[1] * r, n: 8 });
                 VE.bus.emit('leaves', { x: t.x + d[0] * r, y: this.w.heightAt(t.x + d[0] * r, t.z + d[1] * r) + 0.15, z: t.z + d[1] * r });
               }

@@ -1204,7 +1204,8 @@
       if (t.dead || t.falling) { s.resv = null; t.reserved = false; this.goHome(s, b, null); return; }
       // de boom valt weg van de houthakker, op een vrije plek
       this.nature.fellTree(t, this.nature.fallDir(t, s.x, s.z));
-      sfx('creak', t.x, t.z);
+      // valgeluid: kraken, zwiepen en de klap precies op het moment dat de kroon de grond raakt (in echte seconden)
+      emit('sfx', { n: 'fall', x: t.x, z: t.z, sc: t.sc, at: VE.fallImpactTime(t.fallMax) / (this.speed || 1) });
       emit('leaves', { x: t.x, y: w.heightAt(t.x, t.z) + 0.6, z: t.z });
       b.lumber = { tree: t, pieces: [], cut: 0 };
       b.status = 'Timber!';

@@ -77,7 +77,68 @@
       s.connect(f); f.connect(g); g.connect(dest || this.sfx);
       s.start(t, Math.random()); s.stop(t + dur + 0.05);
     },
-    play(name, x, z) {
+    /* ruis door een filter dat van f0 naar f1 schuift; zwelt aan in 'attack' s en sterft uit aan het eind */
+    sweep(ftype, f0, f1, q, dur, vol, t, dest, attack) {
+      const c = this.ctx; t = t || c.currentTime;
+      const a = Math.min(attack || 0.005, dur * 0.9);
+      const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = ftype; f.Q.value = q || 1;
+      f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f); f.connect(g); g.connect(dest || this.sfx);
+      s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    },
+    /* losse tikjes uit één ruisbron (licht: drie nodes voor alle tikjes samen).
+       times: [[moment, sterkte 0..1, uitsterftijd, filterfactor], ...] vanaf t; de bron stopt na 'len' s */
+    ticks(times, ftype, freq, q, vol, t, len, dest) {
+      const c = this.ctx;
+      const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = ftype; f.frequency.value = freq; f.Q.value = q || 1;
+      const g = c.createGain(); g.gain.setValueAtTime(0, t);
+      for (const k of times) {
+        const a = t + k[0];
+        g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol * k[1], a + 0.002); g.gain.setTargetAtTime(0, a + 0.002, k[2]);
+        f.frequency.setValueAtTime(freq * k[3], a);
+      }
+      s.connect(f); f.connect(g); g.connect(dest || this.sfx);
+      s.start(t, Math.random()); s.stop(t + len);
+    },
+    /* Omvallende boom, in drie fases. o.at = seconden tot de kroon de grond raakt (VE.fallImpactTime, js/world.js),
+       o.sc = grootte van de boom (groter = lager en voller). Hooguit 11 nodes tegelijk, alles stopt vanzelf. */
+    fall(t0, vol, o) {
+      o = o || {};
+      const c = this.ctx, R = Math.random;
+      const T = VE.clamp(+o.at || 1.1, 0.35, 3);                                  // moment van de klap
+      const big = VE.clamp(((+o.sc || 1) - 0.85) / 0.35, 0, 1);                   // 0 = kleinste boom, 1 = grootste
+      const p = (1 + (R() * 2 - 1) * 0.12) * (1.08 - 0.18 * big);                // toonhoogte: ±12% en lager voor grote bomen
+      vol = Math.min(1, vol * (0.85 + R() * 0.25) * (0.9 + 0.15 * big));
+      // 1. kraken en splijten: knetterende houtvezels, steeds sneller, met een lage kreun eronder
+      const crack = Math.max(0.12, Math.min(0.55 + R() * 0.1, T - 0.3));
+      const tk = []; let k = 0.02 + R() * 0.05, gap = 0.12;
+      while (k < crack) { tk.push([k, 0.45 + R() * 0.55, 0.004 + R() * 0.007, 0.7 + R() * 0.8]); k += gap * (0.5 + R()); gap = Math.max(0.022, gap * 0.8); }
+      this.ticks(tk, 'bandpass', 1700 * p, 2.5, 0.24 * vol, t0, crack + 0.05);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380 * p; lp.Q.value = 0.9;
+      const gg = c.createGain(), ge = t0 + crack + 0.15;
+      gg.gain.setValueAtTime(0.0001, t0); gg.gain.exponentialRampToValueAtTime(0.06 * vol, t0 + 0.12);
+      gg.gain.linearRampToValueAtTime(0.045 * vol, t0 + crack); gg.gain.exponentialRampToValueAtTime(0.0001, ge);
+      lp.connect(gg); gg.connect(this.sfx);
+      [['triangle', 1], ['sawtooth', 1.035 + R() * 0.02]].forEach(([type, d]) => {   // twee iets verstemde golven: een wiebelende kreun
+        const os = c.createOscillator(); os.type = type;
+        os.frequency.setValueAtTime(105 * p * d, t0); os.frequency.exponentialRampToValueAtTime(72 * p * d, ge);
+        os.connect(lp); os.start(t0); os.stop(ge + 0.03);
+      });
+      // 2. zwiepen: aanzwellende woosh, het filter schuift omhoog terwijl de kroon versnelt
+      const w0 = Math.max(crack - 0.08, T - 0.36), wd = T - w0 + 0.04;
+      this.sweep('bandpass', 320 * p, 1500 * p, 1.1, wd, 0.11 * vol, t0 + w0, null, wd * 0.85);
+      // 3. de klap: diepe, doffe dreun met een korte stoot, daarna zacht geritsel van takken en blad
+      this.tone('sine', 70 * p, 35 * p, 0.45, 0.13 * vol, t0 + T, null, 0.006);
+      this.burst('lowpass', 380 * p, 1, 0.2, 0.09 * vol, t0 + T);
+      const rd = 0.3 + R() * 0.2, rt = []; let r = 0.03;
+      while (r < rd) { rt.push([r, (1 - r / rd) * (0.5 + R() * 0.5), 0.01 + R() * 0.015, 0.8 + R() * 0.5]); r += 0.025 + R() * 0.045; }
+      this.ticks(rt, 'highpass', 2600, 0.7, 0.1 * vol, t0 + T + 0.02, rd + 0.06);
+    },
+    play(name, x, z, o) {
       if (!this.ctx || !this.sfxOn) return;
       const c = this.ctx, now = c.currentTime;
       let vol = 1;
@@ -86,7 +147,7 @@
         vol = VE.clamp(1.15 - d / (this.ld * 0.7 + 4), 0, 1) * VE.clamp(1.4 - this.ld / 40, 0.35, 1);
         if (vol < 0.04) return;
       }
-      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, cry: 1.6, bodyfall: 0.12 }[name] || 0.03;
+      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, cry: 1.6, bodyfall: 0.12, fall: 0.4 }[name] || 0.03;
       if (this.last[name] && now - this.last[name] < minGap) return;
       this.last[name] = now;
       switch (name) {
@@ -96,7 +157,7 @@
         case 'chop': this.burst('bandpass', 1100, 2, 0.06, 0.45 * vol); this.tone('triangle', 230, 120, 0.08, 0.3 * vol); break;
         case 'pick': this.tone('triangle', 1600, 1500, 0.07, 0.18 * vol); this.burst('highpass', 3000, 1, 0.04, 0.2 * vol); break;
         case 'hammer': this.tone('triangle', 950, 900, 0.05, 0.15 * vol); this.tone('sine', 1420, 1400, 0.04, 0.08 * vol); break;
-        case 'fall': { const t = now; this.tone('sawtooth', 160, 70, 0.5, 0.05 * vol, t); this.burst('lowpass', 700, 1, 0.5, 0.35 * vol, t + 0.35); this.tone('sine', 90, 50, 0.3, 0.35 * vol, t + 0.4); break; }
+        case 'fall': this.fall(now, vol, o); break;                                                                     // omvallende boom (kraken, zwiepen, klap)
         case 'plant': this.tone('sine', 320, 520, 0.12, 0.15 * vol); break;
         case 'creak': this.tone('sawtooth', 170, 80, 0.9, 0.045 * vol); this.tone('sawtooth', 130, 95, 0.6, 0.03 * vol, now + 0.25); break;   // kraken van de vallende boom
         case 'thud': this.burst('lowpass', 600, 1, 0.45, 0.4 * vol); this.tone('sine', 95, 45, 0.35, 0.4 * vol); break;                         // boom komt neer
@@ -263,5 +324,5 @@
       }
     }
   };
-  VE.bus.on('sfx', e => A.play(e.n, e.x, e.z));
+  VE.bus.on('sfx', e => A.play(e.n, e.x, e.z, e));
 })(window.VE);
