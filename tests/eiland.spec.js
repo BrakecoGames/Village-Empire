@@ -26,6 +26,16 @@ test.describe('Eiland en mist', () => {
         if (t === 2 && w.volc[k] === 5) stacks++;
       }
       Object.assign(out, { border, landFrac: land / (N * N), seaFrac: sea / (N * N), beach, cliff, stacks });
+      // losse rotspilaren: kleine stukjes rots in zee (< 30 tegels, niet vast aan het eiland) die ruim boven water uitsteken
+      const comp = new Int32Array(N * N).fill(-1); let free = 0;
+      for (let k0 = 0; k0 < N * N; k0++) {
+        if (comp[k0] >= 0 || w.type[k0] === 1) continue;
+        const st = [k0]; comp[k0] = 1; let n = 0, top = -9;
+        while (st.length) { const c = st.pop(), ci = c % N, cj = (c / N) | 0; n++; top = Math.max(top, w.tileH(ci, cj));
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = ci + di, j = cj + dj; if (!w.inb(i, j)) continue; const kk = j * N + i; if (comp[kk] < 0 && w.type[kk] !== 1) { comp[kk] = 1; st.push(kk); } } }
+        if (n < 30 && top > 1) free++;
+      }
+      out.freePillars = free; out.placed = (w.pillars || []).length;
       out.volcCenter = Math.hypot(F.x - N / 2, F.z - N / 2);
       // per start: land rondom, afstand tot de kust (zee), baai bereikbaar
       const coastD = s => { let best = 1e9; for (let k = 0; k < N * N; k++) if (w.sea[k]) best = Math.min(best, Math.hypot(k % N + 0.5 - s.i - 1, ((k / N) | 0) + 0.5 - s.j - 1)); return best; };
@@ -60,6 +70,10 @@ test.describe('Eiland en mist', () => {
     expect(r.beach, 'stranden').toBeGreaterThan(150);
     expect(r.cliff, 'kliffen').toBeGreaterThan(50);
     expect(r.stacks, 'rotspilaren (aantal hangt af van de kliffen)').toBeGreaterThan(0);
+    if (r.gen >= 6) {                                              // generator 6: altijd losse pilaren voor de kust
+      expect(r.placed).toBe(5);
+      expect(r.freePillars, 'losse rotspilaren in zee').toBeGreaterThanOrEqual(3);
+    }
     expect(r.volcCenter, 'vulkaan in het midden').toBeLessThan(2);
     for (const s of r.starts) {
       expect(s.land, 'genoeg land rond elke start').toBeGreaterThan(2400);

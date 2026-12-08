@@ -47,6 +47,7 @@
     const G2 = (this.gen || 1) >= 2;                                   // generator 2: lagere bergen, terrassen (config.js VE.GEN)
     const G3 = (this.gen || 1) >= 3;                                   // generator 3: eiland in zee
     const G4 = (this.gen || 1) >= 4;                                   // generator 4: bredere stranden
+    const G6 = (this.gen || 1) >= 6;                                   // generator 6: altijd losse rotspilaren voor de kliffen
     const n6 = VE.noise(seed + 2027), n7 = VE.noise(seed + 3301);
     // ruis met drievoudige symmetrie rond het midden: de kust is natuurlijk grillig, maar voor elke speler gelijk
     const rot3 = [0, 1, 2].map(k => [Math.cos(k * TAU / 3), Math.sin(k * TAU / 3)]);
@@ -95,6 +96,7 @@
     const P = {};
     // generator 4: per hoekpunt bijhouden wat zee is, hoe klifachtig de kust is en hoe ver de canyon is (voor de stranden)
     const SEAV = G4 ? new Uint8Array(V1 * V1) : null, CLV = G4 ? new Float32Array(V1 * V1) : null, DCV = G4 ? new Float32Array(V1 * V1) : null;
+    const CV = G6 ? new Float32Array(V1 * V1) : null;                // generator 6: kustwaarde per hoekpunt (c >= 1: zee)
     for (let z = 0; z <= N; z++) for (let x = 0; x <= N; x++) {
       const e = n.fbm(x * 0.028, z * 0.028, 5);
       let h = 0.85 + (e - 0.45) * 2.4;
@@ -178,8 +180,46 @@
       }
       this.H[z * V1 + x] = h;
       if (G4) { SEAV[z * V1 + x] = cst >= 1 ? 1 : 0; CLV[z * V1 + x] = cliff; DCV[z * V1 + x] = dc; }
+      if (G6) CV[z * V1 + x] = cst;
       this.gnoise[z * V1 + x] = n4.fbm(x * 0.09 + 5, z * 0.09 - 3, 3);
       if (z < N && x < N) P[z * N + x] = { m: m, dv: dv, dc: dc, df: df, c: cst, cl: cliff };
+    }
+    if (G6) {
+      // Generator 6: de rotsen uit de ruis hierboven zitten meestal vast aan de kust; losse pilaren had maar de helft
+      // van de eilanden. Zet er daarom altijd PIL vrijstaand in zee, een stukje voor de kliffenkust (water rondom),
+      // waar de ruis het hoogst is en ver uit elkaar. Deterministisch uit de seed, zonder rnd(): de rest van de
+      // wereld blijft precies als in generator 5.
+      const PIL = 5, spots = [], cand = [];
+      // echte afstand (in hoekpunten) tot het land: de kust is grillig, dus de kustwaarde c alleen is niet genoeg
+      const LD = new Float32Array(V1 * V1).fill(99), q = [];
+      for (let v = 0; v < V1 * V1; v++) if (CV[v] < 1) { LD[v] = 0; q.push(v); }
+      for (let qi = 0; qi < q.length; qi++) {
+        const v = q[qi], x = v % V1, z = (v / V1) | 0, d = LD[v] + 1; if (d > 12) continue;
+        for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const xx = x + ax, zz = z + az; if (xx < 0 || zz < 0 || xx > N || zz > N) continue;
+          const u = zz * V1 + xx, dd = LD[v] + (ax && az ? 1.414 : 1); if (LD[u] > dd) { LD[u] = dd; q.push(u); }
+        }
+      }
+      // 5-8 tegels voor een kliffenkust (met voorrang), anders voor een andere steile of rotsige kust
+      for (let z = 4; z <= N - 4; z++) for (let x = 4; x <= N - 4; x++) {
+        const v = z * V1 + x;
+        if (LD[v] < 5 || LD[v] > 8 || CLV[v] < 0.1) continue;
+        cand.push([n7(x * 0.32 + 5, z * 0.32 - 3) + (CLV[v] >= 0.35 ? 1 : 0), x, z]);
+      }
+      cand.sort((a, b) => b[0] - a[0] || a[1] - b[1] || a[2] - b[2]);
+      for (const [, x0, z0] of cand) {
+        if (spots.length >= PIL) break;
+        if (!spots.every(s => (s[0] - x0) ** 2 + (s[1] - z0) ** 2 >= 14 * 14)) continue;
+        spots.push([x0, z0]);
+        const r = 1.6 + n7(x0 * 1.7, z0 * 1.3) * 0.8;                 // 2-3 tegels breed, zodat hij echt boven water uitsteekt
+        for (let z = z0 - 4; z <= z0 + 4; z++) for (let x = x0 - 4; x <= x0 + 4; x++) {
+          if (x < 0 || z < 0 || x > N || z > N) continue;
+          const v = z * V1 + x; if (LD[v] < 2.5) continue;            // water tussen pilaar en kust
+          const w = VE.smooth(r + 0.5, r * 0.55, Math.hypot(x - x0, z - z0)); if (w <= 0) continue;
+          this.H[v] = Math.max(this.H[v], VE.lerp(this.H[v], 1.8 + n7(x, z) * 0.9, w));
+        }
+      }
+      this.pillars = spots.map(s => [s[0], s[1]]);
     }
     let DSEA = null;                                                   // generator 4: afstand tot de zee per hoekpunt
     if (G4) {
