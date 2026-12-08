@@ -43,23 +43,155 @@
       this.noiseBuf = buf;
       this.startAmbience();
       this.timer = setInterval(() => this.tick(), 120);
-      this.birdT = c.currentTime + 2;
+      this.birdT = c.currentTime + 2; this.animT = c.currentTime + 4;
     },
     setSfx(on) { this.sfxOn = on; if (this.ctx) { this.sfx.gain.value = on ? 0.55 : 0; this.amb.gain.value = on ? 0.5 : 0; } },
     setMusic(on) { this.musicOn = on; this.applyMusic(); },
     noise(dest) { const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.connect(dest); return s; },
     startAmbience() {
       const c = this.ctx;
-      // babbling brook
-      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6;
-      const g1 = c.createGain(); g1.gain.value = 0.035; bp.connect(g1); g1.connect(this.amb);
-      const lfo = c.createOscillator(); lfo.frequency.value = 0.23; const lg = c.createGain(); lg.gain.value = 0.012; lfo.connect(lg); lg.connect(g1.gain); lfo.start();
+      // water: kabbelend water (bandpass die telkens wat verschuift) en zachte golfslag eronder. Gaat via waterG,
+      // die alleen opengaat als de camera dichtbij is ingezoomd en er water vlak bij het midden van het beeld ligt
+      // (waterTick). Daarbuiten hoor je geen water.
+      this.waterG = c.createGain(); this.waterG.gain.value = 0; this.waterG.connect(this.amb);
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 0.9;
+      const g1 = c.createGain(); g1.gain.value = 0.05; bp.connect(g1); g1.connect(this.waterG);
+      const lfo = c.createOscillator(); lfo.frequency.value = 0.23; const lg = c.createGain(); lg.gain.value = 0.015; lfo.connect(lg); lg.connect(g1.gain); lfo.start();
       this.noise(bp).start();
+      const lap = c.createBiquadFilter(); lap.type = 'lowpass'; lap.frequency.value = 520;
+      const g3 = c.createGain(); g3.gain.value = 0.045; lap.connect(g3); g3.connect(this.waterG);
+      const lfo3 = c.createOscillator(); lfo3.frequency.value = 0.16; const lg3 = c.createGain(); lg3.gain.value = 0.035; lfo3.connect(lg3); lg3.connect(g3.gain); lfo3.start();
+      this.noise(lap).start();
+      this.waterBp = bp; this.waterLevel = 0; this.waterDist = 99; this.waterT = 0;
       // soft wind
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
       const g2 = c.createGain(); g2.gain.value = 0.05; lp.connect(g2); g2.connect(this.amb);
       const lfo2 = c.createOscillator(); lfo2.frequency.value = 0.07; const lg2 = c.createGain(); lg2.gain.value = 0.035; lfo2.connect(lg2); lg2.connect(g2.gain); lfo2.start();
       this.noise(lp).start();
+    },
+    /* Eén vogelfrase uit één oscillator (+ eventueel vibrato): licht, ook met tien vogels tegelijk.
+       notes: [[start, duur, f0, f1, sterkte 0..1], ...] oplopend in de tijd; vib: [snelheid Hz, diepte Hz]. */
+    phrase(notes, vol, t, dest, vib) {
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; g.gain.setValueAtTime(0, t);
+      let end = t;
+      for (const n of notes) {
+        const a = t + n[0], d = n[1], p = vol * n[4], at = Math.min(0.012, d * 0.3);
+        o.frequency.setValueAtTime(n[2], a); o.frequency.exponentialRampToValueAtTime(n[3], a + d);
+        g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(p, a + at);
+        g.gain.linearRampToValueAtTime(p * 0.75, a + d * 0.65); g.gain.linearRampToValueAtTime(0, a + d);
+        end = Math.max(end, a + d);
+      }
+      if (vib) {
+        const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1];
+        l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(end + 0.05);
+      }
+      o.connect(g); g.connect(dest || this.amb); o.start(t); o.stop(end + 0.05);
+      return end - t;
+    },
+    /* Zang per soort (de vogels uit js/wildlife.js, plus een houtduif in de verte). Toonhoogtes en ritmes naar
+       echte opnames: roodborst = dunne, wisselende fluittonen met trillers; pimpelmees = twee hoge 'tsie' en dan
+       een snel trillertje; merel = lage, volle fluittonen met vibrato en een piepend staartje; houtduif = 'roe-ROE-roe, roe-roe'. */
+    song(kind, vol, t) {
+      const R = Math.random, n = [];
+      let k = 0;
+      if (kind === 'bird') {                                         // roodborst
+        const m = 5 + Math.floor(R() * 6);
+        for (let i = 0; i < m; i++) {
+          if (R() < 0.25) {                                          // trillertje
+            const f = 3200 + R() * 2600, r = 3 + Math.floor(R() * 3);
+            for (let j = 0; j < r; j++) { n.push([k, 0.028, f * 1.08, f * 0.92, 0.75]); k += 0.045; }
+          } else {
+            const f0 = 2500 + R() * 3800, d = 0.05 + R() * 0.13;
+            n.push([k, d, f0, f0 * (0.65 + R() * 0.75), 0.7 + R() * 0.3]); k += d + 0.03 + R() * 0.07;
+          }
+        }
+        return this.phrase(n, vol, t, null, [32 + R() * 20, 70]);
+      }
+      if (kind === 'tit') {                                          // pimpelmees: tsie-tsie-tsuhuhuhu
+        const f = 6600 + R() * 900;
+        n.push([0, 0.09, f, f * 0.97, 0.8], [0.17, 0.08, f * 0.98, f * 0.95, 0.75]);
+        k = 0.33; const g = 3700 + R() * 700, r = 5 + Math.floor(R() * 5);
+        for (let j = 0; j < r; j++) { n.push([k, 0.032, g * 1.06, g * 0.94, 0.65]); k += 0.052; }
+        return this.phrase(n, vol * 0.8, t);
+      }
+      if (kind === 'blackbird') {                                    // merel
+        const m = 3 + Math.floor(R() * 4);
+        for (let i = 0; i < m; i++) {
+          const f0 = 1500 + R() * 1300, d = 0.13 + R() * 0.2;
+          n.push([k, d, f0, f0 * (0.85 + R() * 0.35), 0.8 + R() * 0.2]); k += d + 0.04 + R() * 0.08;
+        }
+        const r = 2 + Math.floor(R() * 3);                           // piepend slot
+        for (let j = 0; j < r; j++) { const f = 4800 + R() * 2200; n.push([k, 0.035, f, f * 1.15, 0.35]); k += 0.05; }
+        return this.phrase(n, vol, t, null, [16 + R() * 8, 35]);
+      }
+      // houtduif
+      const f = 440 + R() * 70;
+      [[0, 0.26, 1, 0.95, 0.6], [0.36, 0.44, 1.1, 1.0, 1], [0.92, 0.28, 1.02, 0.95, 0.7], [1.44, 0.28, 1, 0.94, 0.65], [1.84, 0.24, 0.98, 0.92, 0.55]]
+        .forEach(v => n.push([v[0], v[1], f * v[2], f * v[3], v[4]]));
+      return this.phrase(n, vol, t, null, [5.5, 5]);
+    },
+    /* afstand (in tegels) van het midden van het beeld tot het dichtstbijzijnde water (zee, meer, rivier, beekje) */
+    waterNear() {
+      const g = VE.game, w = g && g.world; if (!w || !w.type) return 99;
+      const N = VE.N, cx = this.lx, cz = this.lz, R = 5;
+      let best = 99;
+      for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(N - 1, Math.floor(cz + R)); j++)
+        for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(N - 1, Math.floor(cx + R)); i++) {
+          const k = j * N + i;
+          if (w.type[k] !== 1 && !(w.stream && w.stream[k])) continue;
+          const dx = Math.max(0, Math.abs(i + 0.5 - cx) - 0.5), dz = Math.max(0, Math.abs(j + 0.5 - cz) - 0.5);
+          best = Math.min(best, Math.hypot(dx, dz));
+        }
+      return best;
+    },
+    /* hoe hard het water klinkt (0..1): alleen heel dichtbij ingezoomd (dist < ~13, de minimumzoom is 6,5)
+       en met water binnen een paar tegels van het midden van het beeld */
+    waterMix(ld, dw) { return VE.clamp((13 - ld) / 5, 0, 1) * VE.clamp(1 - (dw - 0.3) / 3.2, 0, 1); },
+    waterTick(now) {
+      if (now < this.waterT || !this.waterG) return;
+      this.waterT = now + 0.35;
+      this.waterDist = VE.playing ? this.waterNear() : 99;
+      this.waterLevel = this.waterMix(this.ld, this.waterDist);
+      this.waterG.gain.setTargetAtTime(this.waterLevel, now, 0.45);
+      this.waterBp.frequency.setTargetAtTime(900 + Math.random() * 1000, now, 0.12);   // kabbelen: de klank verschuift steeds
+    },
+    /* dieren in of vlak bij het beeld; zonder spel of wilde dieren een lege lijst */
+    nearAnimals(keys, r) {
+      const g = VE.game, wl = g && g.wild, out = []; if (!wl || !wl.list || !VE.playing) return out;
+      for (const a of wl.list) if (!a.dead && keys[a.key] && (a.x - this.lx) ** 2 + (a.z - this.lz) ** 2 < r * r) out.push(a);
+      return out;
+    },
+    birdTick(now) {
+      if (now < this.birdT) return;
+      this.birdT = now + 1.8 + Math.random() * 4.5;
+      if (!this.sfxOn) return;
+      const R = Math.random, near = this.nearAnimals({ bird: 1, tit: 1, blackbird: 1 }, this.ld * 0.8 + 6);
+      const zoom = VE.clamp(1.3 - this.ld / 45, 0.4, 1);
+      if (near.length && R() < 0.75) {                              // een vogel in beeld zingt, vanaf zijn eigen plek
+        const a = near[Math.floor(R() * near.length)], d = Math.hypot(a.x - this.lx, a.z - this.lz);
+        const vol = 0.05 * VE.clamp(1.15 - d / (this.ld * 0.7 + 4), 0.25, 1) * zoom;
+        this.song(a.key, vol, now + 0.02); this.lastSong = a.key; return;
+      }
+      // anders: zang uit de verte (zachter), af en toe een houtduif
+      const kind = R() < 0.14 ? 'pigeon' : ['bird', 'tit', 'blackbird'][Math.floor(R() * 3)];
+      this.song(kind, (kind === 'pigeon' ? 0.045 : 0.022) * zoom, now + 0.02); this.lastSong = kind;
+    },
+    /* andere dieren: alleen als je redelijk ingezoomd bent en er een in de buurt van het midden staat */
+    animalTick(now) {
+      if (now < this.animT) return;
+      this.animT = now + 2.5 + Math.random() * 4;
+      if (!this.sfxOn || this.ld > 30) return;
+      const near = this.nearAnimals({ roe: 1, deer: 1, boar: 1, fox: 1, squirrel: 1, rabbit: 1 }, this.ld * 0.6 + 3);
+      if (!near.length) return;
+      const R = Math.random, a = near[Math.floor(R() * near.length)], scared = a.state === 'alert' || a.state === 'flee';
+      let n = null;
+      if (a.key === 'roe' || a.key === 'deer') n = scared || R() < 0.15 ? 'bark' : null;
+      else if (a.key === 'boar') n = R() < 0.8 ? 'grunt' : null;
+      else if (a.key === 'fox') n = R() < 0.3 ? 'yelp' : null;
+      else if (a.key === 'squirrel') n = scared || R() < 0.45 ? 'chatter' : null;
+      else if (a.key === 'rabbit') n = scared ? 'hop' : null;
+      if (n) { this.play(n, a.x, a.z, { big: a.key === 'deer' || a.stag }); this.lastAnimal = n; }
     },
     env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); },
     tone(type, f0, f1, dur, vol, t, dest, attack) {
@@ -147,7 +279,7 @@
         vol = VE.clamp(1.15 - d / (this.ld * 0.7 + 4), 0, 1) * VE.clamp(1.4 - this.ld / 40, 0.35, 1);
         if (vol < 0.04) return;
       }
-      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, cry: 1.6, bodyfall: 0.12, fall: 0.4 }[name] || 0.03;
+      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, cry: 1.6, bodyfall: 0.12, fall: 0.4, bark: 1.5, grunt: 1.2, yelp: 3, chatter: 1.2, hop: 0.8 }[name] || 0.03;
       if (this.last[name] && now - this.last[name] < minGap) return;
       this.last[name] = now;
       switch (name) {
@@ -158,6 +290,23 @@
         case 'pick': this.tone('triangle', 1600, 1500, 0.07, 0.18 * vol); this.burst('highpass', 3000, 1, 0.04, 0.2 * vol); break;
         case 'hammer': this.tone('triangle', 950, 900, 0.05, 0.15 * vol); this.tone('sine', 1420, 1400, 0.04, 0.08 * vol); break;
         case 'fall': this.fall(now, vol, o); break;                                                                     // omvallende boom (kraken, zwiepen, klap)
+        case 'bark': {                                                // ree of hert schrikt: kort, schor 'bôh', soms twee keer
+          const p = o && o.big ? 0.8 : 1, m = Math.random() < 0.4 ? 2 : 1;
+          for (let i = 0; i < m; i++) { const t = now + i * (0.55 + Math.random() * 0.3); this.burst('bandpass', 850 * p, 2.2, 0.16, 0.12 * vol, t, this.amb); this.tone('triangle', 520 * p, 330 * p, 0.17, 0.06 * vol, t, this.amb, 0.01); }
+          break;
+        }
+        case 'grunt': {                                               // wild zwijn: een paar korte, lage knorren
+          const m = 2 + Math.floor(Math.random() * 3);
+          for (let i = 0; i < m; i++) { const t = now + i * (0.18 + Math.random() * 0.12), f = 95 + Math.random() * 25; this.burst('lowpass', 320, 1.2, 0.1, 0.13 * vol, t, this.amb); this.tone('triangle', f, f * 0.75, 0.1, 0.07 * vol, t, this.amb); }
+          break;
+        }
+        case 'yelp': [0, 0.3].forEach(d => { this.tone('triangle', 1050, 700, 0.13, 0.035 * vol, now + d, this.amb, 0.01); this.burst('bandpass', 1400, 3, 0.1, 0.03 * vol, now + d, this.amb); }); break;   // vos: 'wauw-wauw'
+        case 'chatter': {                                             // eekhoorn: snel tikkend gekwetter
+          const tk = [], m = 9 + Math.floor(Math.random() * 7); let k = 0;
+          for (let i = 0; i < m; i++) { tk.push([k, 0.6 + Math.random() * 0.4, 0.006, 0.85 + Math.random() * 0.3]); k += 0.04 + Math.random() * 0.025; }
+          this.ticks(tk, 'bandpass', 3600, 4, 0.12 * vol, now, k + 0.05, this.amb); break;
+        }
+        case 'hop': [0, 0.11].forEach(d => this.burst('lowpass', 220, 1, 0.05, 0.16 * vol, now + d, this.amb)); break;       // konijn stampt
         case 'plant': this.tone('sine', 320, 520, 0.12, 0.15 * vol); break;
         case 'creak': this.tone('sawtooth', 170, 80, 0.9, 0.045 * vol); this.tone('sawtooth', 130, 95, 0.6, 0.03 * vol, now + 0.25); break;   // kraken van de vallende boom
         case 'thud': this.burst('lowpass', 600, 1, 0.45, 0.4 * vol); this.tone('sine', 95, 45, 0.35, 0.4 * vol); break;                         // boom komt neer
@@ -311,17 +460,10 @@
     tick() {
       const c = this.ctx; if (!c || c.state !== 'running') return;
       if (VE.music) this.musicTick();
-      // birdsong
-      if (c.currentTime > this.birdT) {
-        this.birdT = c.currentTime + 2.5 + Math.random() * 6;
-        if (this.sfxOn) {
-          const n = 2 + Math.floor(Math.random() * 4), base = 2400 + Math.random() * 1600;
-          for (let i = 0; i < n; i++) {
-            const t = c.currentTime + i * (0.09 + Math.random() * 0.05);
-            this.tone('sine', base * (1 + Math.random() * 0.2), base * (1.25 + Math.random() * 0.3), 0.07, 0.025 + Math.random() * 0.02, t, this.amb);
-          }
-        }
-      }
+      const now = c.currentTime;
+      this.waterTick(now);       // water alleen heel dichtbij
+      this.birdTick(now);        // vogelzang per soort
+      this.animalTick(now);      // reeën, zwijnen, vos, eekhoorn, konijn in de buurt
     }
   };
   VE.bus.on('sfx', e => A.play(e.n, e.x, e.z, e));
