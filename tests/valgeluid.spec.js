@@ -29,7 +29,7 @@ test.describe('valgeluid van een boom', () => {
         S.stop = function (t) { if (this.__id !== undefined) nodes[this.__id].stop = t; return sp.apply(this, arguments); };
       });
       const t0 = c.currentTime;
-      try { A.fall(t0, 1, { at: AT, sc: 1 }); } finally { for (const n of names) delete c[n]; P.connect = conn; protos.forEach((S, i) => { S.start = keep[i][0]; S.stop = keep[i][1]; }); }
+      try { A.fallSynth(t0, 1, { at: AT, sc: 1 }); } finally { for (const n of names) delete c[n]; P.connect = conn; protos.forEach((S, i) => { S.start = keep[i][0]; S.stop = keep[i][1]; }); }
       // geluidsniveau volgen (RMS van ~23 ms) tot alles klaar is
       const d = new Float32Array(an.fftSize), lv = [];
       await new Promise(res => { const iv = setInterval(() => {
@@ -125,17 +125,20 @@ test.describe('valgeluid van een boom', () => {
       const d = new Float32Array(an.fftSize);
       const peak = async (fn, ms) => { await wait(0.8); fn(); let pk = 0; const t0 = performance.now(); await new Promise(res => { const iv = setInterval(() => { an.getFloatTimeDomainData(d); let q = 0; for (const x of d) q += x * x; pk = Math.max(pk, Math.sqrt(q / d.length)); if (performance.now() - t0 > ms) { clearInterval(iv); res(); } }, 15); }); return pk; };
       let fallPk = 0;
-      for (let k = 0; k < 3; k++) fallPk = Math.max(fallPk, await peak(() => A.fall(c.currentTime, 1, { at: 1, sc: 1.2 }), 1800));
+      const bufs = A.bufs; A.bufs = {};                           // procedurele reserve (de opnames: tests/opnames.spec.js)
+      try { for (let k = 0; k < 3; k++) fallPk = Math.max(fallPk, await peak(() => A.fall(c.currentTime, 1, { at: 1, sc: 1.2 }), 1800)); } finally { A.bufs = bufs; }
       A.play = play;
+      A.bufs = {};
       const fan = await peak(() => { A.last.fanfare = 0; A.play('fanfare'); }, 1400);
       const chop = await peak(() => { A.last.chop = 0; A.play('chop', A.lx, A.lz); }, 400);
+      A.bufs = bufs;
       // variatie: toonhoogte van de klap verschilt per val
       const freqs = [];
       const mk = c.createOscillator;
       c.createOscillator = function () { const o = mk.call(c); const set = o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime = (v, t) => { if (o.type === 'sine') freqs.push(v); return set(v, t); }; return o; };
       const mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
       const sfx = A.sfx; A.sfx = mute;
-      try { for (let k = 0; k < 6; k++) A.fall(c.currentTime, 1, { at: 1, sc: 1 }); } finally { A.sfx = sfx; delete c.createOscillator; }
+      try { for (let k = 0; k < 6; k++) A.fallSynth(c.currentTime, 1, { at: 1, sc: 1 }); } finally { A.sfx = sfx; delete c.createOscillator; }
       A.sfx.disconnect(kh);
       return { afterTwo, afterThree, n: calls.length, vols, fallPk, fan, chop, freqs };
     });

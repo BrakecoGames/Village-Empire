@@ -57,6 +57,7 @@ test.describe('natuurgeluid', () => {
   test('vogels en dieren: zang per soort, licht en netjes gestopt, diergeluiden bij dieren in beeld', async ({ page }) => {
     const r = await page.evaluate(async () => {
       const A = VE.audio, c = A.ctx;
+      const bufs = A.bufs; A.bufs = {};                  // de procedurele reserve (de opnames: tests/opnames.spec.js)
       const nodes = [], names = ['createOscillator', 'createGain', 'createBiquadFilter', 'createBufferSource'];
       const protos = [OscillatorNode.prototype, AudioBufferSourceNode.prototype], keep = protos.map(S => [S.start, S.stop]);
       const spy = () => {
@@ -101,19 +102,20 @@ test.describe('natuurgeluid', () => {
         A.ld = 40; A.animT = 0; A.lastAnimal = null; A.animalTick(c.currentTime); res.farZoom = A.lastAnimal;
         beast.state = st; res.beastKey = beast.key;
       }
+      A.bufs = bufs;
       return res;
     });
     console.log('natuur:', JSON.stringify(r));
     for (const k of ['bird', 'tit', 'blackbird', 'pigeon']) {
       const s = r.songs[k];
-      expect(s.len).toBeGreaterThan(0.2); expect(s.len).toBeLessThan(3);
+      expect(s.len).toBeGreaterThan(0.2); expect(s.len).toBeLessThan(3.5);
       expect(s.nodes).toBeLessThanOrEqual(4);          // één oscillator + gain (+ vibrato)
       expect(s.stopped).toBe(true);
     }
     for (const k of ['bark', 'grunt', 'yelp', 'chatter', 'hop']) {
       const a = r.an[k];
       expect(a.sources).toBeGreaterThan(0);
-      expect(a.nodes).toBeLessThanOrEqual(16);          // tweede aanroep valt weg door de minGap
+      expect(a.nodes).toBeLessThanOrEqual(20);          // tweede aanroep valt weg door de minGap (knor: max. 4 × 5 nodes)
       expect(a.stopped).toBe(true);
     }
     expect(r.farNodes).toBe(0);

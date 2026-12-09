@@ -1,6 +1,8 @@
 /* Village Empire — © 2026 Brakeco Games. All rights reserved.
-   Sound effects and three music pieces are generated at runtime; three more pieces and the battle theme are
-   streamed MP3 files (public/music, -20 LUFS like the generated pieces). */
+   Geluidseffecten: opnames (public/sfx, CC0 van Kenney en Freesound, zie public/sfx/BRONNEN.md; gebouwd met
+   tools/sfx-build.mjs). Ze laden op de achtergrond; tot ze binnen zijn, of als er een niet laadt, klinken de
+   zelfgemaakte (procedurele) geluiden hieronder. Muziek: drie stukken worden hier gegenereerd, drie andere en
+   het gevechtsthema zijn gestreamde MP3's (public/music, -20 LUFS zoals de gegenereerde stukken). */
 'use strict';
 (function (VE) {
   const MUS_BASE = 0.5, MUS_GAP = 2.5;   // muziekbus bij 100%; stilte tussen twee stukken (s)
@@ -15,6 +17,22 @@
      in 1,5 s erin, in 3 s eruit; daarna komt de vredesmuziek terug waar hij gebleven was */
   const BATTLE_HOLD = 3, BATTLE_MIN = 15, FADE_IN = 1.5, FADE_OUT = 3, RESTART_AFTER = 45;
   const url = src => src + (VE.VERSION ? '?v=' + VE.VERSION : '');
+  /* Opnames per geluid: [bestanden (willekeurig één), volume, bus ('amb' = natuur), toonvariatie]. Elk bestand
+     heeft een piek van -1 dBFS; het volume hier is gemeten (K-gewogen RMS) tegen de zelfgemaakte geluiden: even hard,
+     de strijdkreet en het grind iets harder, de fanfare blijft het luidst. */
+  const REC = {
+    click: [['click'], 0.435, 0, 0.02], open: [['open'], 0.099, 0, 0.02], error: [['error'], 0.133, 0, 0], done: [['done'], 0.333, 0, 0], arrive: [['arrive'], 0.133, 0, 0.03],
+    coin: [['coin1', 'coin2'], 0.261], chop: [['chop1', 'chop2', 'chop3'], 0.357], pick: [['pick1', 'pick2'], 0.186], hammer: [['hammer1'], 0.125], plant: [['plant'], 0.261],
+    road: [['road'], 0.072], place: [['place'], 0.566], creak: [['creak'], 0.08], thud: [['place'], 0.808, 0, 0.1], demolish: [['demolish1', 'demolish2'], 0.731],
+    fanfare: [['fanfare'], 0.486, 0, 0], bow: [['bow'], 0.221], thud2: [['thud2'], 0.171], thwack: [['thwack'], 0.196], clang: [['clang1', 'clang2'], 0.282],
+    shieldhit: [['shieldhit'], 0.244], swish: [['swish'], 0.079], thump: [['thump'], 0.387], xbow: [['xbow'], 0.229], bodyfall: [['bodyfall'], 0.553],
+    cry: [['cry1', 'cry2', 'cry3'], 0.169, 0, 0.04], bark: [['bark'], 0.143, 'amb'], grunt: [['grunt1', 'grunt2'], 0.126, 'amb'], yelp: [['yelp'], 0.13, 'amb'], chatter: [['chatter'], 0.081, 'amb']
+  };
+  const NORM = {coin2: 1.16, chop1: 0.84, chop3: 1.56, pick1: 0.81, pick2: 1.31};   // varianten even hard (gemeten)
+  const SONG = { bird: ['robin1', 'robin2'], tit: ['tit1', 'tit2'], blackbird: ['blackbird'], pigeon: ['pigeon'] };
+  const SONG_VOL = {bird: 2.66, tit: 1.1, blackbird: 2.82, pigeon: 3.2};   // even hard als de zelfgemaakte zang (gemeten)
+  const CHORUS = ['birds1', 'birds2', 'birds3'], LOOPS = ['wind', 'stream', 'waves'], STEPS = ['step1', 'step2', 'step3'];
+  const REC_ALL = [...new Set([...Object.values(REC).flatMap(r => r[0]), ...Object.values(SONG).flat(), ...CHORUS, ...LOOPS, ...STEPS, 'fall1', 'fall2'])];
   /* stille WAV van 0,05 s: ontgrendelt de audio-elementen tijdens het eerste tikje (iOS) */
   function silentWav() {
     const n = 2205, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
@@ -24,7 +42,7 @@
     return 'data:audio/wav;base64,' + btoa(bin);
   }
   const A = VE.audio = {
-    ctx: null, sfxOn: true, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE,
+    ctx: null, sfxOn: true, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE, REC, REC_ALL,
     battleOn: false, battleUntil: -1, battleT0: -1e9, battleEnd: -1e9, battleLog: [], peaceFadeEnd: 0, battleFadeEnd: 0, lx: 32, lz: 32, ld: 20, last: {}, started: false,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -42,6 +60,7 @@
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
       this.startAmbience();
+      this.loadRec();
       this.timer = setInterval(() => this.tick(), 120);
       this.birdT = c.currentTime + 2; this.animT = c.currentTime + 4;
     },
@@ -54,20 +73,72 @@
       // die alleen opengaat als de camera dichtbij is ingezoomd en er water vlak bij het midden van het beeld ligt
       // (waterTick). Daarbuiten hoor je geen water.
       this.waterG = c.createGain(); this.waterG.gain.value = 0; this.waterG.connect(this.amb);
+      this.procWater = c.createGain(); this.procWater.connect(this.waterG);
+      this.procWind = c.createGain(); this.procWind.connect(this.amb);
+      this.procSrc = []; this.loops = {}; this.waterSea = false;
       const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 0.9;
-      const g1 = c.createGain(); g1.gain.value = 0.05; bp.connect(g1); g1.connect(this.waterG);
+      const g1 = c.createGain(); g1.gain.value = 0.05; bp.connect(g1); g1.connect(this.procWater);
       const lfo = c.createOscillator(); lfo.frequency.value = 0.23; const lg = c.createGain(); lg.gain.value = 0.015; lfo.connect(lg); lg.connect(g1.gain); lfo.start();
-      this.noise(bp).start();
+      this.procSrc.push(this.noise(bp)); this.procSrc[0].start();
       const lap = c.createBiquadFilter(); lap.type = 'lowpass'; lap.frequency.value = 520;
-      const g3 = c.createGain(); g3.gain.value = 0.045; lap.connect(g3); g3.connect(this.waterG);
+      const g3 = c.createGain(); g3.gain.value = 0.045; lap.connect(g3); g3.connect(this.procWater);
       const lfo3 = c.createOscillator(); lfo3.frequency.value = 0.16; const lg3 = c.createGain(); lg3.gain.value = 0.035; lfo3.connect(lg3); lg3.connect(g3.gain); lfo3.start();
-      this.noise(lap).start();
+      this.procSrc.push(this.noise(lap)); this.procSrc[1].start();
       this.waterBp = bp; this.waterLevel = 0; this.waterDist = 99; this.waterT = 0;
       // soft wind
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
-      const g2 = c.createGain(); g2.gain.value = 0.05; lp.connect(g2); g2.connect(this.amb);
+      const g2 = c.createGain(); g2.gain.value = 0.05; lp.connect(g2); g2.connect(this.procWind);
       const lfo2 = c.createOscillator(); lfo2.frequency.value = 0.07; const lg2 = c.createGain(); lg2.gain.value = 0.035; lfo2.connect(lg2); lg2.connect(g2.gain); lfo2.start();
-      this.noise(lp).start();
+      this.procSrc.push(this.noise(lp)); this.procSrc[2].start();
+    },
+    /* opnames laden (drie tegelijk). Elk bestand dat binnen is, wordt meteen gebruikt; de lussen (wind, beekje,
+       golven) nemen dan het procedurele water en de wind over. */
+    loadRec() {
+      if (this.bufs) return;
+      this.bufs = {}; this.recMeta = null; this.recPlayed = 0;
+      const c = this.ctx, list = REC_ALL.slice();
+      fetch(url('public/sfx/sfx.json')).then(r => r.ok ? r.json() : null).then(m => { this.recMeta = m; }, () => {});
+      const next = () => {
+        const n = list.shift(); if (!n) return;
+        fetch(url('public/sfx/' + n + '.mp3'))
+          .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+          .then(a => new Promise((ok, no) => c.decodeAudioData(a, ok, no)))
+          .then(b => { this.bufs[n] = b; if (LOOPS.includes(n)) this.startLoop(n); }, () => {})
+          .then(next);
+      };
+      for (let k = 0; k < 3; k++) next();
+    },
+    recReady(n) { return !!(this.bufs && this.bufs[n]); },
+    /* speel een opname (willekeurig één uit names); geeft de duur terug, of 0 als hij (nog) niet geladen is */
+    rec(names, vol, t, dest, rv) {
+      const L = typeof names === 'string' ? [names] : names, n = L[Math.floor(Math.random() * L.length)], b = this.bufs && this.bufs[n];
+      if (!b) return 0;
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+      s.buffer = b; s.playbackRate.value = 1 + (Math.random() * 2 - 1) * (rv === undefined ? 0.05 : rv);
+      g.gain.value = vol * (NORM[n] || 1); s.connect(g); g.connect(dest || this.sfx); s.start(t || c.currentTime);
+      this.recPlayed++; this.lastRec = n;
+      return b.duration / s.playbackRate.value;
+    },
+    /* lus van een opname: wind altijd zacht op de achtergrond, beekje en golven via waterG (alleen dichtbij) */
+    startLoop(n) {
+      const c = this.ctx, now = c.currentTime, s = c.createBufferSource(), g = c.createGain();
+      s.buffer = this.bufs[n]; s.loop = true; g.gain.value = 0; s.connect(g);
+      if (n === 'wind') { g.connect(this.amb); g.gain.setTargetAtTime(0.07, now, 1.5); this.procWind.gain.setTargetAtTime(0, now, 1.5); }
+      else { g.connect(this.waterG); this.procWater.gain.setTargetAtTime(0, now, 1); this.waterT = 0; }
+      s.start(now, Math.random() * s.buffer.duration);
+      this.loops[n] = g;
+      // procedureel water en wind uit zodra hun opnames lopen (scheelt rekenwerk)
+      const stop = (i, ok) => { if (ok && this.procSrc[i]) { const p = this.procSrc[i]; this.procSrc[i] = null; try { p.stop(now + 6); } catch (e) {} } };
+      stop(0, this.loops.stream); stop(1, this.loops.stream); stop(2, this.loops.wind);
+    },
+    /* koor van vogels in de verte: een stuk van een paar seconden uit een opname, zacht in- en uitgefaded */
+    chorus(vol, t) {
+      const n = CHORUS[Math.floor(Math.random() * CHORUS.length)], b = this.bufs && this.bufs[n]; if (!b) return 0;
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), d = 3.5 + Math.random() * 3, off = Math.random() * Math.max(0, b.duration - d);
+      s.buffer = b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.6); g.gain.setValueAtTime(vol, t + d - 0.8); g.gain.linearRampToValueAtTime(0, t + d);
+      s.connect(g); g.connect(this.amb); s.start(t, off, d);
+      this.recPlayed++; this.lastRec = n;
+      return d;
     },
     /* Eén vogelfrase uit één oscillator (+ eventueel vibrato): licht, ook met tien vogels tegelijk.
        notes: [[start, duur, f0, f1, sterkte 0..1], ...] oplopend in de tijd; vib: [snelheid Hz, diepte Hz]. */
@@ -93,6 +164,10 @@
        echte opnames: roodborst = dunne, wisselende fluittonen met trillers; pimpelmees = twee hoge 'tsie' en dan
        een snel trillertje; merel = lage, volle fluittonen met vibrato en een piepend staartje; houtduif = 'roe-ROE-roe, roe-roe'. */
     song(kind, vol, t) {
+      if (SONG[kind]) { const d = this.rec(SONG[kind], Math.min(0.4, vol * SONG_VOL[kind]), t, this.amb, 0.04); if (d) return d; }
+      return this.songSynth(kind, vol, t);
+    },
+    songSynth(kind, vol, t) {
       const R = Math.random, n = [];
       let k = 0;
       if (kind === 'bird') {                                         // roodborst
@@ -135,14 +210,16 @@
     waterNear() {
       const g = VE.game, w = g && g.world; if (!w || !w.type) return 99;
       const N = VE.N, cx = this.lx, cz = this.lz, R = 5;
-      let best = 99;
+      let best = 99, sea = 99;
       for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(N - 1, Math.floor(cz + R)); j++)
         for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(N - 1, Math.floor(cx + R)); i++) {
           const k = j * N + i;
           if (w.type[k] !== 1 && !(w.stream && w.stream[k])) continue;
           const dx = Math.max(0, Math.abs(i + 0.5 - cx) - 0.5), dz = Math.max(0, Math.abs(j + 0.5 - cz) - 0.5);
-          best = Math.min(best, Math.hypot(dx, dz));
+          const d = Math.hypot(dx, dz);
+          best = Math.min(best, d); if (w.sea && w.sea[k]) sea = Math.min(sea, d);
         }
+      this.waterSea = sea < 99 && sea <= best + 1;
       return best;
     },
     /* hoe hard het water klinkt (0..1): alleen heel dichtbij ingezoomd (dist < ~13, de minimumzoom is 6,5)
@@ -155,6 +232,9 @@
       this.waterLevel = this.waterMix(this.ld, this.waterDist);
       this.waterG.gain.setTargetAtTime(this.waterLevel, now, 0.45);
       this.waterBp.frequency.setTargetAtTime(900 + Math.random() * 1000, now, 0.12);   // kabbelen: de klank verschuift steeds
+      // opnames: golven bij de zee, een kabbelend beekje bij rivieren, meren en beekjes
+      if (this.loops.stream) this.loops.stream.gain.setTargetAtTime(this.waterSea ? 0.05 : 0.22, now, 0.6);
+      if (this.loops.waves) this.loops.waves.gain.setTargetAtTime(this.waterSea ? 0.25 : 0, now, 0.6);
     },
     /* dieren in of vlak bij het beeld; zonder spel of wilde dieren een lege lijst */
     nearAnimals(keys, r) {
@@ -174,6 +254,7 @@
         this.song(a.key, vol, now + 0.02); this.lastSong = a.key; return;
       }
       // anders: zang uit de verte (zachter), af en toe een houtduif
+      if (R() < 0.4 && this.chorus(0.04 * zoom, now + 0.02)) return;     // koor in de verte (opname)
       const kind = R() < 0.14 ? 'pigeon' : ['bird', 'tit', 'blackbird'][Math.floor(R() * 3)];
       this.song(kind, (kind === 'pigeon' ? 0.045 : 0.022) * zoom, now + 0.02); this.lastSong = kind;
     },
@@ -240,6 +321,23 @@
        o.sc = grootte van de boom (groter = lager en voller). Hooguit 11 nodes tegelijk, alles stopt vanzelf. */
     fall(t0, vol, o) {
       o = o || {};
+      const T = VE.clamp(+o.at || 1.1, 0.35, 3), n = (+o.sc || 1) > 1.05 && this.recReady('fall2') ? 'fall2' : 'fall1';
+      const b = this.bufs && this.bufs[n], hit = this.recMeta && this.recMeta[n] && this.recMeta[n].hit;
+      if (!b || !hit) return this.fallSynth(t0, vol, o);
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), r = 1 + (Math.random() * 2 - 1) * 0.04;
+      s.buffer = b; s.playbackRate.value = r;
+      let st = t0 + T - hit / r, off = 0;                                // zo valt de klap in de opname op t0 + T
+      if (st < t0) { off = (t0 - st) * r; st = t0; }
+      const v = Math.min(1, 0.05 / (n === 'fall2' ? 0.2096 : 0.1626) * vol * (0.9 + Math.random() * 0.2));
+      g.gain.setValueAtTime(off > 0 ? 0.0001 : v, st); if (off > 0) g.gain.exponentialRampToValueAtTime(v, st + 0.25);
+      s.connect(g); g.connect(this.sfx); s.start(st, off);
+      this.recPlayed++; this.lastRec = n;
+      this.lastFall = { file: n, start: st, off, rate: r, hitAt: st + (hit - off) / r };
+      return true;
+    },
+    /* procedurele reserve (zonder opnames) */
+    fallSynth(t0, vol, o) {
+      o = o || {};
       const c = this.ctx, R = Math.random;
       const T = VE.clamp(+o.at || 1.1, 0.35, 3);                                  // moment van de klap
       const big = VE.clamp(((+o.sc || 1) - 0.85) / 0.35, 0, 1);                   // 0 = kleinste boom, 1 = grootste
@@ -282,6 +380,9 @@
       const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, cry: 1.6, bodyfall: 0.12, fall: 0.4, bark: 1.5, grunt: 1.2, yelp: 3, chatter: 1.2, hop: 0.8 }[name] || 0.03;
       if (this.last[name] && now - this.last[name] < minGap) return;
       this.last[name] = now;
+      if (name === 'march' && this.recReady('step1')) { [0, 0.16, 0.32].forEach(d => this.rec(STEPS, 0.157 * vol, now + d)); return; }
+      const R = REC[name];
+      if (R && this.rec(R[0], R[1] * vol, now, R[2] === 'amb' ? this.amb : this.sfx, R[3])) return;
       switch (name) {
         case 'click': this.tone('sine', 700, 520, 0.07, 0.18 * vol); break;
         case 'place': this.burst('lowpass', 500, 1, 0.12, 0.5 * vol); this.tone('sine', 150, 80, 0.15, 0.4 * vol); break;
