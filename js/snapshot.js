@@ -16,7 +16,7 @@
    - Een functie in de toestand is een fout (dat zou betekenen dat iets niet te bewaren is). */
 'use strict';
 (function (VE) {
-  const SKIP = new Set(['group', 'mesh', 'anims', 'chimneys', 'scaffold', 'upScaf', 'idx', 'px', 'pz', 'py', 'pr', 'moving', 'wp', 'look', 'g', 'w', 'game', 'root', 'dirtyTiles', 'onRoads', 'smokeT', 'vis', 'ph', 'tp', 'tr']);
+  const SKIP = new Set(['group', 'mesh', 'anims', 'chimneys', 'scaffold', 'upScaf', 'prioMesh', 'idx', 'px', 'pz', 'py', 'pr', 'moving', 'wp', 'look', 'g', 'w', 'game', 'root', 'dirtyTiles', 'onRoads', 'smokeT', 'vis', 'ph', 'tp', 'tr']);
   let STATIC = null, STATIC_BY = null;
   function statics() {
     if (STATIC) return STATIC;

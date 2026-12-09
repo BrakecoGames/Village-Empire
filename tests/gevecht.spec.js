@@ -13,6 +13,7 @@ async function startVs(page) {
   await openGame(page);
   await page.locator('#btnNew').click();
   await page.locator('[data-set="opp"] button[data-v="1"]').click();
+  await page.locator('[data-set="lv1"] button[data-v="normal"]').click();   // zoals vóór de nieuwe standaard (Easy)
   await page.locator('#spStart').click();
   await page.waitForFunction(() => window.VE.playing === true);
   await page.evaluate(() => window.VE.glbAllReady);

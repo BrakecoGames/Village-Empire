@@ -292,12 +292,14 @@ test.describe('Achtergrondmuziek', () => {
     await openGame(page);
     await page.locator('#btnNew').click();
     await page.locator('[data-set="opp"] button[data-v="1"]').click();
+    await page.locator('[data-set="lv1"] button[data-v="normal"]').click();   // zoals vóór de nieuwe standaard (Easy)
     await page.locator('#spStart').click();
     await page.waitForFunction(() => window.VE.playing === true);
     await meters(page);
     // eerst een MP3-vredesstuk laten spelen (schudzak vooraf vullen en het huidige stuk laten eindigen)
-    await page.evaluate(() => { const A = VE.audio; A.bag = [3]; A.next = null; if (A.cur) A.cur.len = A.ctx.currentTime - A.cur.t0 + 0.5; });
-    await page.waitForFunction(() => { const c = VE.audio.cur; return c && c.file && c.started && !VE.audio.peaceEl.paused && VE.audio.peaceEl.currentTime > 2; }, null, { timeout: 30_000 });
+    await page.evaluate(() => { const A = VE.audio; A.bag = [3]; A.next = null; window.__cut = A.cur; if (A.cur) A.cur.len = A.ctx.currentTime - A.cur.t0 + 0.5; });
+    // wachten op het vólgende stuk (het ingekorte stuk kan zelf al een MP3 zijn die zo meteen stopt)
+    await page.waitForFunction(() => { const c = VE.audio.cur; return c && c !== window.__cut && c.file && c.started && !VE.audio.peaceEl.paused && VE.audio.peaceEl.currentTime > 2; }, null, { timeout: 30_000 });
     expect(await peak(page, 'mus', 1000)).toBeGreaterThan(0.002);
     expect(await page.evaluate(() => VE.audio.battleOn)).toBe(false);
     const pos0 = await page.evaluate(() => VE.audio.peaceEl.currentTime);

@@ -552,10 +552,12 @@
       }
       b.upScaf = null;
       if (b.up) this.upScaffold(b);
+      b.prioMesh = null; this.prioMark(b);
       this.root.add(g);
     }
     complete(b, silent) {
       b.built = true; this.sd = true;
+      if (b.prio) { b.prio = 0; this.prioMark(b); }
       if (b.scaffold) { b.group.remove(b.scaffold); b.scaffold = null; }
       b.mesh.scale.y = 1;
       for (const a of b.anims) a.mesh.visible = true;
@@ -822,8 +824,40 @@
     }
     /* dragers en werkers verdelen: per speler, alleen met de eigen dorpelingen en gebouwen */
     dispatch() {
-      for (const p of this.players) { if (!p.active) continue; this.cur = p.id; this.dispatchFor(); }
+      for (const p of this.players) { if (!p.active) continue; this.cur = p.id; this.plankNet(); this.dispatchFor(); }
       this.cur = this.me;
+    }
+    /* vangnet: zonder voltooide Sawmill nooit minder dan VE.PLANK_MIN planken (zonder Woodcutter én Sawmill:
+       VE.PLANK_MIN_NO_WOOD), zodat niemand vastloopt zonder planken voor een Sawmill (js/config.js) */
+    plankMin() {
+      let saw = false, wood = false;
+      for (const b of this.buildings) {
+        if (!b.alive || !b.built || b.owner !== this.cur) continue;
+        if (b.type === 'sawmill') saw = true; else if (b.type === 'woodcutter') wood = true;
+      }
+      return saw ? 0 : wood ? VE.PLANK_MIN : VE.PLANK_MIN_NO_WOOD;
+    }
+    plankNet() {
+      if (!this.hq) return;
+      const min = this.plankMin(), have = this.stock.plank || 0;
+      if (have < min) this.addGoods('plank', min - have);
+    }
+    /* prioriteit voor een bouwplaats: dragers en bouwers gaan er eerst heen; meerdere = volgorde van aanzetten */
+    setPriority(b, on) {
+      if (!b || b.built) on = false;
+      if (on && b.prio) return;
+      if (on) { let n = 0; for (const o of this.buildings) if (o.alive && o.prio) n = Math.max(n, o.prio); b.prio = n + 1; }
+      else if (b) b.prio = 0;
+      if (b) this.prioMark(b);
+    }
+    prioMark(b) {
+      const want = !!(b.prio && !b.built && b.alive && b.group && b.owner === this.me);   // alleen je eigen bouwplaatsen
+      if (!want) { if (b.prioMesh) { b.prioMesh.parent && b.prioMesh.parent.remove(b.prioMesh); b.prioMesh = null; } return; }
+      if (b.prioMesh) return;
+      if (!VE.prioGeo) { VE.prioGeo = new THREE.OctahedronGeometry(0.16, 0); VE.prioMat = new THREE.MeshBasicMaterial({ color: 0xffc22e }); }
+      const m = new THREE.Mesh(VE.prioGeo, VE.prioMat);
+      m.scale.set(1, 1.5, 1); m.position.y = 0.75 * (b.size || 1) + 0.55; m.userData.y0 = m.position.y;
+      b.group.add(m); b.prioMesh = m;
     }
     dispatchFor() {
       const idle = [], pid = this.cur;
@@ -838,7 +872,11 @@
         s.path = null; s.cb = null; s.moving = false;
         return s;
       };
-      const T = this.time, B = this.buildings.filter(b => b.owner === pid);
+      const T = this.time;
+      let B = this.buildings.filter(b => b.owner === pid);
+      // bouwplaatsen met prioriteit eerst (in de volgorde waarin die is aangezet)
+      const P = B.filter(b => b.prio && !b.built);
+      if (P.length) { P.sort((a, c) => a.prio - c.prio); B = P.concat(B.filter(b => !(b.prio && !b.built))); }
       const alive = b => b.alive && b.unreach <= T;
       // each step assigns at most `cap` settlers and returns how many it used
       const steps = [
@@ -1678,7 +1716,7 @@
       this.sd = true;                                // altijd een verse telling
       const w = this.world;
       const bl = this.buildings.filter(b => b.alive).map(b => ({
-        id: b.id, t: b.type, o: b.owner || undefined, i: b.i, j: b.j, l: b.level, b: b.built ? 1 : 0, u: b.used,
+        id: b.id, t: b.type, o: b.owner || undefined, pr: !b.built && b.prio ? b.prio : undefined, i: b.i, j: b.j, l: b.level, b: b.built ? 1 : 0, u: b.used,
         d: b.built ? {} : Object.assign({}, b.delivered), inp: Object.assign({}, b.input), out: Object.assign({}, b.output), sell: b.sell, keep: b.keep, feed: b.feed === false ? 0 : undefined, rc: b.recipe || undefined,
         st: b.store ? Object.assign({}, b.store) : undefined, ac: b.accept ? VE.RES_ORDER.filter(r => b.accept[r]) : undefined,
         up: b.up ? { l: b.up.lvl, c: Object.assign({}, b.up.cost), g: b.up.gold, d: Object.assign({}, b.up.delivered), u: b.up.used } : undefined
@@ -1741,6 +1779,7 @@
         const b = this.placeBuilding(bs.t, bs.i, bs.j, bs.b === 1);
         idmap[bs.id] = b;
         if (bs.l > 1) { b.level = bs.l; this.makeMesh(b); }
+        if (!b.built && bs.pr) { b.prio = bs.pr; this.prioMark(b); }
         if (!b.built) { b.delivered = bs.d || {}; b.used = bs.u || 0; b.mesh.scale.y = 0.03 + 0.97 * (b.total ? b.used / b.total : 0); }
         b.input = bs.inp || {}; b.output = bs.out || {}; if (bs.sell) b.sell = bs.sell; if (bs.keep !== undefined) b.keep = bs.keep; if (bs.feed === 0) b.feed = false;
         for (const o of [b.input, b.output]) for (const r in o) if (!VE.RES[r]) delete o[r];   // verdwenen goederen (training gear, 1.14.3)

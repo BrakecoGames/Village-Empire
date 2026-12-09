@@ -128,6 +128,8 @@
       const sawBuilt = g.buildings.some(b => b.alive && b.owner === pid && b.type === 'sawmill' && b.built);
       const sawSite = sawBuilt ? null : g.buildings.find(b => b.alive && b.owner === pid && b.type === 'sawmill' && !b.built);
       const sawCost = VE.DEFS.sawmill.cost.plank || 0;
+      // de eerste Sawmill krijgt prioriteit: dragers en bouwers gaan er eerst heen (net als de knop voor de mens)
+      if (sawSite && !sawSite.prio) g.issue({ type: 'setPriority', playerId: pid, buildingId: sawSite.id, on: true });
       const sawNeed = sawBuilt ? 0 : sawSite ? Math.max(0, sawCost - (sawSite.delivered.plank || 0) - (sawSite.incoming.plank || 0)) : sawCost;
       // bouwplaats die de dragers niet kunnen bereiken (bv. achter water): afbreken en die plek voortaan overslaan
       const hqp = g.hqOf(pid), okS = st.reachOk || (st.reachOk = {});

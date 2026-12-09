@@ -48,7 +48,8 @@ async function openGame(page) {
 /** Start een nieuw dorp vanuit het hoofdmenu. */
 async function startNewVillage(page) {
   await page.locator('#btnNew').click();
-  // Single Player: standaard 'None' (vreedzaam dorp) → Start
+  // Single Player: het menu staat standaard op 1 tegenstander; deze helper start een vreedzaam dorp ('None')
+  await page.locator('[data-set="opp"] button[data-v="0"]').click();
   await page.locator('#spStart').click();
   await page.locator('#hud').waitFor({ state: 'visible' });
   await page.waitForFunction(() => window.VE.playing === true);

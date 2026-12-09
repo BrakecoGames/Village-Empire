@@ -1,6 +1,11 @@
 /* Village Empire — © 2026 Brakeco Games. All rights reserved. */
 'use strict';
 (function (VE) {
+  /* Vangnet voor planken (js/sim.js, plankNet): zolang een speler geen voltooide Sawmill heeft, zakt zijn voorraad
+     planken nooit onder PLANK_MIN; zonder voltooide Woodcutter én Sawmill nooit onder PLANK_MIN_NO_WOOD.
+     Geldt voor elke speler, ook de AI. Gebouwen in aanbouw tellen niet mee. */
+  VE.PLANK_MIN = 3;
+  VE.PLANK_MIN_NO_WOOD = 6;
   VE.RES = {
     log: { name: 'Logs', price: 1 },
     stone: { name: 'Stone', price: 2 },

@@ -427,6 +427,7 @@
         case 'promote': g.issue({ type: 'promote' }, r => { if (r.ok) { this.renderQuests(true); this.renderBuildBar(); VE.save(); } }); break;
         case 'upgrade': if (this.sel) { const b = this.sel; g.issue({ type: 'upgrade', buildingId: b.id }, r => { if (r.ok) { if (b.up) this.toast('🏗️ Upgrade started: carriers bring the materials, then a builder arrives'); VE.save(); } this.renderInfo(true); }); } break;
         case 'cancelUpg': if (this.sel) g.issue({ type: 'cancelUpgrade', buildingId: this.sel.id }, r => { if (r.ok) { this.toast('Upgrade cancelled: materials and gold returned'); VE.save(); } this.renderInfo(true); }); break;
+        case 'prio': if (this.sel) { const b = this.sel; g.issue({ type: 'setPriority', buildingId: b.id, on: !b.prio }, r => { if (r.ok) { this.toast(b.prio ? '◆ Priority on: carriers and builders come here first' : 'Priority off'); VE.save(); } this.renderInfo(true); }); } break;
         case 'demolish': if (this.sel) this.confirmDemolish(this.sel); break;
         case 'doDemolish': g.issue({ type: 'demolish', buildingId: +arg }); this.closeModal(); this.select(null); break;
         case 'sell': if (this.sel) g.issue({ type: 'setMarketTrade', buildingId: this.sel.id, res: arg }, () => this.renderInfo(true)); break;
@@ -518,7 +519,7 @@
       const d = b.def;
       let h = '<div class="ip-head"><span class="ip-icon">' + d.icon + '</span><div class="ip-tt"><div class="ip-title">' + d.name +
         (d.cost ? ' <span class="lvl">' + '★'.repeat(b.level) + '<i>' + '★'.repeat(3 - b.level) + '</i></span>' : '') + '</div>';
-      let status = !b.built ? 'Under construction' : b.status || (d.pile ? 'Starting supplies: ' + g.storeTotal(b) + ' goods left' : d.depot ? 'Storing ' + g.storeTotal(b) + ' of ' + g.storeCap(b) + ' goods' : d.housing ? 'Home sweet home' : d.territory ? 'Guarding the border' : '');
+      let status = !b.built ? (b.prio ? 'Under construction · priority' : 'Under construction') : b.status || (d.pile ? 'Starting supplies: ' + g.storeTotal(b) + ' goods left' : d.depot ? 'Storing ' + g.storeTotal(b) + ' of ' + g.storeCap(b) + ' goods' : d.housing ? 'Home sweet home' : d.territory ? 'Guarding the border' : '');
       h += '<div class="ip-status">' + esc(status) + '</div></div><button class="x" data-act="close">✕</button></div>';
       if (!b.built) {
         const pct = Math.round(100 * b.used / Math.max(1, b.total));
@@ -528,6 +529,8 @@
         let need = false; for (const r in d.cost) if ((b.delivered[r] || 0) + (b.incoming[r] || 0) < d.cost[r] && g.avail(r) <= 0) need = true;
         if (need) h += '<div class="warn">Not enough materials in storage — keep producing!</div>';
         h += '<div class="ip-desc small">' + (b.builder ? '🔨 A builder is at work.' : 'Carriers bring materials, then a builder arrives.') + '</div>';
+        if (b.owner === g.me) h += '<div class="ip-row"><b>Priority</b> <button class="btn small prio ' + (b.prio ? 'good on' : '') + '" data-act="prio">' + (b.prio ? '◆ On' : 'Off') + '</button></div>' +
+          '<div class="ip-desc small">' + (b.prio ? 'Carriers and builders come here first.' : 'Turn on to have carriers and builders come here first.') + '</div>';
         if (d.depot) h += this.acceptHtml(b.accept, null, 'accept', 'acceptAll') + '<div class="ip-desc small">Carriers start bringing these goods as soon as the Storehouse is ready.</div>';
       } else {
         if (b.up) {
@@ -894,6 +897,9 @@
       }
       this.hudT = (this.hudT || 0) - dt;
       if (this.hudT <= 0) { this.hudT = 0.3; this.refreshHud(); }
+      // prioriteitsmarkering boven een bouwplaats: draait en zweeft
+      const t = performance.now() * 0.001;
+      for (const b of this.game.buildings) if (b.prioMesh) { b.prioMesh.rotation.y = t * 1.6; b.prioMesh.position.y = b.prioMesh.userData.y0 + Math.sin(t * 2.4) * 0.06; }
     }
   }
   VE.UI = UI;

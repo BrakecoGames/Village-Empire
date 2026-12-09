@@ -221,7 +221,7 @@
 
     $('btnContinue').addEventListener('click', () => { VE.audio.init(); VE.audio.play('open'); startPlaying(); });
     // Single Player: instellingen (tegenstanders, moeilijkheid, startplek)
-    const SP = { opp: 0, lv1: 'normal', lv2: 'normal', start: -1 };
+    const SP = { opp: 1, lv1: 'easy', lv2: 'easy', start: -1 };            // standaard: 1 tegenstander, Easy, Random
     const spSync = () => {
       document.querySelectorAll('#spSetup .seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(SP[seg.dataset.set]) === b.dataset.v)));
       document.querySelectorAll('#spSetup .sp-ai').forEach(r => r.classList.toggle('off', SP.opp < +r.dataset.n));

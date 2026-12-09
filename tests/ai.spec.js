@@ -42,6 +42,9 @@ test.describe('Single player tegen AI', () => {
     await expect(page.locator('#btnMulti')).toContainText('Coming soon');
     await page.locator('#btnNew').click();
     await expect(page.locator('#spSetup')).toBeVisible();
+    await expect(page.locator('.sp-ai[data-n="1"]').first()).toBeVisible();        // standaard 1 tegenstander
+    await expect(page.locator('.sp-ai[data-n="2"]')).toBeHidden();
+    await page.locator('[data-set="opp"] button[data-v="0"]').click();
     await expect(page.locator('.sp-ai[data-n="1"]').first()).toBeHidden();         // 'None': geen tegenstanders
     await page.locator('[data-set="opp"] button[data-v="2"]').click();
     await page.locator('[data-set="lv1"] button[data-v="hard"]').click();
@@ -224,6 +227,7 @@ test.describe('Single player tegen AI', () => {
     await openGame(page);
     await page.locator('#btnNew').click();
     await page.locator('[data-set="opp"] button[data-v="1"]').click();
+    await page.locator('[data-set="lv1"] button[data-v="normal"]').click();   // zoals vóór de nieuwe standaard (Easy)
     await page.locator('#spStart').click();
     await page.waitForFunction(() => window.VE.playing === true);
     await page.waitForTimeout(2500);
@@ -258,6 +262,7 @@ test.describe('Single player tegen AI', () => {
     await openGame(page);
     await page.locator('#btnNew').click();
     await page.locator('[data-set="opp"] button[data-v="1"]').click();
+    await page.locator('[data-set="lv1"] button[data-v="normal"]').click();   // zoals vóór de nieuwe standaard (Easy)
     await page.locator('#spStart').click();
     await page.waitForFunction(() => window.VE.playing === true);
     await page.waitForTimeout(2000);

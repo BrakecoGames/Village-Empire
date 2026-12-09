@@ -169,6 +169,8 @@
     const s = base * (0.9 + 0.1 * Math.max(0, Math.min(1, local)));
     groundRock(w, o.x, o.z, o.rot || 0, s, s, s, INFO[key], 0.6, _m);
     const P = nat.dep.pools;
+    // na een snapshot verwijzen dk/di nog naar de pools van het oude spel: dan geldt het blok als niet geplaatst
+    if (o.dk && !(P[o.dk] && P[o.dk].owner[o.di] === o)) o.dk = null;
     if (o.dk !== key) {
       if (o.dk) P[o.dk].remove(o.di);
       o.dk = key; o.di = P[key].add(o, _m, _c.setRGB(o.tint, o.tint, o.tint * 0.99));
@@ -177,6 +179,7 @@
   }
   function unplace(nat, o) {
     if (!o.dk) return;
+    const p = nat.dep.pools[o.dk]; if (!p || p.owner[o.di] !== o) { o.dk = null; return; }
     nat.dep.pools[o.dk].remove(o.di); o.dk = null;
   }
   function addRubble(nat, o) {

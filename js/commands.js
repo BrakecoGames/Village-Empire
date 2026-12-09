@@ -62,6 +62,11 @@
       },
       run(g, c) { return g.upgrade(g.bmap[c.buildingId]) ? OK : no('Cannot upgrade now'); }
     },
+    /* prioriteit voor een bouwplaats: { buildingId, on } */
+    setPriority: {
+      check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.built ? no('Already built') : OK; },
+      run(g, c) { g.setPriority(g.bmap[c.buildingId], !!c.on); return OK; }
+    },
     cancelUpgrade: {
       check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.up ? OK : no('No upgrade in progress'); },
       run(g, c) { g.cancelUpgrade(g.bmap[c.buildingId]); return OK; }

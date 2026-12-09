@@ -149,6 +149,7 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .btn.good:disabled { background: linear-gradient(180deg, #e2dccf, #c9c0ae); color: #7a6e5c; text-shadow: none; border-color: #a39882; box-shadow: 0 3px 0 #8f846f; opacity: .85; filter: grayscale(.9); }
 .btn.bad { background: linear-gradient(180deg, #e98a6a, #c0543a); color: #fff; text-shadow: 0 1px 0 #6a2a16; border-color: #7a2f1a; box-shadow: 0 3px 0 #5a2010; }
 .btn.small { padding: 4px 10px; font-size: 12.5px; }
+.btn.prio.on { background: linear-gradient(180deg, #ffd86a, #e9a62a); border-color: #9a6a12; box-shadow: 0 3px 0 #7c540c; text-shadow: 0 1px 0 #8a5a0a; }
 .btn.good .cost, .btn.bad .cost { background: rgba(255, 255, 255, .85); color: var(--ink); text-shadow: none; }
 .btn.promote { width: 100%; margin-top: 6px; padding: 10px; font-size: 15px; background: linear-gradient(180deg, #ffe08a, #e8b73a); color: #4a2d16; border-color: #8a5a20; animation: glow 1.4s infinite; }
 @keyframes glow { 50% { box-shadow: 0 3px 0 #8a5a20, 0 0 18px rgba(255, 210, 90, .9); } }
