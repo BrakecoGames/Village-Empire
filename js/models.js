@@ -919,6 +919,11 @@
       m.add(new THREE.TorusGeometry(0.06, 0.006, 4, 12), 0x9c7a50, { y: 0.22, rx: PI / 2 - 0.3 });
       m.add(new THREE.ConeGeometry(0.058, 0.1, 8, 1, true), 0xd9c7a0, { y: 0.175, z: -0.015, rx: PI - 0.3, j: 0.04 });
     }
+    else if (kind === 'saw') {   // handzaag (zager, js/sawmill-fx.js): greep in de hand, blad langs y, tanden aan de +z-kant
+      m.box(0.016, 0.055, 0.034, 0x9a6438, { y: -0.035, z: 0.006, j: 0.04 });
+      m.box(0.004, 0.15, 0.03, 0xa9afb6, { y: 0.015, z: 0.02, j: 0.02 });
+      m.box(0.005, 0.15, 0.006, 0x6e747b, { y: 0.015, z: 0.036, j: 0 });
+    }
     else if (kind === 'rod') { m.box(0.01, 0.4, 0.01, 0x9c7a50, { y: -0.03 }); m.box(0.003, 0.25, 0.003, 0xeeeeee, { x: 0.0, y: 0.12, z: 0.03, rx: 0.3 }); }
     return m.build();
   };

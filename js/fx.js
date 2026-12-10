@@ -10,7 +10,7 @@
   const HAIR = [0x6b4423, 0x2e2018, 0xd9a441, 0xb8582a, 0xb3aea6].map(c => new THREE.Color(c));
   const SKIN = [0xffffff, 0xf2dfcc, 0xd9b49a, 0xb8896a].map(c => new THREE.Color(c));
   const PANTS = [0x5a4030, 0x4a566c, 0x6e5c3a, 0x44503a].map(c => new THREE.Color(c));
-  const TOOL_ACTS = new Set(['chop', 'pick', 'hammer', 'harvest', 'dig', 'fish', 'hoe']);
+  const TOOL_ACTS = new Set(['chop', 'pick', 'hammer', 'harvest', 'dig', 'fish', 'hoe', 'saw']);
 
   /* ---------------- Settlers (fully instanced) ---------------- */
   class SettlerRender {
@@ -37,7 +37,7 @@
       this.parts = [this.torso, this.head, this.hair, this.hat, this.legL, this.legR, this.armL, this.armR, this.handL, this.handR];
       this.mustache = mk(g.mustache, cap, false); this.beard = mk(g.beard, cap, false); this.feather = mk(g.feather, cap, false);
       this.tools = {};
-      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net']) this.tools[t] = mk(VE.toolGeo(t), 80, true);
+      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net', 'saw']) this.tools[t] = mk(VE.toolGeo(t), 80, true);
       this.items = {};
       for (const r of VE.RES_ORDER) this.items[r] = mk(VE.itemGeo(r), 120, true);
       this.roleCol = {};
@@ -55,6 +55,7 @@
       if (s.act === 'harvest') return 1.25 + Math.sin(s.ap * 6) * 0.45;
       if (s.act === 'dig') return 2.5 + Math.sin(s.ap * 5) * 0.35;
       if (s.act === 'fish') return 0.85 + Math.sin(s.ap * 1.4) * 0.08;
+      if (s.act === 'saw') return 1.6 - Math.cos(s.ap * Math.PI * 2) * 0.35;          // handzaag (js/sawmill-fx.js): s.ap = slagfase
       if (s.moving) return -0.4 + Math.sin(s.wp) * 0.08;
       return -0.15;
     }

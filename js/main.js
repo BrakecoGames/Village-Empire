@@ -68,6 +68,7 @@
     g.fx = new VE.FX(g.root, g);
     g.piles = new VE.StockpileRender(g.root);
     g.wr = VE.WildlifeRender ? new VE.WildlifeRender(g.root) : null;      // wilde dieren (Blender of reserve)
+    g._saw = VE.SawmillFx ? new VE.SawmillFx(g) : null;                    // zager met handzaag bij de zagerijen (alleen beeld/geluid)
     g.started = !!save;
     const hq = g.hq;
     if (save && save.cam) { view.cam.tx = save.cam.x; view.cam.tz = save.cam.z; view.cam.tdist = view.cam.dist = save.cam.d || 17; view.cam.tyaw = view.cam.yaw = save.cam.yaw || Math.PI / 4; }
@@ -144,7 +145,8 @@
       if (n >= 16) tickAcc = 0;                                   // te traag: niet inhalen (geen spiraal)
       VE.alpha = VE.clamp(tickAcc / VE.TICK, 0, 1);
       g.fx.update(dt, VE.uTime.value);
-      g.sr.render(g.settlers);
+      if (g._saw) g._saw.update(dt);
+      g.sr.render(g._saw && g._saw.puppets.length ? g.settlers.concat(g._saw.puppets) : g.settlers);   // + de zagers (js/sawmill-fx.js)
       if (g.cannonR) g.cannonR.render(g.settlers);                 // veldkanonnen naast de kanonniers (js/cannon.js)
       g.piles.update(g);
       if (g.wr) g.wr.render(g.wild, camera, dt);

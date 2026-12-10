@@ -18,7 +18,8 @@
   const TAU = Math.PI * 2;
   // perioden (s) van de werkbewegingen in de simulatie (zie oude SettlerRender.toolAngle / sim.js)
   const ACT_PERIOD = { hoe: 0.65, chop: 0.75, pick: 0.6, hammer: 0.45, harvest: TAU / 6, dig: TAU / 5, sow: TAU / 5, fish: TAU / 1.4, hunt: 1.8,
-    slash: 0.9, cleave: 1.35, stab: 0.5, thrust: 1.05, shoot: 1.9, xbow: 2.6 };          // oefenen in de kazerne (VE.DRILL_PERIOD)
+    slash: 0.9, cleave: 1.35, stab: 0.5, thrust: 1.05, shoot: 1.9, xbow: 2.6,           // oefenen in de kazerne (VE.DRILL_PERIOD)
+    saw: 1 };                                                                             // zagen: s.ap is de slagfase zelf (js/sawmill-fx.js)
   /* Soldaten: kleur van het lijf per type, helm of kap (vervangt de hoed) en uitrusting (vaste kleuren).
      Wapens komen uit items.glb: in de rechterhand ('tool'), boog en tweede dolk links ('toolL').
      HOLD: f = greep als deel van de lengte (vanaf het handvat), s = schaal in de hand. */
@@ -152,7 +153,41 @@
     // clips: per node een interpolant voor positie en rotatie
     const clips = {};
     addClips(clips, gltf.animations, idx, nodes.length);
+    for (const name in SYNTH) if (!clips[name]) clips[name] = synthClip(SYNTH[name], nodes, idx);
     return { nodes: nodes, idx: idx, parts: parts, clips: clips };
+  }
+  /* Werkclips die (nog) niet in settler.glb zitten: zelfde opbouw als clip() in tools/blender/lib/ve_rig.py
+     (hoeken rx/ry/rz in game-assen, volgorde R = Ry·Rz·Rx; dy = extra hoogte; 'tool' als hoek t.o.v. het lijf).
+     Komt er later een clip met dezelfde naam in de GLB, dan wint die. */
+  const SYNTH = {
+    // zager met handzaag (js/sawmill-fx.js): t = 0 arm achter (eind van de trek), t = 0.5 arm voor (eind van de duw).
+    // Linkerhand op de stam, gebukt over de zaagbok, blik op de snede.
+    saw: { frames: 20, keys: [
+      [0.0, { armR: { rx: -0.38, rz: 0.12 }, tool: { rx: 1.5 }, armL: { rx: -0.85, rz: -0.32 }, torso: { rx: 0.16, ry: 0.1 },
+        head: { rx: 0.22, ry: -0.1 }, hips: { dy: -0.006 }, legR: { rx: -0.3 }, legL: { rx: 0.22 } }],
+      [0.5, { armR: { rx: -1.3, rz: 0.05 }, tool: { rx: 1.95 }, armL: { rx: -0.85, rz: -0.32 }, torso: { rx: 0.27, ry: -0.04 },
+        head: { rx: 0.26, ry: -0.06 }, hips: { dy: -0.01 }, legR: { rx: -0.34 }, legL: { rx: 0.26 } }],
+      [1.0, null]                                                                         // = t 0 (cyclisch)
+    ] }
+  };
+  function synthClip(def, nodes, idx) {
+    const keys = def.keys.map(k => [k[0], k[1] || def.keys[0][1]]), dur = def.frames / 24;
+    const e = new THREE.Euler(), q = new THREE.Quaternion(), per = nodes.map(() => ({ p: null, q: null }));
+    for (const name in idx) {
+      const n = nodes[idx[name]], times = [], qv = [], pv = [];
+      let used = false;
+      for (const [t, d] of keys) {
+        let v = d[name] || {};
+        if (v.rx !== undefined || v.ry !== undefined || v.rz !== undefined || v.dy) used = true;
+        if (name === 'tool' && d.armR) v = Object.assign({}, v, { rx: (v.rx || 0) - (d.armR.rx || 0) });
+        if (name === 'toolL' && d.armL) v = Object.assign({}, v, { rx: (v.rx || 0) - (d.armL.rx || 0) });
+        e.set(v.rx || 0, v.ry || 0, v.rz || 0, 'YZX'); q.setFromEuler(e);
+        times.push(t * dur); qv.push(q.x, q.y, q.z, q.w); pv.push(n.pos.x, n.pos.y + (v.dy || 0), n.pos.z);
+      }
+      if (!used) continue;
+      per[idx[name]] = { q: new THREE.QuaternionKeyframeTrack('q', times, qv).createInterpolant(), p: new THREE.VectorKeyframeTrack('p', times, pv).createInterpolant() };
+    }
+    return { dur: dur, per: per, synth: true };
   }
   /* clips (ook uit combat.glb: zelfde skelet, alleen animaties) op botnaam koppelen */
   function addClips(clips, anims, idx, nn) {
@@ -200,7 +235,7 @@
         this.part[k] = { mesh: mk(A.parts[k].geo, pairs ? cap * 2 : cap, SHADOW.test(k)), node: A.parts[k].node, n: 0 };
       }
       this.tools = {};
-      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net']) this.tools[t] = { mesh: mk(VE.toolGeo(t), 100, true), n: 0 };
+      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net', 'saw']) this.tools[t] = { mesh: mk(VE.toolGeo(t), 100, true), n: 0 };
       this.items = {};
       for (const r of VE.RES_ORDER) this.items[r] = { mesh: mk(VE.itemGeo(r), 140, true), n: 0 };
       // vis in de hand of bij dragers: vier soorten (0 = karper = items.fish)
