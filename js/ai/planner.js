@@ -40,7 +40,7 @@
         if (w.owned[k] !== pid + 1) continue;
         if (!near(i, j) || (bad && bad[k])) continue;
         if (d.mountain ? w.type[k] !== 2 : w.type[k] !== 0) continue;
-        const dist = Math.hypot(i + 0.5 - hq.cx, j + 0.5 - hq.cz);
+        const dist = VE.M.hypot(i + 0.5 - hq.cx, j + 0.5 - hq.cz);
         if (dist < 2.5) continue;
         if (!g.as(pid, () => g.canPlace(type, i, j).ok)) continue;
         cand.push([this.score(g, pid, type, i, j, dist), i, j]);
@@ -53,7 +53,7 @@
     /* blijven de deuren in de buurt die nu bereikbaar zijn (en de deur van het nieuwe gebouw) bereikbaar als hier gebouwd wordt? */
     keepsAccess(g, pid, type, i, j, hq, i0, i1, j0, j1) {
       const w = g.world, n = N(), size = VE.DEFS[type].size || 1, cx = i + size / 2, cz = j + size / 2;
-      const doors = g.buildings.filter(b => b.alive && b.owner === pid && b !== hq && (b.dx - cx) ** 2 + (b.dz - cz) ** 2 < 64).map(b => b.doorK);
+      const doors = g.buildings.filter(b => b.alive && b.owner === pid && b !== hq && VE.M.sq(b.dx - cx) + VE.M.sq(b.dz - cz) < 64).map(b => b.doorK);
       const box = [i0 - 2, i1 + 2, j0 - 2, j1 + 2];
       const before = this.reachable(g, hq, ...box), was = doors.filter(k => before.has(k));
       const tiles = [];
@@ -77,12 +77,12 @@
     },
     score(g, pid, type, i, j, dist) {
       const w = g.world, n = N(), d = VE.DEFS[type], x = i + 0.5, z = j + 0.5;
-      const around = (r, f) => { let c = 0; for (let b = Math.floor(z - r); b <= z + r; b++) for (let a = Math.floor(x - r); a <= x + r; a++) { if (!w.inb(a, b) || (a + 0.5 - x) ** 2 + (b + 0.5 - z) ** 2 > r * r) continue; if (f(b * n + a)) c++; } return c; };
+      const around = (r, f) => { let c = 0; for (let b = Math.floor(z - r); b <= z + r; b++) for (let a = Math.floor(x - r); a <= x + r; a++) { if (!w.inb(a, b) || VE.M.sq(a + 0.5 - x) + VE.M.sq(b + 0.5 - z) > r * r) continue; if (f(b * n + a)) c++; } return c; };
       let s = -dist * 0.6;
       if (type === 'woodcutter' || type === 'forester') s += around(d.radius, k => w.tree[k] && !w.tree[k].dead) * (type === 'woodcutter' ? 2 : -0.5) + (type === 'forester' ? around(4, k => w.type[k] === 0 && !w.bld[k]) * 0.3 : 0);
       else if (type === 'quarry') s += around(d.radius, k => !!w.rock[k]) * 3;
       else if (type === 'fisher') { const wt = around(d.radius, k => w.type[k] === 1); s += wt >= 3 ? 20 + Math.min(wt, 30) : -100; }
-      else if (type === 'hunter') s += (g.wild ? g.wild.list.filter(a => !a.dead && a.sp.hunt && (a.x - x) ** 2 + (a.z - z) ** 2 < 64).length : 0) * 2 - Math.max(0, 6 - dist) * 2;
+      else if (type === 'hunter') s += (g.wild ? g.wild.list.filter(a => !a.dead && a.sp.hunt && VE.M.sq(a.x - x) + VE.M.sq(a.z - z) < 64).length : 0) * 2 - Math.max(0, 6 - dist) * 2;
       else if (type === 'farm') s += around(3, k => w.type[k] === 0 && !w.bld[k] && !w.tree[k] && !w.rock[k] && !w.road[k]) * 1.2;
       else if (type === 'tower') s += dist * 1.2;                                  // grenzen verleggen: zo ver mogelijk
       else if (d.mountain) s += 10;
@@ -93,12 +93,12 @@
     towerToward(g, pid, ore) {
       const hq = g.hqOf(pid), w = g.world; if (!hq || !w.deposits) return null;
       let dep = null, dd = 1e9;
-      for (const q of w.deposits) { if (q.type !== ore || q.amount <= 0) continue; const d = (q.x - hq.cx) ** 2 + (q.z - hq.cz) ** 2; if (d < dd) { dd = d; dep = q; } }
+      for (const q of w.deposits) { if (q.type !== ore || q.amount <= 0) continue; const d = VE.M.sq(q.x - hq.cx) + VE.M.sq(q.z - hq.cz); if (d < dd) { dd = d; dep = q; } }
       if (!dep) return null;
       const n = N(); let best = null, bs = 1e9;
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         if (w.owned[j * n + i] !== pid + 1 || w.type[j * n + i] !== 0) continue;
-        const d = (i + 0.5 - dep.x) ** 2 + (j + 0.5 - dep.z) ** 2; if (d >= bs) continue;
+        const d = VE.M.sq(i + 0.5 - dep.x) + VE.M.sq(j + 0.5 - dep.z); if (d >= bs) continue;
         if (!g.as(pid, () => g.canPlace('tower', i, j).ok)) continue;
         bs = d; best = [i, j];
       }
@@ -248,7 +248,9 @@
       // niet eindeloos blijven wachten. Alleen van overtollig goud (een reserve blijft over), hooguit eens per 15 s.
       if (hasB('market') && me.gold >= 250 && g.time - (st.buyM || -99) >= 15) {
         const waits = r => g.buildings.some(b => b.alive && b.owner === pid && !b.built && b.def.cost && (b.def.cost[r] || 0) > (b.delivered[r] || 0) + (b.incoming[r] || 0));
-        const short = ['plank', 'stone', 'log', 'ironbar'].find(r => g.as(pid, () => g.avail(r)) < 2 && (waits(r) || (r === 'plank' && g.as(pid, () => g.avail('log')) < 2) || (r === 'log' && hasB('powdermill')) || (r === 'ironbar' && want && (VE.WEAPON_RECIPES[want] || { inp: {} }).inp.ironbar && have('ironore') < 2)));
+        // ijzerstaven: zoveel als het gewenste wapen vraagt (haakbus 3), anders blijft de smid op 2 staven wachten
+        const lowAt = r => r === 'ironbar' && want ? Math.max(2, (VE.WEAPON_RECIPES[want] || { inp: {} }).inp.ironbar || 0) : 2;
+        const short = ['plank', 'stone', 'log', 'ironbar'].find(r => g.as(pid, () => g.avail(r)) < lowAt(r) && (waits(r) || (r === 'plank' && g.as(pid, () => g.avail('log')) < 2) || (r === 'log' && hasB('powdermill')) || (r === 'ironbar' && want && (VE.WEAPON_RECIPES[want] || { inp: {} }).inp.ironbar && have('ironore') < 2)));
         if (short) { st.buyM = g.time; g.issue({ type: 'trade', playerId: pid, res: short, n: short === 'ironbar' ? 3 : 8 }); }
       }
       // opslag: Town bereikt (vaste tijd voor de AI, zie canPromote)

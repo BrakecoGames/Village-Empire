@@ -15,8 +15,8 @@
   /* reserve (zonder GLB): gele brokjes tussen donkere stenen */
   function procGeo(v) {
     const m = new VE.Model(60 + v);
-    for (let i = 0; i < 3; i++) { const a = i * 2.1 + v; m.add(new THREE.DodecahedronGeometry(0.09, 0), 0x3e3834, { x: Math.cos(a) * 0.22, z: Math.sin(a) * 0.2, sy: 0.6, j: 0.06 }); }
-    for (let i = 0; i < 6; i++) { const a = i * 1.05 + v * 0.7, r = 0.05 + (i % 3) * 0.05; m.add(new THREE.OctahedronGeometry(0.045, 0), i % 2 ? 0xf2d73a : 0xe0b82a, { x: Math.cos(a) * r, y: 0.02, z: Math.sin(a) * r, sy: 0.8, j: 0.05 }); }
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + v; m.add(new THREE.DodecahedronGeometry(0.09, 0), 0x3e3834, { x: VE.M.cos(a) * 0.22, z: VE.M.sin(a) * 0.2, sy: 0.6, j: 0.06 }); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + v * 0.7, r = 0.05 + (i % 3) * 0.05; m.add(new THREE.OctahedronGeometry(0.045, 0), i % 2 ? 0xf2d73a : 0xe0b82a, { x: VE.M.cos(a) * r, y: 0.02, z: VE.M.sin(a) * r, sy: 0.8, j: 0.05 }); }
     return m.build();
   }
   const ready = (VE.loadGlb ? VE.loadGlb(URL) : Promise.reject(new Error('geen loader'))).then(gltf => {

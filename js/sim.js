@@ -237,7 +237,7 @@
       for (let j = hq.j - 7; j <= hq.j + 7; j++) for (let i = hq.i - 7; i <= hq.i + 7; i++) {
         if (i + 1 >= hq.i - 1 && i <= hq.i + 2 && j + 1 >= hq.j + 2 && j <= hq.j + 4) continue; // keep the hall's front free
         if (!this.canPlace('yard', i, j, true).ok) continue;
-        const d = (i + 1 - hq.cx) ** 2 + (j + 1 - hq.cz) ** 2;
+        const d = VE.M.sq(i + 1 - hq.cx) + VE.M.sq(j + 1 - hq.cz);
         if (d < bd) { bd = d; best = [i, j]; }
       }
       return best ? this.placeBuilding('yard', best[0], best[1], true) : null;
@@ -319,7 +319,7 @@
     storages() { return this.buildings.filter(b => b.alive && b.built && b.store && b.owner === this.cur); }
     nearestStorage(x, z) {
       let best = null, bd = 1e9;
-      for (const b of this.buildings) if (b.alive && b.built && b.store && b.owner === this.cur) { const d = (b.dx - x) ** 2 + (b.dz - z) ** 2; if (d < bd) { bd = d; best = b; } }
+      for (const b of this.buildings) if (b.alive && b.built && b.store && b.owner === this.cur) { const d = VE.M.sq(b.dx - x) + VE.M.sq(b.dz - z); if (d < bd) { bd = d; best = b; } }
       return best;
     }
     storeTotal(b) { let n = 0; for (const r in b.store) n += b.store[r]; return n; }
@@ -331,7 +331,7 @@
       for (const b of this.buildings) {
         if (!b.alive || !b.built || !b.def.depot || b === not || !b.accept[r] || b.owner !== this.cur) continue;
         if (!any && (b.unreach > this.time || this.storeFree(b) <= 0)) continue;
-        const d = (b.dx - x) ** 2 + (b.dz - z) ** 2;
+        const d = VE.M.sq(b.dx - x) + VE.M.sq(b.dz - z);
         if (d < bd) { bd = d; best = b; }
       }
       return best;
@@ -345,7 +345,7 @@
         const h = this.held(b);
         if ((h[r] || 0) - (b.outRes[r] || 0) <= 0) continue;
         // de startvoorraad gaat als eerste op (hij ligt er alleen tijdelijk), daarna de dichtstbijzijnde plek
-        const d = (b.dx - x) ** 2 + (b.dz - z) ** 2 + (b.store ? 0 : 4) - (b.def.pile ? 1e6 : 0);
+        const d = VE.M.sq(b.dx - x) + VE.M.sq(b.dz - z) + (b.store ? 0 : 4) - (b.def.pile ? 1e6 : 0);
         if (d < bd) { bd = d; best = b; }
       }
       return best;
@@ -709,7 +709,7 @@
     walkToB(s, b, cb) { return this.walkTo(s, b.doorK, cb, b.dx + (this.rand() - 0.5) * 0.12, b.dz - 0.06); }
     moveSettler(s, dt) {
       const p = s.path[s.pi];
-      const dx = p[0] - s.x, dz = p[1] - s.z, d = Math.hypot(dx, dz);
+      const dx = p[0] - s.x, dz = p[1] - s.z, d = VE.M.hypot(dx, dz);
       const k = this.tileOf(s.x, s.z), w = this.world;
       const sp = this.walkSpeed() * (w.road[k] === 2 ? 1.6 : w.road[k] === 1 ? 1.25 : 1) * (w.type[k] === 2 ? 0.8 : 1) * (s.carry ? 0.92 : 1) * (s.spd || 1) * (s.walkEff || 1);
       const step = sp * dt;
@@ -720,7 +720,7 @@
         s.x += dx / d * step; s.z += dz / d * step;
         // slijtage: alleen echte verplaatsing; rondslenteren telt een kwart, korte correctiestapjes nauwelijks
         if (step > 0.004) w.paths.walk(s.x, s.z, step, s.mode === 'wander' ? 0.25 : 1);
-        let tr = Math.atan2(dx, dz), dr = tr - s.rot;
+        let tr = VE.M.atan2(dx, dz), dr = tr - s.rot;
         while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
         s.rot += dr * Math.min(1, dt * 12);
         s.moving = true; s.wp += dt * sp * 11;
@@ -817,7 +817,7 @@
         else if (b.def.inp && !b.def.market) { const R = this.rcp(b); if (R.inp[res] && (!this.foodSpare || this.foodSpare(res))) want = this.cap(b) - (b.input[res] || 0) - (b.incoming[res] || 0); }
         else if (b.def.barracks && this.barracksWant) want = this.barracksWant(b, res);       // wapens en uitrusting voor de wachtrij
         if (want <= 0) continue;
-        const d = (b.dx - from.dx) ** 2 + (b.dz - from.dz) ** 2;
+        const d = VE.M.sq(b.dx - from.dx) + VE.M.sq(b.dz - from.dz);
         if (d < bd) { bd = d; best = b; }
       }
       return best;
@@ -866,7 +866,7 @@
       if (!idle.length) return;
       const take = (x, z) => {
         let bi = -1, bd = 1e9;
-        for (let n = 0; n < idle.length; n++) { const s = idle[n], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; bi = n; } }
+        for (let n = 0; n < idle.length; n++) { const s = idle[n], d = VE.M.sq(s.x - x) + VE.M.sq(s.z - z); if (d < bd) { bd = d; bi = n; } }
         if (bi < 0) return null;
         const s = idle[bi]; idle.splice(bi, 1);
         s.path = null; s.cb = null; s.moving = false;
@@ -1006,7 +1006,7 @@
       const ok = this.walkTo(s, b.doorK, K('atSite', b), b.dx + (this.rand() - 0.5) * 0.3, b.dz + 0.05);
       if (!ok) { b.builder = null; b.unreach = this.time + 6; s.mode = 'idle'; s.tool = null; }
     }
-    k_atSite(s, b) { s.bstate = 'at'; s.wt = 1.1; s.rot = Math.atan2(b.cx - s.x, b.cz - s.z); }
+    k_atSite(s, b) { s.bstate = 'at'; s.wt = 1.1; s.rot = VE.M.atan2(b.cx - s.x, b.cz - s.z); }
     updateBuilder(s, dt) {
       const b = s.work, S = b && this.site(b);
       if (!S || b.builder !== s) { if (b && b.builder === s) b.builder = null; s.mode = 'idle'; s.tool = null; s.act = null; s.work = null; return; }
@@ -1017,7 +1017,7 @@
         s.act = 'hammer'; s.ap += dt; s.wt -= dt;
         if (Math.floor(s.ap / 0.45) !== s.actTick) {
           s.actTick = Math.floor(s.ap / 0.45); sfx('hammer', s.x, s.z);
-          if (S !== b && s.actTick % 2 === 0) emit('dust', { x: s.x + Math.sin(s.rot) * 0.2, y: b.y + 0.05, z: s.z + Math.cos(s.rot) * 0.2, n: 2, small: true });
+          if (S !== b && s.actTick % 2 === 0) emit('dust', { x: s.x + VE.M.sin(s.rot) * 0.2, y: b.y + 0.05, z: s.z + VE.M.cos(s.rot) * 0.2, n: 2, small: true });
         }
         if (s.wt <= 0) {
           S.used++; s.wt = 1.1;
@@ -1078,7 +1078,7 @@
     k_acting(s, b, act, time, face, done) {
       if (!b.alive || b.worker !== s) { this.freeWorker(s); return; }
       s.wstate = 'act'; s.act = act; s.ap = 0; s.actTick = 0; s.wt = time;
-      if (face) s.rot = Math.atan2(face[0] - s.x, face[1] - s.z);
+      if (face) s.rot = VE.M.atan2(face[0] - s.x, face[1] - s.z);
       s.onAct = done;
     }
     goHome(s, b, carry, done) {
@@ -1101,7 +1101,7 @@
       sfx('coin', x, z);
     }
     standPoint(b, x, z, d) {
-      let vx = b.dx - x, vz = b.dz - z; const l = Math.hypot(vx, vz) || 1;
+      let vx = b.dx - x, vz = b.dz - z; const l = VE.M.hypot(vx, vz) || 1;
       return [x + vx / l * d, z + vz / l * d];
     }
     inRange(b, i, j, r) { const dx = i + 0.5 - b.cx, dz = j + 0.5 - b.cz; return dx * dx + dz * dz <= r * r; }
@@ -1134,7 +1134,7 @@
           let best = null, bd = 1e9;
           for (const t of this.nature.trees) {
             if (t.dead || t.falling || t.reserved || t.growth < 1) continue;
-            const dd = (t.x - b.cx) ** 2 + (t.z - b.cz) ** 2;
+            const dd = VE.M.sq(t.x - b.cx) + VE.M.sq(t.z - b.cz);
             if (dd < d.radius * d.radius && dd < bd) { bd = dd; best = t; }
           }
           if (!best) { b.status = 'No mature trees in range'; s.wt = 3; return; }
@@ -1144,9 +1144,9 @@
           if (!ok) { t.reserved = false; s.resv = null; s.hidden = true; s.wstate = 'inside'; s.wt = 3; b.status = 'Cannot reach the trees'; }
         } else if (d.gather === 'plant') {
           let cnt = 0;
-          for (const t of this.nature.trees) if (!t.dead && t.growth < 1 && (t.x - b.cx) ** 2 + (t.z - b.cz) ** 2 < d.radius * d.radius) cnt++;
+          for (const t of this.nature.trees) if (!t.dead && t.growth < 1 && VE.M.sq(t.x - b.cx) + VE.M.sq(t.z - b.cz) < d.radius * d.radius) cnt++;
           if (cnt >= 12) { b.status = 'Young trees are growing'; s.wt = 3; return; }
-          const cand = this.tilesInRange(b, d.radius).filter(k => this.freeTile(k) && w.tileH(k % N, (k / N) | 0) > 0.15 && Math.hypot((k % N) + 0.5 - b.cx, ((k / N) | 0) + 0.5 - b.cz) > 1.6);
+          const cand = this.tilesInRange(b, d.radius).filter(k => this.freeTile(k) && w.tileH(k % N, (k / N) | 0) > 0.15 && VE.M.hypot((k % N) + 0.5 - b.cx, ((k / N) | 0) + 0.5 - b.cz) > 1.6);
           if (!cand.length) { b.status = 'No free soil to plant'; s.wt = 4; return; }
           const k = cand[Math.floor(this.rand() * cand.length)];
           const i = k % N, j = (k / N) | 0;
@@ -1162,7 +1162,7 @@
             let open = false;
             for (const dd of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = ri + dd[0], c = rj + dd[1]; if (w.inb(a, c) && w.walkable(c * N + a)) { open = true; break; } }
             if (!open) continue;
-            const dd = (r.x - b.cx) ** 2 + (r.z - b.cz) ** 2;
+            const dd = VE.M.sq(r.x - b.cx) + VE.M.sq(r.z - b.cz);
             if (dd < d.radius * d.radius && dd < bd) { bd = dd; best = r; }
           }
           if (!best) { b.status = 'No stone in range'; s.wt = 3; return; }
@@ -1173,7 +1173,7 @@
             for (const dd of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
               const a = ri + dd[0], c = rj + dd[1];
               if (!w.inb(a, c) || !w.walkable(c * N + a)) continue;
-              const q = (a + 0.5 - b.dx) ** 2 + (c + 0.5 - b.dz) ** 2;
+              const q = VE.M.sq(a + 0.5 - b.dx) + VE.M.sq(c + 0.5 - b.dz);
               if (q < sd) { sd = q; sp = [ri + 0.5 + dd[0] * 0.46, rj + 0.5 + dd[1] * 0.46]; }
             } }
           const ok = this.goAct(s, b, r.k, sp[0], sp[1], [r.x, r.z], 'pick', d.time / gm, K('mined', b, r));
@@ -1187,7 +1187,7 @@
           if (!f && b.fields.length < d.maxFields + 2 * (b.level - 1)) {
             const cand = this.tilesInRange(b, d.radius + (b.level - 1) * 0.5).filter(k => this.freeTile(k) && w.owned[k] === b.owner + 1 && w.type[k] === 0 && w.slope(k % N, (k / N) | 0) < 0.5);
             if (cand.length) {
-              cand.sort((a, c) => ((a % N) + 0.5 - b.cx) ** 2 + (((a / N) | 0) + 0.5 - b.cz) ** 2 - (((c % N) + 0.5 - b.cx) ** 2 + (((c / N) | 0) + 0.5 - b.cz) ** 2));
+              cand.sort((a, c) => VE.M.sq((a % N) + 0.5 - b.cx) + VE.M.sq(((a / N) | 0) + 0.5 - b.cz) - (VE.M.sq((c % N) + 0.5 - b.cx) + VE.M.sq(((c / N) | 0) + 0.5 - b.cz)));
               newK = cand[0]; act = 'sow';
             }
           }
@@ -1215,7 +1215,7 @@
             const i = k % N, j = (k / N) | 0;
             for (const dd of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
               const a = i + dd[0], c = j + dd[1];
-              if (w.inb(a, c) && w.type[c * N + a] === 1) { spots.push({ k: k, i: i, j: j, wx: a + 0.5, wz: c + 0.5, d: (i - b.cx) ** 2 + (j - b.cz) ** 2 }); break; }
+              if (w.inb(a, c) && w.type[c * N + a] === 1) { spots.push({ k: k, i: i, j: j, wx: a + 0.5, wz: c + 0.5, d: VE.M.sq(i - b.cx) + VE.M.sq(j - b.cz) }); break; }
             }
           }
           if (!spots.length) { b.status = 'No water in range'; s.wt = 4; return; }
@@ -1415,13 +1415,13 @@
       const w = this.world, M = VE.Mining;
       const dep = M && M.pick(w, b.cx, b.cz, d.ore, r);
       if (!dep) {
-        const any = (w.deposits || []).some(q => q.type === d.ore && (q.x - b.cx) ** 2 + (q.z - b.cz) ** 2 <= r * r);
+        const any = (w.deposits || []).some(q => q.type === d.ore && VE.M.sq(q.x - b.cx) + VE.M.sq(q.z - b.cz) <= r * r);
         b.status = any ? 'The vents are empty: waiting for new sulfur' : 'No sulfur in range';
         s.wt = 4; return;
       }
       dep.reserved = true; s.resv = dep; b.working = true; b.status = 'Digging sulfur';
       // naast de afzetting staan, aan de kant van de mijn
-      const ang = Math.atan2(b.dz - dep.z, b.dx - dep.x), fx = dep.x + Math.cos(ang) * 0.32, fz = dep.z + Math.sin(ang) * 0.32;
+      const ang = VE.M.atan2(b.dz - dep.z, b.dx - dep.x), fx = dep.x + VE.M.cos(ang) * 0.32, fz = dep.z + VE.M.sin(ang) * 0.32;
       const ok = this.goAct(s, b, dep.k, fx, fz, [dep.x, dep.z], 'pick', d.time / gm, K('dugSulfur', b, dep));
       if (!ok) { dep.reserved = false; s.resv = null; b.working = false; b.status = 'Cannot reach the sulfur'; s.hidden = true; s.wstate = 'inside'; s.wt = 3; }
     }
@@ -1453,7 +1453,7 @@
     k_stalked(s, b, a) {
       const wl = this.wild, SP = a.sp, d = b.def, gm = this.gatherMult(b);
       if (!b.alive || b.worker !== s) { this.freeWorker(s); return; }
-      const dist = Math.hypot(a.x - s.x, a.z - s.z);
+      const dist = VE.M.hypot(a.x - s.x, a.z - s.z);
       if (a.dead || a.state === 'flee' || dist > 2.6) {          // weggesprongen voor de jager er was
         if (s.resv === a) { a.reserved = false; s.resv = null; }
         b.status = 'The ' + SP.name.toLowerCase() + ' got away';
@@ -1461,7 +1461,7 @@
       }
       wl.hold(a, s);
       s.wstate = 'act'; s.act = 'hunt'; s.ap = 0; s.actTick = 0; s.wt = d.time * SP.effort / gm;
-      s.rot = Math.atan2(a.x - s.x, a.z - s.z);
+      s.rot = VE.M.atan2(a.x - s.x, a.z - s.z);
       s.onAct = K('netThrown', b, a);
     }
     k_netThrown(s, b, a) {
@@ -1495,9 +1495,9 @@
         const tick = Math.floor(s.ap / per);
         if (tick !== s.actTick) {
           s.actTick = tick;
-          if (s.act === 'chop') { sfx('chop', s.x, s.z); emit('chips', { x: s.x + Math.sin(s.rot) * 0.2, y: s.y + 0.1, z: s.z + Math.cos(s.rot) * 0.2 }); }
+          if (s.act === 'chop') { sfx('chop', s.x, s.z); emit('chips', { x: s.x + VE.M.sin(s.rot) * 0.2, y: s.y + 0.1, z: s.z + VE.M.cos(s.rot) * 0.2 }); }
           else if (s.act === 'pick') sfx('pick', s.x, s.z);
-          else if (s.act === 'hoe') { sfx('plant', s.x, s.z); emit('dust', { x: s.x + Math.sin(s.rot) * 0.22, y: s.y + 0.02, z: s.z + Math.cos(s.rot) * 0.22, n: 3, small: true }); }   // kluitjes aarde
+          else if (s.act === 'hoe') { sfx('plant', s.x, s.z); emit('dust', { x: s.x + VE.M.sin(s.rot) * 0.22, y: s.y + 0.02, z: s.z + VE.M.cos(s.rot) * 0.22, n: 3, small: true }); }   // kluitjes aarde
         }
         if (s.wt <= 0) { s.act = null; const f = s.onAct; s.onAct = null; if (f) this.runK(s, f); }
       }
@@ -1507,7 +1507,7 @@
       for (const a of b.anims) {
         if (a.kind === 'sails') { a.speed = VE.lerp(a.speed || 0, b.working ? 1.6 : 0.15, dt * 0.8); a.mesh.rotation.z -= a.speed * dt; }
         else if (a.kind === 'saw') { if (b.working) a.mesh.rotation.z -= dt * 14; }
-        else if (a.kind === 'flag') { a.ph += dt * 2.2; a.mesh.rotation.y = Math.sin(a.ph) * 0.35 + Math.sin(a.ph * 2.3) * 0.12; }
+        else if (a.kind === 'flag') { a.ph += dt * 2.2; a.mesh.rotation.y = VE.M.sin(a.ph) * 0.35 + VE.M.sin(a.ph * 2.3) * 0.12; }
         else if (VE.animPart) VE.animPart(this, b, a, dt);         // mijnkarretje, katrol, blaasbalg, gloed (js/mining.js)
       }
       if (!b.built) return;

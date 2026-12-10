@@ -115,7 +115,8 @@ test.describe('opgenomen geluiden', () => {
       out.fall = Math.max(await peak(() => A.fall(c.currentTime, 1, { at: 1, sc: 1.2 }), 2200), await peak(() => A.fall(c.currentTime, 1, { at: 1, sc: 1 }), 2200));
       out.fanfare = await peak(P('fanfare'), 3000);
       for (const n of ['chop', 'clang', 'hammer', 'demolish', 'place', 'click']) out[n] = await peak(P(n), 900);
-      for (const n of ['gun', 'cannon']) out[n] = await peak(P(n), 1500);
+      // een knal duurt kort: de piek per meting schommelt (venster, toonhoogte, opname 1 of 2), dus de mediaan van vijf
+      for (const n of ['gun', 'cannon']) { const v = []; for (let k = 0; k < 5; k++) v.push(await peak(P(n), 1200)); v.sort((a, b) => a - b); out[n] = v[2]; out[n + 'All'] = v; }
       A.sfx.disconnect(kh); A.play = play;
       return out;
     });

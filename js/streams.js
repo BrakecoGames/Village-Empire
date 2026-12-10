@@ -27,14 +27,14 @@
     const lava = new Set(this.lavaPath || []);
     const foot = new Uint8Array(N * N);                     // tegels van waterval en poel (landmark)
     const ok = (i, j) => i >= 3 && j >= 3 && i < N - 3 && j < N - 3;
-    const fromStarts = (x, z) => { let d = 1e9; for (const s of S) d = Math.min(d, Math.hypot(s.i + 1 - x, s.j + 1 - z)); return d; };
-    const DIRS = []; for (let q = 0; q < 8; q++) DIRS.push([Math.cos(q * TAU / 8), Math.sin(q * TAU / 8)]);
+    const fromStarts = (x, z) => { let d = 1e9; for (const s of S) d = Math.min(d, VE.M.hypot(s.i + 1 - x, s.j + 1 - z)); return d; };
+    const DIRS = []; for (let q = 0; q < 8; q++) DIRS.push([VE.M.cos(q * TAU / 8), VE.M.sin(q * TAU / 8)]);
     const T = this.type;
     const land = k => T[k] !== 1 && T[k] !== 4 && T[k] !== 5 && !lava.has(k) && !(this.volc && this.volc[k] >= 2);
     const targets = [];
-    { const s = S[0], a = s.a, o = [Math.cos(a), Math.sin(a)], t = [-Math.sin(a), Math.cos(a)];
+    { const s = S[0], a = s.a, o = [VE.M.cos(a), VE.M.sin(a)], t = [-VE.M.sin(a), VE.M.cos(a)];
       targets.push([s.i + 1 + o[0] * 26 + t[0] * 8, s.j + 1 + o[1] * 26 + t[1] * 8]); }
-    if (N >= 180) { const a = S[1].a + Math.PI * 0.62, r = N * 0.42; targets.push([C + Math.cos(a) * r, C + Math.sin(a) * r]); }
+    if (N >= 180) { const a = S[1].a + Math.PI * 0.62, r = N * 0.42; targets.push([C + VE.M.cos(a) * r, C + VE.M.sin(a) * r]); }
 
     const ST = this.fallsStats = { base: 0, drop: 0, mount: 0, behind: 0, front: 0, fit: 0, cand: 0, path: 0 };
     for (const tg of targets) {
@@ -48,7 +48,7 @@
         if (lava.has(k) || (this.volc && this.volc[k])) continue;
         const bx = i + 0.5, bz = j + 0.5;
         if (fromStarts(bx, bz) < 16) continue;
-        if (F.falls.some(f => Math.hypot(f.x - bx, f.z - bz) < 30)) continue;
+        if (F.falls.some(f => VE.M.hypot(f.x - bx, f.z - bz) < 30)) continue;
         const Hb = this.heightAt(bx, bz);
         if (Hb < 0.3 || this.slope(i, j) > 0.7) continue;
         ST.base++;
@@ -75,7 +75,7 @@
             if (!land(tj * N + ti)) { fit = false; break; }
           }
           if (!fit) { ST.fit++; continue; }
-          const dist = Math.hypot(bx - tg[0], bz - tg[1]);
+          const dist = VE.M.hypot(bx - tg[0], bz - tg[1]);
           cand.push({ i: i, j: j, bx: bx, bz: bz, d: d, Hb: Hb, Ht: Ht, drop: drop, score: Math.abs(drop - 2.5) * 2 + dist / 12 + rnd() * 0.3 });
         }
       }
@@ -108,7 +108,7 @@
     const ph = (c.i * 7 + c.j * 13) % 10;
     const up = [];
     for (let s = 1; s <= 7; s++) {
-      const w = Math.sin(s * 0.9 + ph) * 0.55, x = bx + d[0] * (2.0 + s) + p[0] * w, z = bz + d[1] * (2.0 + s) + p[1] * w;
+      const w = VE.M.sin(s * 0.9 + ph) * 0.55, x = bx + d[0] * (2.0 + s) + p[0] * w, z = bz + d[1] * (2.0 + s) + p[1] * w;
       const i = Math.floor(x), j = Math.floor(z); if (!this.inb(i, j)) break;
       const k = j * N + i; if (!land(k)) break;
       if (!inFoot.has(k) && (up.length === 0 || up[up.length - 1].k !== k)) up.push({ k: k, x: x, z: z });
@@ -158,7 +158,7 @@
       } else if (v <= 1.0 && v > -2.4) {
         const wt = VE.smooth(2.4, 1.3, au) * VE.smooth(-2.4, -1.3, v);
         h = VE.lerp(h, Hb, wt);
-        const r = Math.hypot(u, v - 0.18); if (r < 1.0) h -= 0.14 * (1 - r / 1.0);
+        const r = VE.M.hypot(u, v - 0.18); if (r < 1.0) h -= 0.14 * (1 - r / 1.0);
       }
       H[vi] = h;
     }
@@ -187,7 +187,7 @@
     for (const k of tiles) { foot[k] = 1; this.stream[k] = 0; }
     const mi = mouth % N, mj = (mouth / N) | 0;
     return {
-      x: bx, z: bz, i: c.i, j: c.j, y: Hb, top: Ht, drop: drop, d: d, rot: Math.atan2(-d[0], -d[1]), tiles: tiles,
+      x: bx, z: bz, i: c.i, j: c.j, y: Hb, top: Ht, drop: drop, d: d, rot: VE.M.atan2(-d[0], -d[1]), tiles: tiles,
       upper: up.slice().reverse().map(q => [q.x, q.z]),           // bron → richel
       lower: low.map(k => [k % N + 0.5, ((k / N) | 0) + 0.5]).concat([[mi + 0.5, mj + 0.5]])   // poel → monding (in het water)
     };
@@ -275,7 +275,7 @@
     }
     const out = [P[0]]; let acc = 0;
     for (let k = 1; k < P.length; k++) {
-      const a = P[k - 1], b = P[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const a = P[k - 1], b = P[k], l = VE.M.hypot(b[0] - a[0], b[1] - a[1]);
       for (let s = 0.22 - acc; s < l; s += 0.22) out.push([a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l]);
       acc = (acc + l) % 0.22;
     }
@@ -292,11 +292,11 @@
     const rowsW = [], rowsB = [];
     for (let k = 0; k < P.length; k++) {
       const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)];
-      let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      let tx = b[0] - a[0], tz = b[1] - a[1]; const l = VE.M.hypot(tx, tz) || 1; tx /= l; tz /= l;
       const nx = -tz, nz = tx, x = P[k][0], z = P[k][1];
-      if (k) s += Math.hypot(x - P[k - 1][0], z - P[k - 1][1]);
+      if (k) s += VE.M.hypot(x - P[k - 1][0], z - P[k - 1][1]);
       const f = k / (P.length - 1);
-      const wid = opt.w0 + (opt.w1 - opt.w0) * f + Math.sin(s * 1.7 + opt.ph) * 0.05;
+      const wid = opt.w0 + (opt.w1 - opt.w0) * f + VE.M.sin(s * 1.7 + opt.ph) * 0.05;
       const yAt = (ox, oz, lift) => w.heightAt(ox, oz) + lift;
       const yc = yAt(x, z, 0.04);
       const col = VE.lerp ? [VE.lerp(WATER[0], WATER_D[0], f * 0.5), VE.lerp(WATER[1], WATER_D[1], f * 0.5), VE.lerp(WATER[2], WATER_D[2], f * 0.5)] : WATER;
@@ -320,16 +320,16 @@
     // profiel (v = naar de berg, y): richel → rand → bijna loodrecht naar beneden
     const prof = [];
     for (let q = 0; q <= 4; q++) prof.push([2.0 - q * 0.22, Ht + 0.045]);
-    for (let q = 1; q <= 5; q++) { const a = q / 5 * Math.PI / 2; prof.push([1.12 - Math.sin(a) * 0.14, Ht + 0.045 - (1 - Math.cos(a)) * 0.22]); }
+    for (let q = 1; q <= 5; q++) { const a = q / 5 * Math.PI / 2; prof.push([1.12 - VE.M.sin(a) * 0.14, Ht + 0.045 - (1 - VE.M.cos(a)) * 0.22]); }
     const yTop = Ht + 0.045 - 0.22;
     for (let q = 1; q <= 10; q++) { const t = q / 10; prof.push([0.98 - Math.sqrt(t) * 0.1 - t * 0.12, yTop - (yTop - (Hb + 0.02)) * t]); }
     for (const layer of [0, 1]) {
       let s = 0; const rows = [];
       for (let q = 0; q < prof.length; q++) {
-        if (q) s += Math.hypot(prof[q][0] - prof[q - 1][0], prof[q][1] - prof[q - 1][1]);
+        if (q) s += VE.M.hypot(prof[q][0] - prof[q - 1][0], prof[q][1] - prof[q - 1][1]);
         const t = q / (prof.length - 1), wid = (layer ? 0.4 : 0.5) + t * (layer ? 0.2 : 0.26);
         const vv = prof[q][0] - layer * 0.035, y = prof[q][1] + (layer ? 0.004 : 0);
-        const pts = []; for (let k = 0; k < 4; k++) { const u = (k / 3 - 0.5) * wid + Math.sin(t * 7 + k) * 0.015; pts.push(at(u, vv, y)); }
+        const pts = []; for (let k = 0; k < 4; k++) { const u = (k / 3 - 0.5) * wid + VE.M.sin(t * 7 + k) * 0.015; pts.push(at(u, vv, y)); }
         const fall = q >= 9;
         rows.push({ pts: pts, s: s, foam: (fall ? 0.22 + VE.smooth(0.65, 1.0, t) * 0.75 : 0) + (q >= 8 && q <= 10 ? 0.35 : 0), alpha: layer ? 0.6 : 0.9, col: layer ? hex(0xd2eef8) : hex(0x7cc0dc) });
       }
@@ -341,10 +341,10 @@
     for (let r = 0; r <= 4; r++) {
       const pts = [];
       for (let a = 0; a <= 16; a++) {
-        const ang = a / 16 * TAU, rr = r / 4 * R * (1 + Math.sin(ang * 3 + 1) * 0.06);
-        pts.push(at(pc[0] + Math.cos(ang) * rr, pc[1] + Math.sin(ang) * rr, Hb + 0.012));
+        const ang = a / 16 * TAU, rr = r / 4 * R * (1 + VE.M.sin(ang * 3 + 1) * 0.06);
+        pts.push(at(pc[0] + VE.M.cos(ang) * rr, pc[1] + VE.M.sin(ang) * rr, Hb + 0.012));
       }
-      const fo = pts.map(q => Math.max(0, 1 - Math.hypot(q[0] - imp[0], q[2] - imp[2]) / 0.7));
+      const fo = pts.map(q => Math.max(0, 1 - VE.M.hypot(q[0] - imp[0], q[2] - imp[2]) / 0.7));
       ring.push({ pts: pts, s: r / 4 * R, fo: fo });
     }
     // ring als band met per-punt schuim: gemiddelde per rij volstaat niet, dus apart bouwen
@@ -384,14 +384,14 @@
         const up = addStream(w, water, bank, f.upper.concat([ledge]), { w0: 0.26, w1: 0.42, speed: 1.3, ph: 1, len: 0 });
         const pool = [f.x - d[0] * 0.45, f.z - d[1] * 0.45];
         const lowPts = [pool].concat(f.lower);
-        const L = lowPts.reduce((a, q, n) => n ? a + Math.hypot(q[0] - lowPts[n - 1][0], q[1] - lowPts[n - 1][1]) : 0, 0);
+        const L = lowPts.reduce((a, q, n) => n ? a + VE.M.hypot(q[0] - lowPts[n - 1][0], q[1] - lowPts[n - 1][1]) : 0, 0);
         const lo = addStream(w, water, bank, lowPts, { w0: 0.5, w1: 0.62, speed: 0.95, ph: 2, foamStart: true, endFade: true, len: L });
         const fx = addFalls(w, water, f);
         game.fallsFx.push({ f: f, imp: fx.impact, t: 0 });
         // steentjes langs de oevers en hier en daar in het water
         for (const S of [up, lo]) {
           for (let k = 2; k < S.P.length - 2; k += 2) {
-            const a = S.P[k - 1], b = S.P[k + 1], tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1;
+            const a = S.P[k - 1], b = S.P[k + 1], tx = b[0] - a[0], tz = b[1] - a[1], l = VE.M.hypot(tx, tz) || 1;
             for (const side of [-1, 1]) {
               if (rnd() < 0.45) continue;
               const o = side * (0.3 + rnd() * 0.18) * (S === up ? 0.85 : 1), x = S.P[k][0] - tz / l * o, z = S.P[k][1] + tx / l * o;
@@ -402,7 +402,7 @@
         }
         // bron: een paar grotere stenen
         const src = f.upper[0];
-        for (let q = 0; q < 4; q++) { const a = q / 4 * TAU + 0.4, x = src[0] + Math.cos(a) * 0.32, z = src[1] + Math.sin(a) * 0.32; stones.push([x, w.heightAt(x, z) - 0.02, z, rnd() * TAU, 1.3 + rnd() * 0.5]); }
+        for (let q = 0; q < 4; q++) { const a = q / 4 * TAU + 0.4, x = src[0] + VE.M.cos(a) * 0.32, z = src[1] + VE.M.sin(a) * 0.32; stones.push([x, w.heightAt(x, z) - 0.02, z, rnd() * TAU, 1.3 + rnd() * 0.5]); }
       }
       const root = game.root;
       const wm = new THREE.Mesh(water.geometry(), waterMat()); wm.name = 'streams_water'; wm.renderOrder = 3; wm.receiveShadow = true;
@@ -424,7 +424,7 @@
       if (game.fallsFx) for (const F of game.fallsFx) {
         F.t -= dt; if (F.t > 0) continue; F.t = 0.22;
         const cam = VE.view && VE.view.cam;
-        if (cam && Math.hypot(cam.tx - F.imp[0], cam.tz - F.imp[2]) > 40) continue;      // ver weg: niets
+        if (cam && VE.M.hypot(cam.tx - F.imp[0], cam.tz - F.imp[2]) > 40) continue;      // ver weg: niets
         VE.bus.emit('splash', { x: F.imp[0] + (Math.random() - 0.5) * 0.3, y: F.imp[1], z: F.imp[2] + (Math.random() - 0.5) * 0.3, n: 3, small: true });
         if (Math.random() < 0.45) VE.bus.emit('smoke', { x: F.imp[0], y: F.imp[1] + 0.1, z: F.imp[2], kind: 'mist' });
       }
@@ -438,7 +438,7 @@
         if (n > 8 || o.hidden) return;
         const i = Math.floor(o.x), j = Math.floor(o.z); if (i < 0 || j < 0 || i >= N || j >= N || !w.stream[j * N + i]) { last.delete(o); return; }
         const p = last.get(o); last.set(o, [o.x, o.z]);
-        if (!p || Math.hypot(o.x - p[0], o.z - p[1]) < 0.05) return;
+        if (!p || VE.M.hypot(o.x - p[0], o.z - p[1]) < 0.05) return;
         n++;
         const yy = (y !== undefined ? y : w.heightAt(o.x, o.z)) + 0.04;
         VE.bus.emit('ripple', { x: o.x, y: yy, z: o.z });

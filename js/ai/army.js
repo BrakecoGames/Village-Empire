@@ -27,7 +27,7 @@
       let tx = 0, tz = 0, n = 0;
       for (const s of g.settlers) {
         if (s.mode !== 'soldier' || !g.enemies(pid, s.owner)) continue;
-        if ((s.x - hq.cx) ** 2 + (s.z - hq.cz) ** 2 < L.defendR * L.defendR) { tx += s.x; tz += s.z; n++; }
+        if (VE.M.sq(s.x - hq.cx) + VE.M.sq(s.z - hq.cz) < L.defendR * L.defendR) { tx += s.x; tz += s.z; n++; }
       }
       if (n && mine.length) {
         st.defending = g.time;
@@ -43,7 +43,7 @@
         for (const p of g.players) {
           if (!p.active || !g.enemies(pid, p.id)) continue;
           const h = g.hqOf(p.id); if (!h) continue;
-          const d = (h.cx - hq.cx) ** 2 + (h.cz - hq.cz) ** 2; if (d < td) { td = d; tgt = h; }
+          const d = VE.M.sq(h.cx - hq.cx) + VE.M.sq(h.cz - hq.cz); if (d < td) { td = d; tgt = h; }
         }
         if (tgt) {
           g.issue({ type: 'attack', playerId: pid, unitIds: mine.map(s => s.id), targetId: tgt.id });

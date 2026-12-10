@@ -170,7 +170,7 @@
     s.ate.push(m.r); if (s.ate.length > 3) s.ate.shift();
     this.stats.eaten = this.stats.eaten || {}; this.stats.eaten[m.r] = (this.stats.eaten[m.r] || 0) + 1;
     this.meals = this.meals || []; this.meals.push(this.time);
-    m.t = H.eatTime; s.rot = Math.atan2(src.cx - s.x, src.cz - s.z);
+    m.t = H.eatTime; s.rot = VE.M.atan2(src.cx - s.x, src.cz - s.z);
     emit('float', { x: src.cx, y: src.y + 0.7, z: src.cz, text: '-1', icon: m.r });
   };
   /* klaar met eten (of mislukt): werker terug naar zijn werk, anderen weer vrij */

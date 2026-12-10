@@ -140,7 +140,7 @@ test.describe('wildlife & mijnbouw: logica', () => {
       let bare = null;
       for (let j = 1; j < N - 2 && !bare; j++) for (let i = 1; i < N - 1 && !bare; i++) {
         const k = j * N + i;
-        if (w.type[k] === 2 && !w.rock[k] && !w.ore[k] && !M.anyNear(w, i + 0.5, j + 0.5, 3) && w.slope(i, j, 1) < 1.5 && !w.rock[k + N] && w.type[k + N] !== 1) bare = [i, j];
+        if (w.type[k] === 2 && !w.rock[k] && !w.ore[k] && !M.anyNear(w, i + 0.5, j + 0.5, 3) && w.slope(i, j, 1) < 1.5 && !w.rock[k + N] && w.type[k + N] !== 1 && w.type[k + N] !== 4 && !w.bld[k + N] && !(w.lmk && w.lmk[k + N])) bare = [i, j];   // ingang vrij, zelfde regels als js/sim.js
       }
       out.bare = bare ? why('coalmine', bare[0], bare[1]).why : 'geen';
       // gewone gebouwen niet op de berg

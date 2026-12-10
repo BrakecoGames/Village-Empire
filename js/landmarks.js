@@ -41,8 +41,8 @@
     const w = game.world, N = VE.N, F = w.features;
     if (!F) return [];
     const C = N / 2, rnd = VE.rng((w.seed ^ 0x7a11d) >>> 0), out = [];
-    const S = w.starts, ang = k => S[k].a, at = (a, r) => [C + Math.cos(a) * r, C + Math.sin(a) * r];
-    const farFromStarts = (x, z, d) => S.every(s => Math.hypot(s.i + 1 - x, s.j + 1 - z) > d);
+    const S = w.starts, ang = k => S[k].a, at = (a, r) => [C + VE.M.cos(a) * r, C + VE.M.sin(a) * r];
+    const farFromStarts = (x, z, d) => S.every(s => VE.M.hypot(s.i + 1 - x, s.j + 1 - z) > d);
     const lava = new Set(w.lavaPath || []);
     const free = (i, j, sz, opt) => {
       let mountain = 0;
@@ -64,7 +64,7 @@
     const spot = (x0, z0, kind) => {
       const I = INFO[kind], sz = I.size;
       for (let r = 0; r < 26; r++) for (let q = 0; q < Math.max(1, r * 8); q++) {
-        const a = q / Math.max(1, r * 8) * TAU + r, i = Math.round(x0 + Math.cos(a) * r - sz / 2), j = Math.round(z0 + Math.sin(a) * r - sz / 2);
+        const a = q / Math.max(1, r * 8) * TAU + r, i = Math.round(x0 + VE.M.cos(a) * r - sz / 2), j = Math.round(z0 + VE.M.sin(a) * r - sz / 2);
         if (!farFromStarts(i + sz / 2, j + sz / 2, 15)) continue;
         if (free(i, j, sz, I)) return { i: i, j: j, x: i + sz / 2, z: j + sz / 2 };
       }
@@ -73,28 +73,28 @@
     const add = (kind, p, extra) => { if (p) out.push(Object.assign({ kind: kind, id: kind + '_' + out.filter(o => o.kind === kind).length, x: p.x, z: p.z, i: p.i, j: p.j, rot: 0 }, extra || {})); };
     // brug: het midden van de brugtegels, langs de dwarsrichting
     const B = F.bridge;
-    if (B && B.tiles && B.tiles.length) add('bridge', { x: B.x, z: B.z }, { rot: Math.atan2(-B.dir[1], B.dir[0]), len: B.half * 2 + 1.6, y: B.deck });
+    if (B && B.tiles && B.tiles.length) add('bridge', { x: B.x, z: B.z }, { rot: VE.M.atan2(-B.dir[1], B.dir[0]), len: B.half * 2 + 1.6, y: B.deck });
     // canyonwatervallen: twee, aan weerszijden van de brug, op de rand
     const can = F.canyon;
     for (const [off, side] of [[-5, 1], [7, -1]]) {
       const n0 = Math.max(1, Math.min(can.length - 2, Math.round(can.length * 0.42) + off)), p = can[n0], q = can[n0 + 1];
-      const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * side, nz = dx / l * side;
+      const dx = q[0] - p[0], dz = q[1] - p[1], l = VE.M.hypot(dx, dz) || 1, nx = -dz / l * side, nz = dx / l * side;
       let x = p[0] + nx * 4.4, z = p[1] + nz * 4.4;
       const top = w.heightAt(p[0] + nx * 5.4, p[1] + nz * 5.4);
-      add('falls_canyon', { x: x, z: z }, { rot: Math.atan2(-nx, -nz), y: top - 0.05, drop: Math.max(1.2, top + 0.8) });
+      add('falls_canyon', { x: x, z: z }, { rot: VE.M.atan2(-nx, -nz), y: top - 0.05, drop: Math.max(1.2, top + 0.8) });
     }
     // overige plekken: vaste richtingen ten opzichte van de dorpen (eerlijk verdeeld), in de buurt een geschikte plek
     const bis = (p, q) => (ang(p) + ang(q)) / 2 + (Math.abs(ang(p) - ang(q)) > Math.PI ? Math.PI : 0);
     add('ruin', spot(...at(bis(0, 1) + 0.55, N * 0.4), 'ruin'));
     add('ruin', spot(...at(bis(0, 2) - 0.55, N * 0.27), 'ruin'));
     for (const k of [1, 2]) {
-      const s = S[k], o = [Math.cos(s.a), Math.sin(s.a)], t = [-Math.sin(s.a), Math.cos(s.a)];
+      const s = S[k], o = [VE.M.cos(s.a), VE.M.sin(s.a)], t = [-VE.M.sin(s.a), VE.M.cos(s.a)];
       add('cave', spot(s.i + 1 + o[0] * 18 + t[0] * 19 * (k === 1 ? 1 : -1), s.j + 1 + o[1] * 18 + t[1] * 19 * (k === 1 ? 1 : -1), 'cave'));
     }
     // generator 5: de watervallen liggen al vast in de wereld (tegen een bergwand, met beekjes)
     const G5 = !!F.falls;
     if (G5) for (const f of F.falls) add('falls_mtn', { x: f.x, z: f.z, i: f.i, j: f.j }, { rot: f.rot, y: f.y, drop: f.drop, tiles: f.tiles });
-    if (!G5) { const s = S[0], o = [Math.cos(s.a), Math.sin(s.a)], t = [-Math.sin(s.a), Math.cos(s.a)];
+    if (!G5) { const s = S[0], o = [VE.M.cos(s.a), VE.M.sin(s.a)], t = [-VE.M.sin(s.a), VE.M.cos(s.a)];
       add('falls_hidden', spot(s.i + 1 + o[0] * 26 + t[0] * 8, s.j + 1 + o[1] * 26 + t[1] * 8, 'falls_hidden')); }
     add('stones', spot(...at(ang(0) + Math.PI - 0.7, N * 0.3), 'stones'));
     add('monument', spot(...at(ang(0) + 0.35, N * 0.2), 'monument'));
@@ -108,14 +108,14 @@
     }
     // stoomgaten rond de krater
     for (let k = 0; k < 5; k++) {
-      const vs = F.volcano.r / 16, a = k / 5 * TAU + 0.4 + rnd() * 0.5, r = (6 + rnd() * 5) * vs, x = C + Math.cos(a) * r, z = C + Math.sin(a) * r;
+      const vs = F.volcano.r / 16, a = k / 5 * TAU + 0.4 + rnd() * 0.5, r = (6 + rnd() * 5) * vs, x = C + VE.M.cos(a) * r, z = C + VE.M.sin(a) * r;
       if (!(w.lavaPath || []).includes(Math.floor(z) * N + Math.floor(x))) add('vent', { x: x, z: z }, { rot: rnd() * TAU });
     }
     // draaiing: grotten en watervallen met de opening van de berg af (bergop = achter)
     for (const L of out) {
       if (L.kind === 'cave' || L.kind === 'falls_hidden') {
         const e = 1.5, gx = w.heightAt(L.x + e, L.z) - w.heightAt(L.x - e, L.z), gz = w.heightAt(L.x, L.z + e) - w.heightAt(L.x, L.z - e);
-        L.rot = Math.atan2(-gx, -gz);                              // voorkant (+z van het model) bergaf
+        L.rot = VE.M.atan2(-gx, -gz);                              // voorkant (+z van het model) bergaf
       } else if (L.kind === 'ruin' || L.kind === 'stones' || L.kind === 'monument' || L.kind.indexOf('egg') === 0) L.rot = rnd() * TAU;
     }
     return out;
@@ -178,7 +178,7 @@
             if (!GEO[nm]) continue;
             const m = new THREE.Mesh(GEO[nm], mat); m.castShadow = true; m.receiveShadow = true; m.name = 'landmark_' + nm;
             const off = nm === 'falls_pool' ? 0.22 : 0;                // poel aan de voet van de wand
-            m.position.set(L.x - Math.sin(L.rot) * off, L.y, L.z - Math.cos(L.rot) * off); m.rotation.y = L.rot; if (nm === 'falls_pool') m.scale.set(0.86, 1, 0.86); else m.scale.set(1, sy, 1);
+            m.position.set(L.x - VE.M.sin(L.rot) * off, L.y, L.z - VE.M.cos(L.rot) * off); m.rotation.y = L.rot; if (nm === 'falls_pool') m.scale.set(0.86, 1, 0.86); else m.scale.set(1, sy, 1);
             game.root.add(m); if (nm === 'falls_mtn') L.mesh = m;
           }
           continue;
@@ -215,9 +215,9 @@
             VE.bus.emit('sfx', { n: 'fanfare', x: L.x, z: L.z });
           }
         }
-        if (L.kind === 'egg_duck' && L.mesh) { L.mesh.position.y = 0.02 + Math.sin(T * 1.3) * 0.03; L.mesh.rotation.y = L.rot + Math.sin(T * 0.4) * 0.4; }
+        if (L.kind === 'egg_duck' && L.mesh) { L.mesh.position.y = 0.02 + VE.M.sin(T * 1.3) * 0.03; L.mesh.rotation.y = L.rot + VE.M.sin(T * 0.4) * 0.4; }
         if (L.kind === 'vent' && Math.random() < 0.55) VE.bus.emit('smoke', { x: L.x + (Math.random() - 0.5) * 0.2, y: w.heightAt(L.x, L.z) + 0.1, z: L.z, kind: 'steam' });
-        if (L.kind === 'falls_canyon' && L.mesh && Math.random() < 0.5) VE.bus.emit('splash', { x: L.x - Math.sin(L.rot) * 0.4, z: L.z - Math.cos(L.rot) * 0.4 });
+        if (L.kind === 'falls_canyon' && L.mesh && Math.random() < 0.5) VE.bus.emit('splash', { x: L.x - VE.M.sin(L.rot) * 0.4, z: L.z - VE.M.cos(L.rot) * 0.4 });
       }
       // vulkaan: rustige grijze pluim uit de krater
       const F = w.features;
@@ -234,7 +234,7 @@
   const reveal0 = VE.World.prototype.reveal;
   VE.World.prototype.reveal = function (x, z, r) {
     reveal0.call(this, x, z, r);
-    if (this.landmarks) for (const L of this.landmarks) if (!L.seen && (L.x - x) ** 2 + (L.z - z) ** 2 < (r - 1.2) * (r - 1.2)) L.seen = true;
+    if (this.landmarks) for (const L of this.landmarks) if (!L.seen && VE.M.sq(L.x - x) + VE.M.sq(L.z - z) < (r - 1.2) * (r - 1.2)) L.seen = true;
   };
 
   /* ---------- koppeling: wereld maken, bijwerken, opslaan ---------- */

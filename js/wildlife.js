@@ -20,7 +20,6 @@
 (function (VE) {
   let N = VE.N; const TAU = Math.PI * 2;
   (VE.sizeHooks = VE.sizeHooks || []).push(n => { N = n; });
-  const MOB = VE.isMobile ? 0.65 : 1;
 
   /* ---------------- soorten ---------------- */
   // walk/run: tegels per seconde. alert: vluchtafstand voor bewoners; alertHunter: voor een sluipende jager.
@@ -40,9 +39,9 @@
     tit: { name: 'Blue tit', habitat: 'trees', group: [2, 4], target: 7, walk: 0.35, run: 0.9, alert: 1.5, alertHunter: 1.5, home: 7, size: 1.5, fly: 2.4, perch: 0.6 },
     blackbird: { name: 'Blackbird', habitat: 'edge', group: [1, 2], target: 5, walk: 0.4, run: 1.0, alert: 1.9, alertHunter: 1.9, home: 9, size: 1.4, fly: 2.2, perch: 0.3 }
   };
-  for (const k in SPECIES) { SPECIES[k].key = k; SPECIES[k].base = SPECIES[k].target = Math.max(2, Math.round(SPECIES[k].target * MOB)); }
+  for (const k in SPECIES) { SPECIES[k].key = k; SPECIES[k].base = SPECIES[k].target; }   // overal even veel: dieren horen bij de simulatie (zelfde potje op elk apparaat)
   // grote wereld: meer dieren (niet evenredig met de oppervlakte: buiten beeld kosten ze weinig, maar toch)
-  VE.sizeHooks.push(n => { const f = Math.min(4.5, Math.max(1, (n / 64) ** 2 * 0.6)); for (const k in SPECIES) SPECIES[k].target = Math.round(SPECIES[k].base * f); });
+  VE.sizeHooks.push(n => { const f = Math.min(4.5, Math.max(1, VE.M.sq(n / 64) * 0.6)); for (const k in SPECIES) SPECIES[k].target = Math.round(SPECIES[k].base * f); });
   // lijf: [halve lengte, botsstraal] in tegels (vóór sp.size): voor de helling (kantelen) en om niet door elkaar of
   // door boomstammen te lopen
   const BODY = { rabbit: [0.045, 0.04], roe: [0.11, 0.07], deer: [0.14, 0.085], boar: [0.11, 0.075], fox: [0.085, 0.05],
@@ -74,7 +73,7 @@
     passXZ(x, z) { if (x < 0.3 || z < 0.3 || x > N - 0.3 || z > N - 0.3) return false; return this.passable((Math.floor(z)) * N + Math.floor(x)); }
     /* vrij pad in een rechte lijn (stappen van een derde tegel) */
     clear(x0, z0, x1, z1) {
-      const d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d * 3));
+      const d = VE.M.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d * 3));
       for (let i = 1; i <= n; i++) { const t = i / n; if (!this.passXZ(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)) return false; }
       return true;
     }
@@ -89,7 +88,7 @@
       const stamp = (x, z, r, v) => {
         for (let j = Math.max(0, Math.floor(z - r)); j <= Math.min(N - 1, Math.floor(z + r)); j++)
           for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(N - 1, Math.floor(x + r)); i++) {
-            const d = Math.hypot(i + 0.5 - x, j + 0.5 - z); if (d <= r) B[j * N + i] += v * (1 - d / (r + 0.5));
+            const d = VE.M.hypot(i + 0.5 - x, j + 0.5 - z); if (d <= r) B[j * N + i] += v * (1 - d / (r + 0.5));
           }
       };
       for (const b of g.buildings) if (b.alive) stamp(b.cx, b.cz, b.def.size > 1 || b.def.storage ? 4.5 : 3.2, 1.2);
@@ -128,9 +127,9 @@
       const hq = this.g.hq;
       for (let tries = 0; tries < 60 && L.length; tries++) {
         const k = L[Math.floor(rnd() * L.length)], i = k % N, j = (k / N) | 0;
-        if (nearX !== undefined && Math.hypot(i + 0.5 - nearX, j + 0.5 - nearZ) > r) continue;
+        if (nearX !== undefined && VE.M.hypot(i + 0.5 - nearX, j + 0.5 - nearZ) > r) continue;
         if (this.busy[k] > 0.25) continue;
-        if (hq && Math.hypot(i + 0.5 - hq.cx, j + 0.5 - hq.cz) < 6.5) continue;
+        if (hq && VE.M.hypot(i + 0.5 - hq.cx, j + 0.5 - hq.cz) < 6.5) continue;
         if (sp.habitat === 'trees' && !this.w.tree[k]) continue;
         return k;
       }
@@ -158,7 +157,7 @@
           const cx = k % N + 0.5, cz = ((k / N) | 0) + 0.5;
           for (let m = 0; m < size; m++) {
             let x = cx, z = cz;
-            for (let t = 0; t < 8 && m; t++) { const a = rnd() * TAU, r = 0.4 + rnd() * 1.1; if (this.passXZ(cx + Math.cos(a) * r, cz + Math.sin(a) * r)) { x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r; break; } }
+            for (let t = 0; t < 8 && m; t++) { const a = rnd() * TAU, r = 0.4 + rnd() * 1.1; if (this.passXZ(cx + VE.M.cos(a) * r, cz + VE.M.sin(a) * r)) { x = cx + VE.M.cos(a) * r; z = cz + VE.M.sin(a) * r; break; } }
             const an = this.add(sp, x, z, herd);
             if (key === 'squirrel') this.toTree(an, 'spawn');
             n++;
@@ -190,26 +189,26 @@
         const sp = a.sp;
         if (!sp.hunt || a.dead || a.reserved || a.age < 0.85 || a.state === 'flee' || a.state === 'held') continue;
         if (cnt[a.key] <= sp.minKeep) continue;                      // nooit uitroeien
-        const d = (a.x - x) ** 2 + (a.z - z) ** 2;
+        const d = VE.M.sq(a.x - x) + VE.M.sq(a.z - z);
         if (d > r * r) continue;
         const score = d * (a.state === 'eat' || a.state === 'rest' ? 0.7 : 1);   // grazende dieren zijn makkelijker
         if (score < bd) { bd = score; best = a; }
       }
       return best;
     }
-    anyGameNear(x, z, r) { for (const a of this.list) if (!a.dead && a.sp.hunt && (a.x - x) ** 2 + (a.z - z) ** 2 <= r * r) return true; return false; }
+    anyGameNear(x, z, r) { for (const a of this.list) if (!a.dead && a.sp.hunt && VE.M.sq(a.x - x) + VE.M.sq(a.z - z) <= r * r) return true; return false; }
     /* plek waar de jager gaat staan: ~1,1 tegel van het dier, aan de kant van de hut */
     stalkPoint(a, b) {
-      const w = this.w, base = Math.atan2(b.dx - a.x, b.dz - a.z);
+      const w = this.w, base = VE.M.atan2(b.dx - a.x, b.dz - a.z);
       for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, Math.PI]) {
-        const ang = base + off, x = a.x + Math.sin(ang) * 1.1, z = a.z + Math.cos(ang) * 1.1;
+        const ang = base + off, x = a.x + VE.M.sin(ang) * 1.1, z = a.z + VE.M.cos(ang) * 1.1;
         if (!w.inb(Math.floor(x), Math.floor(z))) continue;
         const k = Math.floor(z) * N + Math.floor(x);
         if (w.walkable(k) && !w.door[k]) return { k: k, x: x, z: z };
       }
       return null;
     }
-    hold(a, s) { a.state = 'held'; a.t = 60; a.clip = 'alert'; a.rot = Math.atan2(s.x - a.x, s.z - a.z) + Math.PI * 0.85; }
+    hold(a, s) { a.state = 'held'; a.t = 60; a.clip = 'alert'; a.rot = VE.M.atan2(s.x - a.x, s.z - a.z) + Math.PI * 0.85; }
     caught(a) {
       a.dead = true; a.reserved = false;
       const y = this.w.heightAt(a.x, a.z);
@@ -222,7 +221,7 @@
       this.flee(a, fx, fz);
       for (const o of this.list) {
         if (o === a || o.dead || o.alarm || o.state === 'flee' || o.state === 'fly' || o.state === 'held') continue;
-        const d2 = (o.x - a.x) ** 2 + (o.z - a.z) ** 2;
+        const d2 = VE.M.sq(o.x - a.x) + VE.M.sq(o.z - a.z);
         if (a.herd && o.herd === a.herd && d2 < 25) o.alarm = { t: 0.1 + this.rnd() * 0.35, fx: fx, fz: fz, flee: true };
         else if (d2 < 9) o.alarm = { t: 0.25 + this.rnd() * 0.5, fx: a.x, fz: a.z, flee: o.key === a.key || !!o.sp.fly || o.key === 'squirrel' };
       }
@@ -236,7 +235,7 @@
       for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
         if (!w.inb(i, j)) continue;
         const t = w.tree[j * N + i]; if (!t || t.dead || t.growth < 0.25) continue;
-        const dx = a.x - t.x, dz = a.z - t.z, d = Math.hypot(dx, dz), m = R + TRUNK * (t.sc || 1);
+        const dx = a.x - t.x, dz = a.z - t.z, d = VE.M.hypot(dx, dz), m = R + TRUNK * (t.sc || 1);
         if (d >= m) continue;
         if (d < 1e-4) { px += m; continue; }
         const f = (m - d) / d; px += dx * f - dz * f * 0.6 * side; pz += dz * f + dx * f * 0.6 * side;
@@ -257,7 +256,7 @@
         }
       }
       if (!px && !pz) return;
-      const L = Math.hypot(px, pz), mx = 0.08;                     // niet springen: hooguit een klein stukje per stap
+      const L = VE.M.hypot(px, pz), mx = 0.08;                     // niet springen: hooguit een klein stukje per stap
       if (L > mx) { px *= mx / L; pz *= mx / L; }
       if (this.passXZ(a.x + px, a.z + pz)) { a.x += px; a.z += pz; }
     }
@@ -272,7 +271,7 @@
       if (lead && lead !== a) { cx = lead.tx; cz = lead.tz; r = 1.3; }
       for (let tries = 0; tries < 8; tries++) {
         const ang = rnd() * TAU, d = (lead && lead !== a ? 0.4 : 1.2) + rnd() * r;
-        const x = cx + Math.cos(ang) * d, z = cz + Math.sin(ang) * d;
+        const x = cx + VE.M.cos(ang) * d, z = cz + VE.M.sin(ang) * d;
         const k = Math.floor(z) * N + Math.floor(x);
         if (!this.passXZ(x, z) || this.busy[k] > 0.45) continue;
         if (!(lead && lead !== a) && !this.habOK(sp, k) && tries < 6) continue;
@@ -293,21 +292,21 @@
       const sp = a.sp, rnd = this.rnd;
       if (sp.fly) { this.takeOff(a, fx, fz); return; }
       if (sp.key === 'squirrel' && this.toTree(a, 'flee')) return;
-      const away = Math.atan2(a.x - fx, a.z - fz);
+      const away = VE.M.atan2(a.x - fx, a.z - fz);
       const still = a.state !== 'flee' && a.state !== 'walk';        // uit stilstand: eerst een schriksprong
       for (let tries = 0; tries < 10; tries++) {
         const ang = away + (rnd() - 0.5) * (tries < 5 ? 1.1 : 2.6), d = 3 + rnd() * 3.5;
-        const x = a.x + Math.sin(ang) * d, z = a.z + Math.cos(ang) * d;
+        const x = a.x + VE.M.sin(ang) * d, z = a.z + VE.M.cos(ang) * d;
         if (!this.passXZ(x, z) || !this.clear(a.x, a.z, x, z)) continue;
         this.setTarget(a, x, z, 'flee', sp.run * (0.9 + rnd() * 0.2));
-        if (still && sp.key !== 'squirrel') { a.leapT = 0.5; a.rot = Math.atan2(x - a.x, z - a.z); }
+        if (still && sp.key !== 'squirrel') { a.leapT = 0.5; a.rot = VE.M.atan2(x - a.x, z - a.z); }
         a.reserved = false;
         // nieuwe thuisplek wat verder van de onrust
         a.hx = VE.lerp(a.hx, x, 0.5); a.hz = VE.lerp(a.hz, z, 0.5);
         return;
       }
       // geen vrije vluchtweg (ingesloten): dan in elk geval alert, kijkend naar de onrust
-      if (a.state !== 'flee' && a.state !== 'held') { a.state = 'alert'; a.t = 1 + rnd(); a.rot = Math.atan2(fx - a.x, fz - a.z); }
+      if (a.state !== 'flee' && a.state !== 'held') { a.state = 'alert'; a.t = 1 + rnd(); a.rot = VE.M.atan2(fx - a.x, fz - a.z); }
     }
     /* eekhoorn: naar de dichtstbijzijnde boom en erin klimmen. mode: 'flee' (rennen), 'walk', of 'spawn' (meteen in de boom) */
     toTree(a, mode) {
@@ -317,13 +316,13 @@
         if (!w.inb(i, j)) continue;
         const t = w.tree[j * N + i];
         if (!t || t.dead || t.falling || t.growth < 0.7) continue;
-        const d = (t.x - a.x) ** 2 + (t.z - a.z) ** 2;
+        const d = VE.M.sq(t.x - a.x) + VE.M.sq(t.z - a.z);
         if (d < bd) { bd = d; best = t; }
       }
       if (!best) return false;
       a.tree = best;
       const ang = this.rnd() * TAU;
-      const x = best.x + Math.cos(ang) * 0.09, z = best.z + Math.sin(ang) * 0.09;
+      const x = best.x + VE.M.cos(ang) * 0.09, z = best.z + VE.M.sin(ang) * 0.09;
       if (mode === 'flee') this.setTarget(a, x, z, 'toTree', a.sp.run);
       else if (mode === 'walk') this.setTarget(a, x, z, 'toTree', a.sp.walk * 1.4);
       else { a.x = x; a.z = z; a.state = 'up'; a.y = 0.45; a.t = 2 + this.rnd() * 8; }
@@ -336,10 +335,10 @@
       const flock = a.herd ? (this.flocks || (this.flocks = {}))[a.herd] : null;
       let land = flock && this.time - flock.t < 3 ? flock : null;
       if (!land) {
-        const away = fx === undefined ? rnd() * TAU : Math.atan2(a.x - fx, a.z - fz);
+        const away = fx === undefined ? rnd() * TAU : VE.M.atan2(a.x - fx, a.z - fz);
         for (let tries = 0; tries < 16 && !land; tries++) {
           const ang = away + (rnd() - 0.5) * (fx === undefined ? TAU : 2.2), d = (far ? 7 : 4) + rnd() * (far ? 9 : 6);
-          const x = a.x + Math.sin(ang) * d, z = a.z + Math.cos(ang) * d;
+          const x = a.x + VE.M.sin(ang) * d, z = a.z + VE.M.cos(ang) * d;
           if (x < 1 || z < 1 || x > N - 1 || z > N - 1) continue;
           const k = Math.floor(z) * N + Math.floor(x);
           if (this.busy[k] > 0.4) continue;
@@ -354,7 +353,7 @@
       }
       const off = land === flock ? 0.35 + rnd() * 0.45 : 0, oa = rnd() * TAU;
       a.perchT = land.tree && off < 0.6 ? land.tree : null;
-      this.setTarget(a, land.x + (a.perchT ? Math.cos(oa) * 0.12 : Math.cos(oa) * off), land.z + (a.perchT ? Math.sin(oa) * 0.12 : Math.sin(oa) * off), 'fly', sp.fly * (0.9 + rnd() * 0.2));
+      this.setTarget(a, land.x + (a.perchT ? VE.M.cos(oa) * 0.12 : VE.M.cos(oa) * off), land.z + (a.perchT ? VE.M.sin(oa) * 0.12 : VE.M.sin(oa) * off), 'fly', sp.fly * (0.9 + rnd() * 0.2));
       a.hx = a.tx; a.hz = a.tz;
       a.fh = a.rot; a.bank = 0; a.glideT = 0.6 + rnd(); a.glide = false; a.t = 30;
       a.alt = this.w.heightAt(a.x, a.z) + (a.y || 0);
@@ -379,8 +378,8 @@
     /* vliegen: geleidelijk bijsturen (helling in de bocht), afwisselend fladderen en zweven, boven alles langs, zacht landen */
     flyStep(a, dt) {
       const sp = a.sp, rnd = this.rnd;
-      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
-      const want = Math.atan2(dx, dz);
+      const dx = a.tx - a.x, dz = a.tz - a.z, d = VE.M.hypot(dx, dz);
+      const want = VE.M.atan2(dx, dz);
       let dr = want - a.fh; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU;
       const turn = Math.max(-2.2 * dt, Math.min(2.2 * dt, dr * Math.min(1, dt * 3)));
       a.fh += turn; a.rot = a.fh;
@@ -389,9 +388,9 @@
       const gy = this.w.heightAt(a.x, a.z);
       const landY = (a.perchT && !a.perchT.dead ? this.w.heightAt(a.perchT.x, a.perchT.z) + this.treeTop(a.perchT) * 0.92 : this.w.heightAt(a.tx, a.tz));
       // gewenste hoogte: veilig boven grond/bomen/daken (ook iets vooruit), bij het naderen omlaag naar de landingsplek
-      const ax = a.x + Math.sin(a.fh) * 0.8, az = a.z + Math.cos(a.fh) * 0.8;
+      const ax = a.x + VE.M.sin(a.fh) * 0.8, az = a.z + VE.M.cos(a.fh) * 0.8;
       let safe = Math.max(this.clearance(a.x, a.z), this.clearance(ax, az));
-      const cruise = safe + 0.25 + 0.15 * Math.sin(this.time * 0.7 + a.id);
+      const cruise = safe + 0.25 + 0.15 * VE.M.sin(this.time * 0.7 + a.id);
       const near = Math.min(1, d / 1.8);
       const target = d < 1.8 ? landY + (cruise - landY) * near * near : cruise;
       const climbing = target > a.alt + 0.05;
@@ -404,7 +403,7 @@
       if (a.glideT <= 0) { a.glide = !a.glide && !climbing && d > 2; a.glideT = a.glide ? 0.6 + rnd() * 1.1 : 0.8 + rnd() * 1.4; }
       if (climbing) a.glide = false;
       const v = a.spd * (a.glide ? 0.85 : 1) * Math.min(1, 0.35 + d * 0.6) * Math.max(0.12, 1 - below / 0.5);
-      a.x += Math.sin(a.fh) * v * dt; a.z += Math.cos(a.fh) * v * dt;
+      a.x += VE.M.sin(a.fh) * v * dt; a.z += VE.M.cos(a.fh) * v * dt;
       a.t -= dt;
       if ((d < 0.14 && Math.abs(a.alt - landY) < 0.08) || a.t <= 0) {
         // geland: op de grond of in de kruin
@@ -428,7 +427,7 @@
         for (const s of cell) {
           const stalking = s.role === 'hunter' && s.mode === 'work';
           const r = stalking ? sp.alertHunter : sp.alert;
-          const d = (s.x - a.x) ** 2 + (s.z - a.z) ** 2;
+          const d = VE.M.sq(s.x - a.x) + VE.M.sq(s.z - a.z);
           if (d > r * r || d >= bd) continue;
           if (stalking && s.act === 'hunt') continue;                // tijdens het netgooien al te laat
           if (stalking && this.rnd() > 0.45) continue;               // de jager sluipt: niet altijd opgemerkt
@@ -451,7 +450,7 @@
         if (a.alarm.t <= 0) {
           const m = a.alarm; a.alarm = null;
           if (m.flee) this.flee(a, m.fx, m.fz);
-          else if (a.state !== 'flee' && a.state !== 'fly' && a.state !== 'up') { a.state = 'alert'; a.t = 1 + rnd() * 1.5; a.rot = Math.atan2(m.fx - a.x, m.fz - a.z); }
+          else if (a.state !== 'flee' && a.state !== 'fly' && a.state !== 'up') { a.state = 'alert'; a.t = 1 + rnd() * 1.5; a.rot = VE.M.atan2(m.fx - a.x, m.fz - a.z); }
           return;
         }
       }
@@ -460,7 +459,7 @@
         for (let r = 0.5; r <= 3; r += 0.5) {
           let done = false;
           for (let q = 0; q < 8 && !done; q++) {
-            const x = a.x + Math.cos(q * 0.785) * r, z = a.z + Math.sin(q * 0.785) * r;
+            const x = a.x + VE.M.cos(q * 0.785) * r, z = a.z + VE.M.sin(q * 0.785) * r;
             if (this.passXZ(x, z)) { const ox = a.x, oz = a.z; a.x = x; a.z = z; this.flee(a, ox, oz); done = true; }
           }
           if (done) break;
@@ -475,8 +474,8 @@
           const s = this.threat(a);
           if (s) {
             if (a.state === 'up') { a.t = Math.max(a.t, 3); }      // eekhoorn in de boom: blijft lekker zitten
-            else if (sp.key === 'rabbit' && a.state !== 'alert' && rnd() < 0.3) { a.state = 'alert'; a.t = 0.5; a.rot = Math.atan2(s.x - a.x, s.z - a.z); }
-            else if (sp.key === 'deer' && a.state !== 'alert' && rnd() < 0.35 && (s.x - a.x) ** 2 + (s.z - a.z) ** 2 > 2.2) { a.state = 'alert'; a.t = 0.8; a.rot = Math.atan2(s.x - a.x, s.z - a.z); }   // nieuwsgierig kijken…
+            else if (sp.key === 'rabbit' && a.state !== 'alert' && rnd() < 0.3) { a.state = 'alert'; a.t = 0.5; a.rot = VE.M.atan2(s.x - a.x, s.z - a.z); }
+            else if (sp.key === 'deer' && a.state !== 'alert' && rnd() < 0.35 && VE.M.sq(s.x - a.x) + VE.M.sq(s.z - a.z) > 2.2) { a.state = 'alert'; a.t = 0.8; a.rot = VE.M.atan2(s.x - a.x, s.z - a.z); }   // nieuwsgierig kijken…
             else this.scare(a, s.x, s.z);
             return;
           }
@@ -492,7 +491,7 @@
       if (a.state === 'pounce') { if (a.t <= 0) { a.state = 'idle'; a.t = 1.5; } return; }
       // grazen: af en toe een paar stapjes verder naar het volgende plukje
       if (a.state === 'eat' && a.t > 1.2 && !a.reserved && !sp.fly && sp.key !== 'squirrel' && rnd() < dt * 0.22) {
-        const ang = a.rot + (rnd() - 0.5) * 1.4, d = 0.15 + rnd() * 0.25, x = a.x + Math.sin(ang) * d, z = a.z + Math.cos(ang) * d;
+        const ang = a.rot + (rnd() - 0.5) * 1.4, d = 0.15 + rnd() * 0.25, x = a.x + VE.M.sin(ang) * d, z = a.z + VE.M.cos(ang) * d;
         if (this.passXZ(x, z) && this.clear(a.x, a.z, x, z)) { const left = a.t; this.setTarget(a, x, z, 'walk', sp.walk * 0.45); a.after = 'eat'; a.afterT = left; return; }
       }
       if (sp.fly && a.perch && (a.perch.dead || a.perch.falling)) { this.takeOff(a, a.x, a.z + 0.1); return; }
@@ -508,7 +507,7 @@
       if (sp.key === 'squirrel' && r < 0.25 && this.toTree(a, 'walk')) return;
       if (sp.key === 'fox' && r < 0.12) { a.state = 'pounce'; a.t = 1.2; return; }
       if (sp.key === 'rabbit' && r < 0.06 && !reserved) {           // opeens wegspringen, zomaar
-        const ang = rnd() * TAU; this.flee(a, a.x + Math.sin(ang), a.z + Math.cos(ang)); if (a.state === 'flee') { a.tx = VE.lerp(a.x, a.tx, 0.5); a.tz = VE.lerp(a.z, a.tz, 0.5); } return;
+        const ang = rnd() * TAU; this.flee(a, a.x + VE.M.sin(ang), a.z + VE.M.cos(ang)); if (a.state === 'flee') { a.tx = VE.lerp(a.x, a.tx, 0.5); a.tz = VE.lerp(a.z, a.tz, 0.5); } return;
       }
       if (r < 0.38 && !reserved) { if (this.wander(a)) return; }
       if (r < 0.7) { a.state = 'eat'; a.t = 2.5 + rnd() * 5; return; }
@@ -521,7 +520,7 @@
         for (let r = dt; r > 1e-4 && a.state === 'fly'; r -= 0.08) this.flyStep(a, Math.min(0.08, r));
         return;
       }
-      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
+      const dx = a.tx - a.x, dz = a.tz - a.z, d = VE.M.hypot(dx, dz);
       const fly = false;
       const step = a.spd * dt * (a.age < 1 ? 0.85 : 1);
       if (d <= step || a.t <= 0) {
@@ -535,7 +534,7 @@
       const nx = a.x + dx / d * step, nz = a.z + dz / d * step;
       if (!fly && !this.passXZ(nx, nz)) { a.state = 'idle'; a.t = 0.4; a.after = null; return; }
       a.x = nx; a.z = nz;
-      let tr = Math.atan2(dx, dz), dr = tr - a.rot;
+      let tr = VE.M.atan2(dx, dz), dr = tr - a.rot;
       while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU;
       a.rot += dr * Math.min(1, dt * (a.state === 'flee' ? 14 : 7));
     }
@@ -550,7 +549,7 @@
         let x, z, herd = 0, baby = false;
         if (parents.length >= 2 || (parents.length === 1 && key !== 'deer' && key !== 'boar')) {
           const par = parents[Math.floor(rnd() * parents.length)];
-          const ang = rnd() * TAU; x = par.x + Math.cos(ang) * 0.35; z = par.z + Math.sin(ang) * 0.35;
+          const ang = rnd() * TAU; x = par.x + VE.M.cos(ang) * 0.35; z = par.z + VE.M.sin(ang) * 0.35;
           if (!this.passXZ(x, z)) { x = par.x; z = par.z; }
           herd = par.herd; baby = true;
         } else {
@@ -771,13 +770,13 @@
     procPose(A, a, T, out) {
       this.sample(A, null, 0, out);
       const moving = a.state === 'walk' || a.state === 'flee' || a.state === 'toTree';
-      const sw = moving ? Math.sin(a.ph * 1.0) * (a.state === 'walk' ? 0.5 : 0.9) : 0;
+      const sw = moving ? VE.M.sin(a.ph * 1.0) * (a.state === 'walk' ? 0.5 : 0.9) : 0;
       const legs = [['legFL', 1], ['legFR', -1], ['legBL', -1], ['legBR', 1]];
       for (const [n, sgn] of legs) { const i = A.idx[n]; if (i === undefined) continue; _q.setFromAxisAngle(_x, sw * sgn); out[i * 7 + 3] = _q.x; out[i * 7 + 4] = _q.y; out[i * 7 + 5] = _q.z; out[i * 7 + 6] = _q.w; }
       const h = A.idx.head;
-      if (h !== undefined) { _q.setFromAxisAngle(_x, a.state === 'eat' ? 0.9 : a.state === 'alert' ? -0.3 : Math.sin(T * 0.7 + a.id) * 0.1); out[h * 7 + 3] = _q.x; out[h * 7 + 4] = _q.y; out[h * 7 + 5] = _q.z; out[h * 7 + 6] = _q.w; }
+      if (h !== undefined) { _q.setFromAxisAngle(_x, a.state === 'eat' ? 0.9 : a.state === 'alert' ? -0.3 : VE.M.sin(T * 0.7 + a.id) * 0.1); out[h * 7 + 3] = _q.x; out[h * 7 + 4] = _q.y; out[h * 7 + 5] = _q.z; out[h * 7 + 6] = _q.w; }
       const b = A.idx.body;
-      if (b !== undefined) out[b * 7 + 1] += moving ? Math.abs(Math.sin(a.ph)) * 0.02 : a.state === 'rest' ? -0.5 * out[b * 7 + 1] : 0;
+      if (b !== undefined) out[b * 7 + 1] += moving ? Math.abs(VE.M.sin(a.ph)) * 0.02 : a.state === 'rest' ? -0.5 * out[b * 7 + 1] : 0;
     }
     render(wild, camera, dt) {
       if (!wild) return;
@@ -789,7 +788,7 @@
       for (const a of wild.list) {
         if (a.dead) continue;
         const S = this.sp[a.key]; if (!S) { a.vis = false; continue; }
-        const ax = VE.ipos(a, 'x'), az = VE.ipos(a, 'z'), arot = a.tree && a.key === 'squirrel' && (a.state === 'up' || a.state === 'down') ? Math.atan2(a.tree.x - a.x, a.tree.z - a.z) : VE.irot(a);
+        const ax = VE.ipos(a, 'x'), az = VE.ipos(a, 'z'), arot = a.tree && a.key === 'squirrel' && (a.state === 'up' || a.state === 'down') ? VE.M.atan2(a.tree.x - a.x, a.tree.z - a.z) : VE.irot(a);
         const gy = w.heightAt(ax, az);
         _sph.center.set(ax, gy + 0.2 + (a.y || 0), az); _sph.radius = 0.6;
         a.vis = camera ? _fr.intersectsSphere(_sph) : true;            // alleen weergave (niet in de snapshot)
@@ -804,7 +803,7 @@
         const spd = a.state === 'walk' ? a.spd : a.state === 'fly' ? 1.4 : a.sp.run;
         if (!a.ownPh) a.ph = (a.ph || 0) + (moving ? dt * (a.state === 'fly' ? (a.glide ? 1 : 1.15) : spd * 1.1 + 0.5) : 0);
         if (!a._pose) { a._pose = new Float32Array(nodes.length * 7); a._from = new Float32Array(nodes.length * 7); a._blend = 0; a._clip = null; }
-        const far = (a.x - cx) ** 2 + (a.z - cz) ** 2 > 900;
+        const far = VE.M.sq(a.x - cx) + VE.M.sq(a.z - cz) > 900;
         if (A.proc) this.procPose(A, a, T, a._pose);
         else {
           const pick = choose(A, a, T);
@@ -838,10 +837,10 @@
           const sc = a.sc * a.sp.size * (0.55 + 0.45 * a.age);        // kleine dieren iets groter: leesbaar van boven
           // op de helling: lijf volgt de grond (voor- en achterpoten, linker- en rechterkant op de grond)
           if (!a.sp.fly && a.key !== 'squirrel' && !pitch) {
-            const L = a.sp.len * sc, Wd = L * 0.6, s = Math.sin(arot), c = Math.cos(arot);
+            const L = a.sp.len * sc, Wd = L * 0.6, s = VE.M.sin(arot), c = VE.M.cos(arot);
             const hf = w.heightAt(ax + s * L, az + c * L), hk = w.heightAt(ax - s * L, az - c * L);
             const hr = w.heightAt(ax + c * Wd, az - s * Wd), hl = w.heightAt(ax - c * Wd, az + s * Wd);
-            const tp = VE.clamp(-Math.atan2(hf - hk, 2 * L), -0.5, 0.5), tr = VE.clamp(Math.atan2(hr - hl, 2 * Wd), -0.4, 0.4);
+            const tp = VE.clamp(-VE.M.atan2(hf - hk, 2 * L), -0.5, 0.5), tr = VE.clamp(VE.M.atan2(hr - hl, 2 * Wd), -0.4, 0.4);
             const f = a.tp === undefined ? 1 : Math.min(1, dt * 8);
             a.tp = (a.tp || 0) + (tp - (a.tp || 0)) * f; a.tr = (a.tr || 0) + (tr - (a.tr || 0)) * f;
             y = Math.max(gy, (hf + hk) * 0.5);
@@ -860,7 +859,7 @@
         }
         // vachtkleur: variatie per dier (lichter/donkerder, warmer/kouder), vast per dier
         if (!a.look) {
-          const h = n => { const v = Math.sin(a.id * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+          const h = n => { const v = VE.M.sin(a.id * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
           const P = LOOK[a.key], l = P ? 0.97 + (h(1) - 0.5) * 2 * P[0] : 0.93 + a.var * 0.035, wm = P ? (h(2) - 0.5) * 2 * P[1] : 0;
           a.look = [Math.min(1.12, l * (1 + wm)), l * (1 + wm * 0.15), l * (1 - wm)];
         }

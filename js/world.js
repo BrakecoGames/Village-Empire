@@ -35,7 +35,7 @@
       const E = this.explored, soft = 2.2;
       for (let j = Math.max(0, Math.floor(z - r)); j <= Math.min(N - 1, Math.ceil(z + r)); j++)
         for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(N - 1, Math.ceil(x + r)); i++) {
-          const d = Math.hypot(i + 0.5 - x, j + 0.5 - z); if (d > r) continue;
+          const d = VE.M.hypot(i + 0.5 - x, j + 0.5 - z); if (d > r) continue;
           const v = d < r - soft ? 1 : 1 - VE.smooth(r - soft, r, d), k = j * N + i;
           if (v > E[k] + 0.01) { E[k] = v; this.fogDirty = true; this.fogDirtyForSurvey = true; }
         }
@@ -51,7 +51,7 @@
       const F = this.features && this.features.volcano;
       let top = 0;
       for (let z = 0; z <= N; z++) for (let x = 0; x <= N; x++) {
-        if (F && Math.hypot(x - F.x, z - F.z) < F.r * 0.6) continue;           // alleen de vulkaantop mag erboven uitsteken
+        if (F && VE.M.hypot(x - F.x, z - F.z) < F.r * 0.6) continue;           // alleen de vulkaantop mag erboven uitsteken
         top = Math.max(top, this.H[z * V1 + x]);
       }
       this.fogTop = Math.max(3.2, top + 1.65);                // + ruimte voor de hoogste boomtoppen
@@ -108,7 +108,7 @@
           const cg = new THREE.BufferGeometry();
           cg.setAttribute('position', g.attributes.position); cg.setAttribute('fogA', g.attributes.fogA); cg.setIndex(ix);
           lo = 0; hi = this.fogTop;
-          cg.boundingSphere = new THREE.Sphere(new THREE.Vector3((ci + i1) / 2, (lo + hi) / 2, (cj + j1) / 2), Math.hypot(i1 - ci, j1 - cj, hi - lo + 2) / 2 + 0.5);
+          cg.boundingSphere = new THREE.Sphere(new THREE.Vector3((ci + i1) / 2, (lo + hi) / 2, (cj + j1) / 2), VE.M.hypot(i1 - ci, j1 - cj, hi - lo + 2) / 2 + 0.5);
           const cm = new THREE.Mesh(cg, m); cm.renderOrder = 10; cm.name = 'fogChunk'; cm.frustumCulled = true;
           cm.userData.r = [ci, cj, i1, j1];
           this.root.add(cm); this.fogChunks.push(cm);
@@ -201,13 +201,13 @@
       const n = VE.noise(this.seed), n2 = VE.noise(this.seed + 77), n3 = VE.noise(this.seed + 191), n4 = VE.noise(this.seed + 333);
       const cx = this.start.i + 1, cz = this.start.j + 1;
       const ph = (this.seed % 97) * 0.13;
-      const rv = z => N * 0.76 + Math.sin(z * 0.11 + ph) * 3.5 + Math.sin(z * 0.043 + 1.7) * 3.5;
+      const rv = z => N * 0.76 + VE.M.sin(z * 0.11 + ph) * 3.5 + VE.M.sin(z * 0.043 + 1.7) * 3.5;
       const fords = [N * 0.5, N * 0.14, N * 0.86];
       for (let z = 0; z <= N; z++) for (let x = 0; x <= N; x++) {
         const e = n.fbm(x * 0.05, z * 0.05, 4);
         let h = 0.75 + (e - 0.42) * 3.6;
         // rolling mountain range in the north-west
-        const md = Math.hypot(x - N * 0.12, z - N * 0.14) / (N * 0.42);
+        const md = VE.M.hypot(x - N * 0.12, z - N * 0.14) / (N * 0.42);
         const m = VE.smooth(1.0, 0.3, md + (n2.fbm(x * 0.07, z * 0.07, 3) - 0.5) * 0.7);
         if ((this.gen || 1) >= 2) h = this.mountainH(h, m, n3.fbm(x * 0.22, z * 0.22, 2));
         else h += m * m * 5.2 + m * n3.fbm(x * 0.22, z * 0.22, 2) * 1.6;
@@ -219,19 +219,19 @@
         h = VE.lerp(h, -0.75, rc);
         if (ford > 0 && d < 3) h = Math.max(h, VE.lerp(h, 0.22, ford));
         // two little lakes
-        const l1 = Math.hypot(x - (cx - 7.5), z - (cz + 5.5)) + (n4(x * 0.3, z * 0.3) - 0.5) * 1.5;
+        const l1 = VE.M.hypot(x - (cx - 7.5), z - (cz + 5.5)) + (n4(x * 0.3, z * 0.3) - 0.5) * 1.5;
         h = VE.lerp(h, -0.6, VE.smooth(3.0, 1.3, l1));
-        const l2 = Math.hypot(x - N * 0.32, z - N * 0.84) + (n4(x * 0.3 + 9, z * 0.3) - 0.5) * 2;
+        const l2 = VE.M.hypot(x - N * 0.32, z - N * 0.84) + (n4(x * 0.3 + 9, z * 0.3) - 0.5) * 2;
         h = VE.lerp(h, -0.6, VE.smooth(4.2, 1.8, l2));
         // gentle starting meadow
-        const sd = Math.hypot(x - cx, z - cz);
+        const sd = VE.M.hypot(x - cx, z - cz);
         h = VE.lerp(h, 0.85 + (e - 0.5) * 0.4, VE.smooth(7.5, 2.5, sd) * (1 - VE.smooth(3.0, 1.3, l1)));
         this.H[z * V1 + x] = h;
         this.gnoise[z * V1 + x] = n4.fbm(x * 0.09 + 5, z * 0.09 - 3, 3);
       }
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i;
-        const md = Math.hypot(i + 0.5 - N * 0.12, j + 0.5 - N * 0.14) / (N * 0.42);
+        const md = VE.M.hypot(i + 0.5 - N * 0.12, j + 0.5 - N * 0.14) / (N * 0.42);
         this.mount[k] = VE.smooth(1.0, 0.3, md + (n2.fbm(i * 0.07, j * 0.07, 3) - 0.5) * 0.7);
         this.forest[k] = n3.fbm(i * 0.085 + 20, j * 0.085 - 13, 3);
         const hc = this.tileH(i, j);
@@ -300,7 +300,7 @@
         for (const k of ['position', 'normal', 'color']) cg.setAttribute(k, g.attributes[k]);
         cg.setIndex(idx);
         const cx = (ci + i1) / 2, cz = (cj + j1) / 2, cy = (lo + hi) / 2;
-        cg.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.hypot(i1 - ci, j1 - cj, hi - lo + 2) / 2 + 0.5);
+        cg.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), VE.M.hypot(i1 - ci, j1 - cj, hi - lo + 2) / 2 + 0.5);
         const m = new THREE.Mesh(cg, mat);
         m.receiveShadow = true; m.name = 'terrainChunk'; m.frustumCulled = true;
         this.root.add(m); chunks.push(m);
@@ -543,8 +543,10 @@
       }
       this.buildDecorLegacy(rand);
     }
+    /* Gras en bloemen verbruiken random-getallen van de wereld: het aantal mag dus niet van het apparaat afhangen,
+       anders staan bomen en rotsen op mobiel anders dan op de computer (multiplayer: iedereen dezelfde wereld). */
     skipLegacyDecor(rand) {
-      const cap = VE.isMobile ? 2600 : 5200, fcap = VE.isMobile ? 700 : 1400;
+      const cap = 5200, fcap = 1400;
       let t = 0, f = 0;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i; if (this.type[k] === 1 || this.type[k] === 2) continue;
@@ -559,7 +561,7 @@
       }
     }
     buildDecorLegacy(rand) {
-      const cap = VE.isMobile ? 2600 : 5200, fcap = VE.isMobile ? 700 : 1400;
+      const cap = 5200, fcap = 1400;                               // zie skipLegacyDecor: niet per apparaat
       this.tufts = new THREE.InstancedMesh(VE.tuftGeo(), VE.swayMat({ vertexColors: true }, 0.35, 0.0, 'tuft'), cap);
       this.flowers = new THREE.InstancedMesh(VE.flowerGeo(), VE.swayMat({ vertexColors: true }, 0.4, 0.0, 'flower'), fcap);
       this.tuftPos = []; this.flowerPos = [];
@@ -622,13 +624,13 @@
     const dt = VE.TICK || 0.05;
     let f = FALL.f0, v = FALL.v0, t = 0;
     max = max || 1.45;
-    while (f < max && t < 10) { v += dt * (FALL.g0 + FALL.g1 * Math.sin(f + FALL.off)); f += v * dt; t += dt; }
+    while (f < max && t < 10) { v += dt * (FALL.g0 + FALL.g1 * VE.M.sin(f + FALL.off)); f += v * dt; t += dt; }
     return t;
   };
   class Nature {
     constructor(world, root) {
       this.w = world; this.root = root;
-      const cap = Math.round(1500 * Math.max(1, (N / 64) ** 2 * 0.6));   // grote wereld: meer bomen
+      const cap = Math.round(1500 * Math.max(1, VE.M.sq(N / 64) * 0.6));   // grote wereld: meer bomen
       this.cap = cap;
       /* Boomsoorten: elke soort is een pool met eigen InstancedMesh(es). Met de Blender-natuur
          (VE.natureGeo) zijn dat eik, beuk, oude eik, berk, den, spar, fruitbomen, jonge boom en twee
@@ -636,7 +638,7 @@
       this.glb = !!VE.natureGeo;
       this.pools = {};
       this.trees = [];
-      this.rockMesh = new THREE.InstancedMesh(VE.rockGeo(), new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 8 }), Math.round(600 * Math.max(1, (N / 64) ** 2 * 0.6)));
+      this.rockMesh = new THREE.InstancedMesh(VE.rockGeo(), new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 8 }), Math.round(600 * Math.max(1, VE.M.sq(N / 64) * 0.6)));
       this.rockMesh.castShadow = this.rockMesh.receiveShadow = true; this.rockMesh.count = 0; this.rockMesh.frustumCulled = false;
       root.add(this.rockMesh);
       this.rocks = []; this.rockFree = []; this.rockUsed = 0;
@@ -667,7 +669,7 @@
         this.trunkMat = this.trunkMat || new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 3 });
         meshes = [new THREE.InstancedMesh(g.trunk, this.trunkMat, cap), new THREE.InstancedMesh(g.crown, VE.swayMat({ vertexColors: true }, t === 1 ? 0.035 : 0.05, 0.3, 'tree' + t), cap)];
       } else {
-        cap = Math.round((VE.TREE_CAP[name] || 400) * Math.max(1, (N / 64) ** 2 * 0.6));   // grote wereld: meer bomen
+        cap = Math.round((VE.TREE_CAP[name] || 400) * Math.max(1, VE.M.sq(N / 64) * 0.6));   // grote wereld: meer bomen
         const conifer = name === 'tree_pine' || name === 'tree_spruce';
         meshes = [new THREE.InstancedMesh(VE.natureGeo[name], VE.windMat({}, { amp: conifer ? 0.035 : 0.045, flutter: conifer ? 0.002 : 0.007, base: 0.12, pow: 1.5 }, name), cap)];
         meshes[0].setColorAt(0, _c.setHex(0xffffff));
@@ -738,16 +740,16 @@
        houthakker hem in stukken hakt (buckTree). */
     fellTree(t, dir) {
       t.falling = true; t.fall = FALL.f0; t.fallV = FALL.v0; t.landed = false;
-      t.fallDir = dir || [Math.sin(t.rot), Math.cos(t.rot)];
+      t.fallDir = dir || [VE.M.sin(t.rot), VE.M.cos(t.rot)];
       const s = t.sc * (0.18 + 0.82 * Math.min(1, t.growth)), w = this.w, sp = t.sp || '';
       const hc = (sp === 'tree_pine' ? 0.88 : sp === 'tree_birch' ? 0.8 : sp === 'tree_spruce' ? 0.55 : /apple|pear|blossom/.test(sp) ? 0.52 : 0.72) * s;
       const rc = (sp === 'tree_spruce' ? 0.2 : /apple|pear|blossom|birch/.test(sp) ? 0.18 : 0.24) * s;
       const g0 = w.heightAt(t.x, t.z);
       let max = 1.5;
       for (let a = 0.9; a <= 1.5; a += 0.02) {
-        const x = t.x + t.fallDir[0] * hc * Math.sin(a), z = t.z + t.fallDir[1] * hc * Math.sin(a);
+        const x = t.x + t.fallDir[0] * hc * VE.M.sin(a), z = t.z + t.fallDir[1] * hc * VE.M.sin(a);
         const gy = w.inb(Math.floor(x), Math.floor(z)) ? w.heightAt(x, z) - g0 : 0;
-        if (hc * Math.cos(a) - rc * 0.8 <= gy) { max = a; break; }
+        if (hc * VE.M.cos(a) - rc * 0.8 <= gy) { max = a; break; }
       }
       t.fallMax = max; t.trunkLen = hc * 0.78; t.logR = 0.055 * s;
     }
@@ -755,11 +757,11 @@
        buiten de kaart (16 richtingen, de beste score wint) */
     fallDir(t, cx, cz) {
       const w = this.w, N = VE.N, L = 0.95 * t.sc;
-      const away = Math.atan2(t.x - cx, t.z - cz);
+      const away = VE.M.atan2(t.x - cx, t.z - cz);
       let best = away, bs = 1e9;
       for (let k = 0; k < 16; k++) {
         const a = away + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
-        const dx = Math.sin(a), dz = Math.cos(a);
+        const dx = VE.M.sin(a), dz = VE.M.cos(a);
         let sc = Math.ceil(k / 2) * 0.6;
         for (let r = 0.3; r <= L; r += 0.15) {
           const x = t.x + dx * r, z = t.z + dz * r, i = Math.floor(x), j = Math.floor(z);
@@ -768,12 +770,12 @@
           if (w.bld[kk] || w.door[kk]) sc += 5;
           if (w.type[kk] === 1) sc += 3;
           const o = w.tree[kk];
-          if (o && o !== t && !o.dead && !o.falling && Math.hypot(o.x - x, o.z - z) < 0.3) sc += 2;
+          if (o && o !== t && !o.dead && !o.falling && VE.M.hypot(o.x - x, o.z - z) < 0.3) sc += 2;
           if (w.rock[kk]) sc += 1;
         }
         if (sc < bs) { bs = sc; best = a; }
       }
-      return [Math.sin(best), Math.cos(best)];
+      return [VE.M.sin(best), VE.M.cos(best)];
     }
     /* de omgevallen boom in stukken: de kroon gaat eraf (bladeren), de stam wordt één lange stam op de grond */
     buckTree(t) {
@@ -808,7 +810,7 @@
       const p = { x: x, z: z, dir: d, len: len, R: R, idx: idx, dead: false };
       if (idx >= 0) {
         // lokale x langs de valrichting; schaal: item-stam (0,24 lang, straal 0,035) naar de echte stam
-        _q.setFromAxisAngle(_up, Math.atan2(-d[1], d[0]));
+        _q.setFromAxisAngle(_up, VE.M.atan2(-d[1], d[0]));
         _m.compose(_p.set(x, this.w.heightAt(x, z) + R * 0.85, z), _q, _s.set(len / 0.24, R / 0.035, R / 0.035));
         this.logMesh.setMatrixAt(idx, _m); this.logMesh.instanceMatrix.needsUpdate = true;
       }
@@ -920,7 +922,7 @@
         if (t.falling) {
           if (t.landed) continue;
           // vallen: zwaartekracht (sneller naarmate hij schuiner hangt), stilstaan op de grond met een stuit
-          t.fallV += dt * (FALL.g0 + FALL.g1 * Math.sin(t.fall + FALL.off)); t.fall += t.fallV * dt;
+          t.fallV += dt * (FALL.g0 + FALL.g1 * VE.M.sin(t.fall + FALL.off)); t.fall += t.fallV * dt;
           const max = t.fallMax || 1.45;
           if (t.fall >= max) {
             t.fall = max;
@@ -968,11 +970,11 @@
     /* starts: startplekken van de spelers die meedoen (elk een gegarandeerd bosje en rotsblokken); standaard de eerste */
     populate(rand, starts) {
       const w = this.w, N = VE.N, S = (starts && starts.length ? starts : [w.start]).map(s => ({ cx: s.i + 1, cz: s.j + 1 })), cx = S[0].cx, cz = S[0].cz;
-      const nearStart = (i, j) => S.some(s => Math.hypot(i + 0.5 - s.cx, j + 0.5 - s.cz) < 3.6);
+      const nearStart = (i, j) => S.some(s => VE.M.hypot(i + 0.5 - s.cx, j + 0.5 - s.cz) < 3.6);
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i; const ty = w.type[k];
         if (ty === 1) continue;
-        const d = Math.min(...S.map(s => Math.hypot(i + 0.5 - s.cx, j + 0.5 - s.cz)));
+        const d = Math.min(...S.map(s => VE.M.hypot(i + 0.5 - s.cx, j + 0.5 - s.cz)));
         if (d < 3.6) continue;
         if (ty === 2 || (w.mount[k] > 0.35 && ty !== 3)) {
           if (rand() < 0.16 && w.slope(i, j) < 1.6) { this.addRock(i, j, 8, rand); continue; }

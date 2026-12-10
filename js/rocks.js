@@ -28,7 +28,7 @@
   function footInfo(geo) {
     const a = geo.attributes.position.array;
     let minY = 1e9, maxY = -1e9, r = 0;
-    for (let i = 0; i < a.length; i += 3) { minY = Math.min(minY, a[i + 1]); maxY = Math.max(maxY, a[i + 1]); r = Math.max(r, Math.hypot(a[i], a[i + 2])); }
+    for (let i = 0; i < a.length; i += 3) { minY = Math.min(minY, a[i + 1]); maxY = Math.max(maxY, a[i + 1]); r = Math.max(r, VE.M.hypot(a[i], a[i + 2])); }
     const seen = new Set(), pts = [];
     for (let i = 0; i < a.length; i += 3) {
       if (a[i + 1] > minY + 0.004) continue;
@@ -90,7 +90,7 @@
     }
     put(i, m4, col) {
       m4.toArray(this.M, i * 16);
-      const e = m4.elements; this.S[i] = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
+      const e = m4.elements; this.S[i] = Math.max(VE.M.hypot(e[0], e[1], e[2]), VE.M.hypot(e[4], e[5], e[6]), VE.M.hypot(e[8], e[9], e[10]));
       if (col) { this.C[i * 3] = col.r; this.C[i * 3 + 1] = col.g; this.C[i * 3 + 2] = col.b; }
       this.dirty = true;
     }

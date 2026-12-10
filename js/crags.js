@@ -41,7 +41,7 @@
     const busy = k => w.tree[k] || w.rock[k] || w.bld[k] || w.door[k] || (w.lmk && w.lmk[k]) || w.field[k] || w.road[k];
     const top = w.fogTop || 99;
     const starts = (w.starts && w.starts.length ? w.starts : [w.start]).filter(Boolean).map(s => [s.i + 1, s.j + 1]);
-    const nearStart = (i, j, r) => starts.some(s => (i - s[0]) ** 2 + (j - s[1]) ** 2 < r * r);
+    const nearStart = (i, j, r) => starts.some(s => VE.M.sq(i - s[0]) + VE.M.sq(j - s[1]) < r * r);
     const vmap = new Int8Array(N * N).fill(-1), taken = new Uint8Array(N * N);
     // rotsblok kiezen: nooit hetzelfde model als een buur
     const pickRock = (i, j) => {
@@ -65,7 +65,7 @@
         if (r < 0.62) {
           kind = 'cliff';
           // voorkant naar de laagste buurtegel (de zee)
-          let lo = 1e9; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const hh = w.tileH(i + di, j + dj); if (hh < lo) { lo = hh; yaw = Math.atan2(di, dj); } }
+          let lo = 1e9; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const hh = w.tileH(i + di, j + dj); if (hh < lo) { lo = hh; yaw = VE.M.atan2(di, dj); } }
           sc = 0.95 + rnd() * 0.4;
         }
       } else if (t === 2 && v === 5) {
@@ -102,7 +102,7 @@
       const cnt = A.n + Math.floor(rnd() * 2.5);
       for (let q = 0; q < cnt; q++) {
         const a = rnd() * Math.PI * 2, d = A.r + 0.03 + rnd() * 0.2;
-        const x = A.x + Math.cos(a) * d, z = A.z + Math.sin(a) * d, i = Math.floor(x), j = Math.floor(z);
+        const x = A.x + VE.M.cos(a) * d, z = A.z + VE.M.sin(a) * d, i = Math.floor(x), j = Math.floor(z);
         if (!w.inb(i, j)) continue;
         const kk = j * N + i, t = w.type[kk];
         // op de eigen tegel mag het (buiten de voet van de rots), elders alleen op een vrije tegel

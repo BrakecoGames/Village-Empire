@@ -53,7 +53,7 @@
     const px = ix - N / 2, py = N / 2 - iz;
     const sh = shore ? shore[iz * (N + 1) + ix] : 0;
     const calm = 0.55 + 0.45 * (1 - VE.smooth(2.0, 6.0, sh));
-    return (Math.sin(px * 1.7 + t * 1.4) * 0.028 + Math.cos(py * 1.9 + t * 1.1) * 0.028 + Math.sin((px + py) * 0.9 + t * 0.7) * 0.02) * calm;
+    return (VE.M.sin(px * 1.7 + t * 1.4) * 0.028 + VE.M.cos(py * 1.9 + t * 1.1) * 0.028 + VE.M.sin((px + py) * 0.9 + t * 0.7) * 0.02) * calm;
   }
   VE.waterY = function (x, z, t) {
     const g = VE.game, w = g && g.world, N = VE.N;
@@ -77,7 +77,7 @@
   /* waar de dobber landt: voor de visser, ~1–1,5 tegel ver, altijd in bevisbaar water (ook bij rare oevers) */
   VE.castTarget = function (s) {
     const w = VE.game.world, h = hash(s.id, Math.round(s.x * 40) * 977 + Math.round(s.z * 40));
-    const dx = Math.sin(s.rot), dz = Math.cos(s.rot), px = dz, pz = -dx;
+    const dx = VE.M.sin(s.rot), dz = VE.M.cos(s.rot), px = dz, pz = -dx;
     const pref = 1.05 + (h % 100) / 100 * 0.5, lat = (((h >>> 8) % 100) / 100 - 0.5) * 0.5;
     const tryAt = (D, L) => { const x = s.x + dx * D + px * L, z = s.z + dz * D + pz * L; return fishable(w, x, z) ? [x, z] : null; };
     for (const L of [lat, lat * 0.4, 0]) for (let D = pref; D >= 0.55; D -= 0.05) { const r = tryAt(D, L); if (r) return r; }
@@ -162,9 +162,9 @@
       switch (ph.ph) {
         case 'cast': return ph.k < 0.5 ? 0.03 + ph.k * 0.1 : 0.08 - (ph.k - 0.5) * 0.1;      // zwiep
         case 'wait': return 0.05;
-        case 'bite': return 0.05 + Math.max(0, Math.sin(ph.t * 17)) * 0.04 * ph.k;
-        case 'strike': return hit ? 0.05 + ease(ph.k) * 0.38 : 0.05 + Math.sin(ph.k * Math.PI) * 0.2;
-        case 'reel': return hit ? 0.36 + Math.sin(ph.t * 9) * 0.06 : 0.1;
+        case 'bite': return 0.05 + Math.max(0, VE.M.sin(ph.t * 17)) * 0.04 * ph.k;
+        case 'strike': return hit ? 0.05 + ease(ph.k) * 0.38 : 0.05 + VE.M.sin(ph.k * Math.PI) * 0.2;
+        case 'reel': return hit ? 0.36 + VE.M.sin(ph.t * 9) * 0.06 : 0.1;
         default: return hit ? 0.3 * (1 - ph.k) + 0.14 : 0.06;
       }
     }
@@ -174,7 +174,7 @@
       if (this.n >= MAXF) return null;
       this.n++;
       const F = this.session(s, ph), T = VE.uTime.value, hit = ph.hit;
-      const dx = Math.sin(s.rot), dz = Math.cos(s.rot);
+      const dx = VE.M.sin(s.rot), dz = VE.M.cos(s.rot);
       // landingsplek bij de oever en het punt vóór de visser waar hij de vis pakt
       const lx = s.x + dx * 0.38, lz = s.z + dz * 0.38;
       let bx = F.tx, bz = F.tz, by, tilt = 0, under = 0, fishAt = null, grab = null, tension = 0, hang = false;
@@ -187,7 +187,7 @@
           if (!F.r0) F.r0 = [tip.x, tip.y - 0.07, tip.z];
           const u = (ph.k - REL) / (1 - REL), e = 1 - (1 - u) * (1 - u);
           bx = F.r0[0] + (F.tx - F.r0[0]) * e; bz = F.r0[2] + (F.tz - F.r0[2]) * e;
-          by = F.r0[1] + (wy - F.r0[1]) * u + Math.sin(u * Math.PI) * 0.32;
+          by = F.r0[1] + (wy - F.r0[1]) * u + VE.M.sin(u * Math.PI) * 0.32;
           tilt = (1 - u) * 1.1; tension = 0.45;
           if (u > 0.98 && !F.landed) { F.landed = true; this.splash(F.tx, wy, F.tz, far, true); }
         }
@@ -196,31 +196,31 @@
         // drijven: deinen op de golfjes, iets kantelen met de helling van het water
         const gx = VE.waterY(bx + 0.06, bz, T) - VE.waterY(bx - 0.06, bz, T), gz = VE.waterY(bx, bz + 0.06, T) - VE.waterY(bx, bz - 0.06, T);
         const ph0 = s.id * 1.7;
-        by = wy + Math.sin(T * 2.3 + ph0) * 0.0025;
-        _e.set(gz * 3 + Math.sin(T * 1.3 + ph0) * 0.05, 0, -gx * 3 + Math.cos(T * 1.1 + ph0) * 0.05);
+        by = wy + VE.M.sin(T * 2.3 + ph0) * 0.0025;
+        _e.set(gz * 3 + VE.M.sin(T * 1.3 + ph0) * 0.05, 0, -gx * 3 + VE.M.cos(T * 1.1 + ph0) * 0.05);
         if (ph.ph === 'wait') {
-          if (ph.t < 0.6) under = Math.sin(ph.t / 0.6 * Math.PI) * 0.012;                     // na het landen even inzakken
+          if (ph.t < 0.6) under = VE.M.sin(ph.t / 0.6 * Math.PI) * 0.012;                     // na het landen even inzakken
           if (T > F.nextRip && !far) { F.nextRip = T + 1.0 + ((hash(s.id, Math.floor(T)) % 100) / 100) * 0.9; this.ripple(bx, bz, false); }
         } else if (ph.ph === 'bite') {
-          const tk = Math.max(0, Math.sin(ph.t * 17)) * (0.3 + ph.k);                       // tikjes, steeds dieper
+          const tk = Math.max(0, VE.M.sin(ph.t * 17)) * (0.3 + ph.k);                       // tikjes, steeds dieper
           under = tk * 0.016 + (ph.k > 0.75 ? (ph.k - 0.75) * 0.12 : 0);
           tension = 0.25 * ph.k;
           if (T > F.nextRip && !far) { F.nextRip = T + 0.3; this.ripple(bx, bz, false); }
         } else if (ph.ph === 'strike') {
           if (hit) { under = 0.045 + ease(ph.k) * 0.02; tension = 1; }
-          else { under = Math.max(0, 0.04 * (1 - ph.k * 2)); tension = 0.3 + 0.4 * Math.sin(ph.k * Math.PI); }
+          else { under = Math.max(0, 0.04 * (1 - ph.k * 2)); tension = 0.3 + 0.4 * VE.M.sin(ph.k * Math.PI); }
           if (!F.struck) { F.struck = true; this.splash(bx, wy, bz, far, false); this.ripple(bx, bz, true); }
         } else if (ph.ph === 'reel') {
           const e = ease(ph.k);
           bx = F.tx + (lx - F.tx) * e; bz = F.tz + (lz - F.tz) * e;
           const wy2 = VE.waterY(bx, bz, T); by = wy2;
           if (hit) {
-            under = 0.02 + Math.sin(ph.t * 11) * 0.008; tension = 1;
+            under = 0.02 + VE.M.sin(ph.t * 11) * 0.008; tension = 1;
             // de vis net onder het water, achter de dobber
             fishAt = [bx + (F.tx - lx) * 0.05, wy2 - 0.035, bz + (F.tz - lz) * 0.05, 0.4];
             if (T > F.nextSp && !far) { F.nextSp = T + 0.22; this.splash(fishAt[0], wy2, fishAt[2], far, false); this.ripple(fishAt[0], fishAt[2], false); }
           } else { under = 0; tension = 0.6; }
-          _e.x += Math.sin(ph.t * 9) * 0.25 * (hit ? 1 : 0.4);
+          _e.x += VE.M.sin(ph.t * 9) * 0.25 * (hit ? 1 : 0.4);
         } else {     // land
           F.struck = false;
           const e = ease(Math.min(1, ph.k / 0.7));
@@ -230,7 +230,7 @@
           const cx = _v.x, cz = _v.z, hy = _v.y + (hit ? 0.0 : 0.05);
           bx = lx + (cx - lx) * e; bz = lz + (cz - lz) * e;
           const wl = VE.waterY(lx, lz, T);
-          by = wl + (hy + 0.09 - wl) * e + Math.sin(e * Math.PI) * 0.06;
+          by = wl + (hy + 0.09 - wl) * e + VE.M.sin(e * Math.PI) * 0.06;
           hang = e > 0.05; tension = 1;
           if (hit) {
             fishAt = [bx, by - 0.09, bz, 1];
@@ -250,9 +250,9 @@
       if (fishAt) {
         const sp = F.sp, i = this.nf[sp];
         if (i < 16) {
-          const wig = Math.sin(T * (fishAt[3] > 0.5 ? 24 : 14) + s.id) * (fishAt[3] > 0.5 ? 0.55 : 0.3);
-          if (fishAt[3] > 0.5) _e.set(0, Math.atan2(dx, dz) + wig * 0.5, Math.PI / 2 + wig * 0.35, 'YXZ');      // hangt aan de bek, kop omhoog
-          else _e.set(0, Math.atan2(F.tx - lx, F.tz - lz) - Math.PI / 2 + wig, 0, 'YXZ');                      // zwemt onder water mee
+          const wig = VE.M.sin(T * (fishAt[3] > 0.5 ? 24 : 14) + s.id) * (fishAt[3] > 0.5 ? 0.55 : 0.3);
+          if (fishAt[3] > 0.5) _e.set(0, VE.M.atan2(dx, dz) + wig * 0.5, Math.PI / 2 + wig * 0.35, 'YXZ');      // hangt aan de bek, kop omhoog
+          else _e.set(0, VE.M.atan2(F.tx - lx, F.tz - lz) - Math.PI / 2 + wig, 0, 'YXZ');                      // zwemt onder water mee
           _q.setFromEuler(_e);
           const sc = VE.ITEM_SCALE * 0.85;
           _m.compose(_v.set(fishAt[0], fishAt[1], fishAt[2]), _q, _s.set(sc, sc, sc));
@@ -263,7 +263,7 @@
       // ---- lijn: top → dobber (doorhangend of strak), en een stukje onder de dobber
       const P = this.pa.array, seg = far ? SEG_FAR : SEG, w = VE.game.world;
       const ax = tip.x, ay = tip.y, az = tip.z, ex = bx, ey = topY, ez = bz;
-      const len = Math.hypot(ex - ax, ez - az);
+      const len = VE.M.hypot(ex - ax, ez - az);
       const sag = (1 - tension) * (0.012 + len * 0.11);
       let o = this.nv * 3, px = ax, py = ay, pz = az;
       for (let k = 1; k <= seg; k++) {
@@ -293,7 +293,7 @@
       const keep = [];
       for (const r of this.rings) {
         r.a += dt; if (r.a >= r.life) continue; keep.push(r);
-        const u = r.a / r.life, rad = r.r0 + (r.r1 - r.r0) * (1 - (1 - u) * (1 - u)), f = Math.pow(1 - u, 1.4) * r.k;
+        const u = r.a / r.life, rad = r.r0 + (r.r1 - r.r0) * (1 - (1 - u) * (1 - u)), f = VE.M.pow(1 - u, 1.4) * r.k;
         _m.compose(_v.set(r.x, r.y, r.z), _q.identity(), _s.set(rad, 1, rad));
         this.rip.setMatrixAt(n, _m); this.rip.setColorAt(n, _c.setRGB(f, f, f)); n++;
       }

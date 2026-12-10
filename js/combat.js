@@ -88,7 +88,7 @@
       b.shotT = (b.shotT || 0) - dt;
       if (b.shotT > 0) continue;
       let best = null, bd = TOWER_R * TOWER_R;
-      for (const s of sol) { if (s.sol.hp <= 0 || !this.enemies(b.owner, s.owner)) continue; const d = (s.x - b.cx) ** 2 + (s.z - b.cz) ** 2; if (d < bd) { bd = d; best = s; } }
+      for (const s of sol) { if (s.sol.hp <= 0 || !this.enemies(b.owner, s.owner)) continue; const d = VE.M.sq(s.x - b.cx) + VE.M.sq(s.z - b.cz); if (d < bd) { bd = d; best = s; } }
       if (!best) { b.shotT = 0.5; continue; }
       b.shotT = TOWER_RATE;
       emit('arrow', { x: b.cx, y: b.y + 1.4, z: b.cz, tx: best.x, ty: (best.y || 0) + 0.25, tz: best.z });
@@ -97,7 +97,7 @@
     for (const s of dead) this.killSoldier(s);
     // vijandelijke soldaten bij mijn dorpshuis: waarschuwen (eens per 30 s)
     const hq = this.hqOf(this.me);
-    if (hq && this.time - (this.alarmT || -99) > 30 && sol.some(s => this.enemies(this.me, s.owner) && (s.x - hq.cx) ** 2 + (s.z - hq.cz) ** 2 < 220)) {
+    if (hq && this.time - (this.alarmT || -99) > 30 && sol.some(s => this.enemies(this.me, s.owner) && VE.M.sq(s.x - hq.cx) + VE.M.sq(s.z - hq.cz) < 220)) {
       this.alarmT = this.time; emit('toast', { text: '⚠️ Enemy soldiers near your Village Hall!', all: true }); sfx('fanfare', hq.cx, hq.cz);
     }
     this.cur = this.me;
@@ -134,7 +134,7 @@
   /* mondingsvuur: waar de loop eindigt (haakbus in de handen; kanon voor de kanonnier, zie js/cannon.js) */
   const muzzle = (s, st) => {
     const C = st.ball && VE.CANNON_AT, f = C ? C.muzzle : 0.36, sd = C ? C.side : 0, y = (s.y || 0) + (C ? C.y : st.ball ? 0.19 : 0.33);
-    return { x: s.x + Math.sin(s.rot) * f + Math.cos(s.rot) * sd, y: y, z: s.z + Math.cos(s.rot) * f - Math.sin(s.rot) * sd };
+    return { x: s.x + VE.M.sin(s.rot) * f + VE.M.cos(s.rot) * sd, y: y, z: s.z + VE.M.cos(s.rot) * f - VE.M.sin(s.rot) * sd };
   };
   const fire = (s, st) => { const m = muzzle(s, st); emit('muzzle', { x: m.x, y: m.y, z: m.z, rot: s.rot, big: !!st.ball, id: s.id }); sfx(st.ball ? 'cannon' : 'gun', s.x, s.z); return m; };
 
@@ -148,17 +148,17 @@
     const reach = S.range + 0.25, aggro = Math.max(AGGRO, S.range + 2);
     // doel kiezen: huidige vijand (als hij nog leeft en niet te ver is), anders de dichtstbijzijnde vijand
     let t = o.eng ? byId.get(o.eng) : null;
-    if (t && (t.sol.hp <= 0 || (t.x - s.x) ** 2 + (t.z - s.z) ** 2 > LEASH * LEASH)) t = null;
+    if (t && (t.sol.hp <= 0 || VE.M.sq(t.x - s.x) + VE.M.sq(t.z - s.z) > LEASH * LEASH)) t = null;
     if (!t && o.tu) { t = byId.get(o.tu) || null; if (!t) o.tu = 0; }
     if (!t) {
       let bd = aggro * aggro;
-      for (const e of sol) { if (e.sol.hp <= 0 || !this.enemies(s.owner, e.owner)) continue; const d = (e.x - s.x) ** 2 + (e.z - s.z) ** 2; if (d < bd) { bd = d; t = e; } }
+      for (const e of sol) { if (e.sol.hp <= 0 || !this.enemies(s.owner, e.owner)) continue; const d = VE.M.sq(e.x - s.x) + VE.M.sq(e.z - s.z); if (d < bd) { bd = d; t = e; } }
       // geen vijand in zicht, wel een vechtende kameraad vlakbij: te hulp schieten (zo doet de hele groep mee)
       if (!t) {
         let ad = ASSIST * ASSIST;
         for (const e of sol) {
           if (e === s || !e.sol.eng || e.owner !== s.owner) continue;
-          const d = (e.x - s.x) ** 2 + (e.z - s.z) ** 2; if (d >= ad) continue;
+          const d = VE.M.sq(e.x - s.x) + VE.M.sq(e.z - s.z); if (d >= ad) continue;
           const v = byId.get(e.sol.eng); if (v && v.sol.hp > 0) { ad = d; t = v; }
         }
       }
@@ -169,18 +169,18 @@
         if (this.rand() < 0.5) sfx('cry', s.x, s.z);
       }
       o.eng = t.id; o.vic = 0;
-      const d = Math.hypot(t.x - s.x, t.z - s.z);
+      const d = VE.M.hypot(t.x - s.x, t.z - s.z);
       if (d <= reach) {
         if (s.path) { s.path = null; s.cb = null; s.moving = false; }
-        s.rot = Math.atan2(t.x - s.x, t.z - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
+        s.rot = VE.M.atan2(t.x - s.x, t.z - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
         if (o.cd <= 0 && o.rxc !== 'c_stagger') this.startSwing(s, t, null);
       } else if (o.chase <= 0 || !s.path) {
         o.chase = 0.8; s.act = null;
         // naar een eigen plek rond de vijand (aan de kant waar ik vandaan kom; niet allemaal op hetzelfde punt)
         const r = Math.min(reach * 0.8, S.range > 2 ? reach * 0.8 : Math.max(0.42, reach * 0.8));
-        let ang = Math.atan2(s.x - t.x, s.z - t.z);
+        let ang = VE.M.atan2(s.x - t.x, s.z - t.z);
         if (S.range <= 2) ang += ((s.id % 5) - 2) * 0.28;
-        const x = t.x + Math.sin(ang) * r, z = t.z + Math.cos(ang) * r;
+        const x = t.x + VE.M.sin(ang) * r, z = t.z + VE.M.cos(ang) * r;
         if (!this.walkNear(s, x, z)) {
           const q = Math.max(0, d - reach * 0.8) / (d || 1), x2 = s.x + (t.x - s.x) * q, z2 = s.z + (t.z - s.z) * q;
           this.walkNear(s, x2, z2);
@@ -195,10 +195,10 @@
       const b = this.bmap[o.tb];
       if (!b || !b.alive) { o.ord = 'hold'; o.tb = 0; o.h = [s.x, s.z]; s.act = null; return; }
       const half = (b.size || 1) / 2 + 0.25, dx = Math.max(Math.abs(s.x - b.cx) - half, 0), dz = Math.max(Math.abs(s.z - b.cz) - half, 0);
-      const d = Math.hypot(dx, dz);
+      const d = VE.M.hypot(dx, dz);
       if (d <= reach) {
         if (s.path) { s.path = null; s.cb = null; s.moving = false; }
-        s.rot = Math.atan2(b.cx - s.x, b.cz - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
+        s.rot = VE.M.atan2(b.cx - s.x, b.cz - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
         if (o.cd <= 0) this.startSwing(s, null, b);
       } else if (o.chase <= 0 || !s.path) {
         o.chase = 1.5; s.act = null;
@@ -210,14 +210,14 @@
     }
     // na een gevecht terug naar de wachtplek
     if (s.act && !s.path) s.act = null;
-    if (o.ord === 'hold' && o.h && !s.path && !(o.vic > 0) && (o.h[0] - s.x) ** 2 + (o.h[1] - s.z) ** 2 > 0.5) {
+    if (o.ord === 'hold' && o.h && !s.path && !(o.vic > 0) && VE.M.sq(o.h[0] - s.x) + VE.M.sq(o.h[1] - s.z) > 0.5) {
       if (!this.walkTo(s, this.tileOf(o.h[0], o.h[1]), VE.K('soldierArrived'), o.h[0], o.h[1])) o.h = [s.x, s.z];
     }
   };
 
   /* korte afstand in een vrije rechte lijn: direct erheen (geen padzoeker; scheelt veel bij grote gevechten) */
   P.walkNear = function (s, x, z) {
-    const w = this.world, N = VE.N, dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
+    const w = this.world, N = VE.N, dx = x - s.x, dz = z - s.z, d = VE.M.hypot(dx, dz);
     const ti = Math.floor(x), tj = Math.floor(z);
     if (ti < 0 || tj < 0 || ti >= N || tj >= N || !w.walkable(tj * N + ti)) return false;
     if (d < 5) {
@@ -240,7 +240,7 @@
   P.swing = function (s, dt, byId, dead) {
     const o = s.sol, C = CLIPS[o.swc];
     const t = o.swt ? byId.get(o.swt) : null;
-    if (t && t.sol.hp > 0) s.rot = Math.atan2(t.x - s.x, t.z - s.z);   // blijft naar het doel kijken
+    if (t && t.sol.hp > 0) s.rot = VE.M.atan2(t.x - s.x, t.z - s.z);   // blijft naar het doel kijken
     o.sw += dt;
     while (o.swh < C.hit.length && o.sw >= C.hit[o.swh] * o.swd) { o.swh++; this.impact(s, byId, dead); }
     if (o.sw >= o.swd) { o.swc = null; o.sw = 0; }
@@ -248,10 +248,10 @@
   /* het klapmoment */
   P.impact = function (s, byId, dead) {
     const o = s.sol, S = SOL[o.t], st = STYLE[o.t], y0 = s.y || 0;
-    const hx = s.x + Math.sin(s.rot) * 0.3, hz = s.z + Math.cos(s.rot) * 0.3;
+    const hx = s.x + VE.M.sin(s.rot) * 0.3, hz = s.z + VE.M.cos(s.rot) * 0.3;
     if (o.swb) {                                                        // gebouw
       const b = this.bmap[o.swb]; if (!b || !b.alive) return;
-      if (st.gun) { const m = fire(s, st); if (st.ball) emit('ball', { x: m.x, y: m.y, z: m.z, tx: b.cx, ty: b.y + 0.35, tz: b.cz, dur: VE.shotTime(Math.hypot(b.cx - s.x, b.cz - s.z), true) }); else emit('dust', { x: b.cx - Math.sin(s.rot) * (b.size || 1) * 0.45, y: b.y + 0.3, z: b.cz - Math.cos(s.rot) * (b.size || 1) * 0.45, n: 2, small: true }); }
+      if (st.gun) { const m = fire(s, st); if (st.ball) emit('ball', { x: m.x, y: m.y, z: m.z, tx: b.cx, ty: b.y + 0.35, tz: b.cz, dur: VE.shotTime(VE.M.hypot(b.cx - s.x, b.cz - s.z), true) }); else emit('dust', { x: b.cx - VE.M.sin(s.rot) * (b.size || 1) * 0.45, y: b.y + 0.3, z: b.cz - VE.M.cos(s.rot) * (b.size || 1) * 0.45, n: 2, small: true }); }
       else if (st.ranged) { emit('arrow', { x: s.x, y: y0 + 0.32, z: s.z, tx: b.cx, ty: b.y + 0.4, tz: b.cz, bolt: !!st.bolt }); sfx(st.bolt ? 'xbow' : 'bow', s.x, s.z); }
       else { sfx('chop', s.x, s.z); emit('dust', { x: hx, y: b.y + 0.15, z: hz, n: 3, small: true }); emit('chips', { x: hx, y: b.y + 0.3, z: hz }); }
       this.hurtBuilding(b, S.atk * (S.siege || (st.ranged ? 0.6 : 1.4)), s.owner);           // kanon: zware schade aan gebouwen
@@ -259,7 +259,7 @@
     }
     const t = byId.get(o.swt);
     if (!t || t.sol.hp <= 0) { if (!st.ranged) sfx('swish', s.x, s.z); return; }
-    const d = Math.hypot(t.x - s.x, t.z - s.z);
+    const d = VE.M.hypot(t.x - s.x, t.z - s.z);
     let dmg = VE.soldierDamage(o.t, t.sol.t);
     if (st.gun) {
       // schot: mondingsvuur en rook; de kogel is (bijna) meteen raak, de kanonskogel vliegt zichtbaar.
@@ -291,7 +291,7 @@
       if (a[6]) {                                                       // kanonskogel: ook wie er vlak naast staat (halve schade)
         const r2 = a[6] * a[6];
         for (const e of byId.values()) {
-          if (e === t || e.sol.hp <= 0 || !this.enemies(a[7], e.owner) || (e.x - t.x) ** 2 + (e.z - t.z) ** 2 > r2) continue;
+          if (e === t || e.sol.hp <= 0 || !this.enemies(a[7], e.owner) || VE.M.sq(e.x - t.x) + VE.M.sq(e.z - t.z) > r2) continue;
           this.strike(e, byId.get(a[5]) || null, a[3], a[4], Math.max(1, Math.round(VE.soldierDamage(a[2], e.sol.t) * 5) / 10), a[2], dead, true);
         }
       }
@@ -302,8 +302,8 @@
   /* raak: verdedigen (schild of pareren), anders een reactie; geen bloed, alleen terugdeinzen en wankelen */
   P.strike = function (t, a, ax, az, dmg, at, dead, ranged) {
     const o = t.sol, ts = STYLE[o.t], as = STYLE[at], y = (t.y || 0) + 0.3;
-    let da = Math.atan2(ax - t.x, az - t.z) - t.rot; da = Math.atan2(Math.sin(da), Math.cos(da));
-    const px = t.x + Math.sin(t.rot + da) * 0.16, pz = t.z + Math.cos(t.rot + da) * 0.16;   // klappunt, aan de kant van de aanvaller
+    let da = VE.M.atan2(ax - t.x, az - t.z) - t.rot; da = VE.M.atan2(VE.M.sin(da), VE.M.cos(da));
+    const px = t.x + VE.M.sin(t.rot + da) * 0.16, pz = t.z + VE.M.cos(t.rot + da) * 0.16;   // klappunt, aan de kant van de aanvaller
     let blk = null;
     // verdedigen kan als hij niet slaat, of nog aan het uithalen is (dan breekt hij zijn slag af)
     const free = !o.swc || o.sw < CLIPS[o.swc].hit[0] * o.swd * 0.6 || o.sw > o.swd * 0.8;

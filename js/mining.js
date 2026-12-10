@@ -74,7 +74,7 @@
     generateSulfur(w) {
       const F = w.features && w.features.volcano; if (!F || !w.starts || w.starts.length < 3) return;
       const rnd = VE.rng((w.seed ^ 0x5017f0) >>> 0), C = [F.x, F.z], R = F.r;
-      const angs = w.starts.map(s => Math.atan2(s.j + 1 - C[1], s.i + 1 - C[0]));
+      const angs = w.starts.map(s => VE.M.atan2(s.j + 1 - C[1], s.i + 1 - C[0]));
       const mid = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d / 2; };
       const fields = angs.map(a => ({ a: a, rich: false })).concat([[0, 1], [1, 2], [2, 0]].map(p => ({ a: mid(angs[p[0]], angs[p[1]]), rich: true })));
       w.sulfurFields = [];
@@ -83,7 +83,7 @@
         let best = null, bs = 1e9;
         for (let q = 0; q < 160; q++) {
           // eerst dicht bij de gewenste richting; lukt dat niet (rivier, spleet), dan wat ruimer zoeken
-          const wide = q >= 60, a = f.a + (rnd() - 0.5) * (wide ? 0.9 : 0.35), r = R * (w.island ? (wide ? 0.55 : 0.56) + rnd() * (wide ? 0.25 : 0.14) : 0.42 + rnd() * 0.28), i = Math.floor(C[0] + Math.cos(a) * r), j = Math.floor(C[1] + Math.sin(a) * r);
+          const wide = q >= 60, a = f.a + (rnd() - 0.5) * (wide ? 0.9 : 0.35), r = R * (w.island ? (wide ? 0.55 : 0.56) + rnd() * (wide ? 0.25 : 0.14) : 0.42 + rnd() * 0.28), i = Math.floor(C[0] + VE.M.cos(a) * r), j = Math.floor(C[1] + VE.M.sin(a) * r);
           if (!w.inb(i, j)) continue;
           const k = j * N + i;
           if (w.type[k] !== 2 || w.volc[k] !== 1 || w.rock[k] || w.ore[k] || w.slope(i, j) > 1.9) continue;
@@ -130,17 +130,17 @@
         const k = j * N + i;
         if (w.type[k] !== 2 || w.rock[k]) continue;
         if (w.slope(i, j, 1) > 2.6) continue;
-        const dd = Math.hypot(i + 0.5 - cx, j + 0.5 - cz);
+        const dd = VE.M.hypot(i + 0.5 - cx, j + 0.5 - cz);
         if (dd > maxR || w.ore[k]) continue;
         cand.push({ k: k, i: i, j: j, d: dd });
       }
       if (!cand.length) return;
       cand.sort((a, b) => a.d - b.d || a.k - b.k);
       const seeds = [];
-      const farEnough = (c, minD) => seeds.every(s => Math.hypot(s.i - c.i, s.j - c.j) >= minD);
+      const farEnough = (c, minD) => seeds.every(s => VE.M.hypot(s.i - c.i, s.j - c.j) >= minD);
       const hasSpot = c => {
         for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
-          if (Math.hypot(di, dj) > 2.4 || (!di && !dj)) continue;
+          if (VE.M.hypot(di, dj) > 2.4 || (!di && !dj)) continue;
           if (this.mineSpot(w, c.i + di, c.j + dj)) return true;
         }
         return false;
@@ -187,20 +187,20 @@
     /* steen (soort 5): het gesteente zelf. Elke bergtegel binnen bereik telt, en het raakt nooit op */
     rockNear(w, x, z, r) {
       for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++)
-        if (w.inb(i, j) && w.type[j * N + i] === 2 && (i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2 <= r * r) return true;
+        if (w.inb(i, j) && w.type[j * N + i] === 2 && VE.M.sq(i + 0.5 - x) + VE.M.sq(j + 0.5 - z) <= r * r) return true;
       return false;
     },
     near(w, x, z, type, r) {
       if (type === 5) return this.rockNear(w, x, z, r);
       if (!w.deposits) return false;
-      for (const d of w.deposits) if (d.type === type && d.amount > 0 && (d.x - x) ** 2 + (d.z - z) ** 2 <= r * r) return true;
+      for (const d of w.deposits) if (d.type === type && d.amount > 0 && VE.M.sq(d.x - x) + VE.M.sq(d.z - z) <= r * r) return true;
       return false;
     },
     anyNear(w, x, z, r) {
       let best = 0, bd = 1e9;
       if (w.deposits) for (const d of w.deposits) {
         if (d.amount <= 0) continue;
-        const q = (d.x - x) ** 2 + (d.z - z) ** 2;
+        const q = VE.M.sq(d.x - x) + VE.M.sq(d.z - z);
         if (q <= r * r && q < bd) { bd = q; best = d.type; }
       }
       return best;
@@ -210,7 +210,7 @@
       let best = null, bd = 1e9;
       for (const d of w.deposits || []) {
         if (d.type !== type || d.amount <= 0 || d.reserved) continue;
-        const q = (d.x - x) ** 2 + (d.z - z) ** 2;
+        const q = VE.M.sq(d.x - x) + VE.M.sq(d.z - z);
         if (q <= r * r && q < bd) { bd = q; best = d; }
       }
       return best;
@@ -229,7 +229,7 @@
     reach(w, x, z, type, r) {
       if (type === 5) return this.rockNear(w, x, z, r) ? 1e9 : 0;
       let n = 0;
-      for (const d of w.deposits || []) if (d.type === type && d.amount > 0 && (d.x - x) ** 2 + (d.z - z) ** 2 <= r * r) n += d.amount;
+      for (const d of w.deposits || []) if (d.type === type && d.amount > 0 && VE.M.sq(d.x - x) + VE.M.sq(d.z - z) <= r * r) n += d.amount;
       return n;
     },
     richness(n) { return n >= 90 ? 'rich' : n >= 35 ? 'good' : 'small'; },
@@ -283,22 +283,22 @@
     if (!a.base) a.base = a.mesh.position.clone();
     if (a.kind === 'cart') {
       a.ph += dt * 0.9 * a.v;
-      const z = (1 - Math.cos(a.ph)) * 0.5;                          // 0 = in de schacht, 1 = buiten bij de stort
+      const z = (1 - VE.M.cos(a.ph)) * 0.5;                          // 0 = in de schacht, 1 = buiten bij de stort
       a.mesh.position.set(a.base.x, a.base.y, a.base.z + z * 0.16 * Math.min(1, a.v * 3));
     } else if (a.kind === 'wheel') {
       a.mesh.rotation.x -= dt * 3.2 * a.v;
     } else if (a.kind === 'stamp') {
       // stampmolen (buskruitwerkplaats): de stampers gaan beurtelings omhoog en vallen terug in de trog
       a.ph += dt * 5.5 * a.v;
-      a.mesh.position.y = a.base.y + Math.pow(Math.max(0, Math.sin(a.ph)), 0.6) * 0.045 * a.v;
+      a.mesh.position.y = a.base.y + VE.M.pow(Math.max(0, VE.M.sin(a.ph)), 0.6) * 0.045 * a.v;
     } else if (a.kind === 'bellows') {
       a.ph += dt * 4.2 * a.v;
-      a.mesh.scale.y = 1 - 0.28 * (0.5 + 0.5 * Math.sin(a.ph)) * a.v;
+      a.mesh.scale.y = 1 - 0.28 * (0.5 + 0.5 * VE.M.sin(a.ph)) * a.v;
     } else if (a.kind === 'hotblade') {
       // wapensmederij: het wapen op het aambeeld gloeit tijdens het smeden; bij elke hamerslag vonken
       const mat = a.mesh.material;
       if (mat && mat.color) {
-        const k = 0.15 + 0.85 * a.v * (0.9 + 0.1 * Math.sin(game.time * 9 + a.ph));
+        const k = 0.15 + 0.85 * a.v * (0.9 + 0.1 * VE.M.sin(game.time * 9 + a.ph));
         mat.color.setRGB(0.3 + 0.7 * k, 0.16 + 0.5 * k * k, 0.12 + 0.18 * k * k * k);
       }
       if (a.v > 0.5 && s && s.act === 'hammer') {
@@ -308,7 +308,7 @@
     } else if (a.kind === 'glow') {
       const mat = a.mesh.material;
       if (mat && mat.color) {
-        const fl = 0.85 + 0.15 * Math.sin(game.time * 13 + a.ph) * Math.sin(game.time * 7.3);
+        const fl = 0.85 + 0.15 * VE.M.sin(game.time * 13 + a.ph) * VE.M.sin(game.time * 7.3);
         const k = 0.18 + 0.82 * a.v * fl;
         mat.color.setRGB(0.35 + 0.65 * k, 0.12 + 0.48 * k * k, 0.04 + 0.12 * k * k * k);
       }

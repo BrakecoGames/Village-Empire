@@ -23,11 +23,11 @@
   /* afstand van (x, z) tot een lijn van punten; geeft ook de fractie langs de lijn (0..1) */
   function polyDist(pts, x, z, out) {
     let best = 1e9, bt = 0, acc = 0, total = 0;
-    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    for (let i = 1; i < pts.length; i++) total += VE.M.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], vx = b[0] - a[0], vz = b[1] - a[1], L = vx * vx + vz * vz || 1, l = Math.sqrt(L);
       const f = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / L));
-      const d = Math.hypot(a[0] + vx * f - x, a[1] + vz * f - z);
+      const d = VE.M.hypot(a[0] + vx * f - x, a[1] + vz * f - z);
       if (d < best) { best = d; bt = (acc + f * l) / (total || 1); }
       acc += l;
     }
@@ -36,7 +36,7 @@
   }
   function segDist(ax, az, bx, bz, x, z) {
     const vx = bx - ax, vz = bz - az, L = vx * vx + vz * vz || 1, f = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L));
-    return Math.hypot(ax + vx * f - x, az + vz * f - z);
+    return VE.M.hypot(ax + vx * f - x, az + vz * f - z);
   }
 
   W.generateBig = function () {
@@ -50,13 +50,13 @@
     const G6 = (this.gen || 1) >= 6;                                   // generator 6: altijd losse rotspilaren voor de kliffen
     const n6 = VE.noise(seed + 2027), n7 = VE.noise(seed + 3301);
     // ruis met drievoudige symmetrie rond het midden: de kust is natuurlijk grillig, maar voor elke speler gelijk
-    const rot3 = [0, 1, 2].map(k => [Math.cos(k * TAU / 3), Math.sin(k * TAU / 3)]);
+    const rot3 = [0, 1, 2].map(k => [VE.M.cos(k * TAU / 3), VE.M.sin(k * TAU / 3)]);
     const sym = (nf, x, z, sc, oct) => { let s = 0; for (const r of rot3) { const dx = x - C, dz = z - C; s += nf.fbm((C + dx * r[0] - dz * r[1]) * sc + 11, (C + dx * r[1] + dz * r[0]) * sc - 7, oct); } return s / 3; };
     const IR = N * 0.47;                                               // straal van het eiland (zonder de grillige kust)
     const rot = rnd() * TAU;                                  // per wereld een andere draaiing van het geheel
     // ---- startplekken (speler 1 = index 0)
     const S = [0, 1, 2].map(k => {
-      const a = rot + k * TAU / 3, o = [Math.cos(a), Math.sin(a)], t = [-Math.sin(a), Math.cos(a)];
+      const a = rot + k * TAU / 3, o = [VE.M.cos(a), VE.M.sin(a)], t = [-VE.M.sin(a), VE.M.cos(a)];
       return { a: a, o: o, t: t, x: C + o[0] * R, z: C + o[1] * R };
     });
     this.starts = S.map(s => ({ i: Math.round(s.x) - 1, j: Math.round(s.z) - 1, a: s.a }));
@@ -65,9 +65,9 @@
     // ---- rivieren (tussen 1-2 en 1-3) en canyon (tussen 2-3): op de bissectrices
     const bis = (p, q) => { const a = (S[p].a + S[q].a) / 2 + (Math.abs(S[p].a - S[q].a) > Math.PI ? Math.PI : 0); return a; };
     const line = (a, r0, wig, ph) => {
-      const pts = [], dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
+      const pts = [], dx = VE.M.cos(a), dz = VE.M.sin(a), px = -dz, pz = dx;
       for (let r = r0; r < N * 0.8; r += 2) {
-        const w = Math.sin(r * 0.09 + ph) * wig + Math.sin(r * 0.23 + ph * 2) * wig * 0.35;
+        const w = VE.M.sin(r * 0.09 + ph) * wig + VE.M.sin(r * 0.23 + ph * 2) * wig * 0.35;
         const x = C + dx * r + px * w, z = C + dz * r + pz * w;
         pts.push([x, z]);
         if (x < -3 || z < -3 || x > N + 3 || z > N + 3) break;
@@ -81,17 +81,17 @@
     const fords = rivers.map(p => [0.3, 0.55, 0.8].map(f => p[Math.min(p.length - 1, Math.round(f * (p.length - 1)))]));
     // brug: halverwege de canyon (tussen de startplekken van speler 2 en 3)
     const bi = Math.round(canyon.length * 0.42), bp = canyon[bi], bq = canyon[Math.min(canyon.length - 1, bi + 1)];
-    const cdx = bq[0] - bp[0], cdz = bq[1] - bp[1], cl = Math.hypot(cdx, cdz) || 1;
+    const cdx = bq[0] - bp[0], cdz = bq[1] - bp[1], cl = VE.M.hypot(cdx, cdz) || 1;
     const bridge = { x: bp[0], z: bp[1], dir: [-cdz / cl, cdx / cl], half: 6.2 };   // dwars over de canyon
     // spleet van de vulkaan naar de kop van de canyon
     const fiss = []; {
-      const ax = C + Math.cos(canA) * 6, az = C + Math.sin(canA) * 6, b = canyon[0];
-      for (let q = 0; q <= 12; q++) { const f = q / 12, w = Math.sin(f * Math.PI) * Math.sin(f * 9 + seed) * 1.6; fiss.push([ax + (b[0] - ax) * f - Math.sin(canA) * w, az + (b[1] - az) * f + Math.cos(canA) * w]); }
+      const ax = C + VE.M.cos(canA) * 6, az = C + VE.M.sin(canA) * 6, b = canyon[0];
+      for (let q = 0; q <= 12; q++) { const f = q / 12, w = VE.M.sin(f * Math.PI) * VE.M.sin(f * 9 + seed) * 1.6; fiss.push([ax + (b[0] - ax) * f - VE.M.sin(canA) * w, az + (b[1] - az) * f + VE.M.cos(canA) * w]); }
     }
     // meren: één per startplek (zelfde relatieve plek) en drie tussen de dorpen, verder naar buiten
     const lakes = S.map(s => { const p = L(s, -1, -11); return { x: p[0], z: p[1], r: 4.1 }; });
-    for (let k = 0; k < 3; k++) { const a = S[k].a + Math.PI / 3 + 0.25, r = N * 0.44; lakes.push({ x: C + Math.cos(a) * r, z: C + Math.sin(a) * r, r: 4.2 }); }
-    if (N >= 180) for (let k = 0; k < 6; k++) { const a = rot + k * TAU / 6 + 0.5, r = N * (k % 2 ? 0.24 : 0.37); lakes.push({ x: C + Math.cos(a) * r, z: C + Math.sin(a) * r, r: 3.2 + (k % 3) * 0.8 }); }
+    for (let k = 0; k < 3; k++) { const a = S[k].a + Math.PI / 3 + 0.25, r = N * 0.44; lakes.push({ x: C + VE.M.cos(a) * r, z: C + VE.M.sin(a) * r, r: 4.2 }); }
+    if (N >= 180) for (let k = 0; k < 6; k++) { const a = rot + k * TAU / 6 + 0.5, r = N * (k % 2 ? 0.24 : 0.37); lakes.push({ x: C + VE.M.cos(a) * r, z: C + VE.M.sin(a) * r, r: 3.2 + (k % 3) * 0.8 }); }
     this.features = { starts: S.map(s => [s.x, s.z]), volcano: { x: C, z: C, r: 16 * VS }, rivers: rivers, canyon: canyon, bridge: bridge, fissure: fiss, lakes: lakes, fords: fords };
     const P = {};
     // generator 4: per hoekpunt bijhouden wat zee is, hoe klifachtig de kust is en hoe ver de canyon is (voor de stranden)
@@ -110,35 +110,35 @@
       }
       // generator 2: bij elke start (zelfde plek, gedraaid) een kleine rotsheuvel binnen de eerste grenzen, voor de
       // steenmijn: zo is er altijd steen te winnen, ook als de rotsblokken op zijn en er nog geen wachttoren staat
-      if (G2) for (const s of S) { const p = L(s, -5, 7); m = Math.max(m, 0.8 * VE.smooth(5.6, 1.6, Math.hypot(x - p[0], z - p[1]) + (n2.fbm(x * 0.1 + 4, z * 0.1, 2) - 0.5) * 1.2)); }
-      if (!G3) for (const c of [[0, 0], [N, 0], [0, N], [N, N]]) m = Math.max(m, VE.smooth(N * 0.2, N * 0.06, Math.hypot(x - c[0], z - c[1]) + (n2.fbm(x * 0.05 + 9, z * 0.05, 3) - 0.5) * 12));
+      if (G2) for (const s of S) { const p = L(s, -5, 7); m = Math.max(m, 0.8 * VE.smooth(5.6, 1.6, VE.M.hypot(x - p[0], z - p[1]) + (n2.fbm(x * 0.1 + 4, z * 0.1, 2) - 0.5) * 1.2)); }
+      if (!G3) for (const c of [[0, 0], [N, 0], [0, N], [N, N]]) m = Math.max(m, VE.smooth(N * 0.2, N * 0.06, VE.M.hypot(x - c[0], z - c[1]) + (n2.fbm(x * 0.05 + 9, z * 0.05, 3) - 0.5) * 12));
       if (G2) h = this.mountainH(h, m, n3.fbm(x * 0.2, z * 0.2, 2));
       else h += m * m * 5.4 + m * n3.fbm(x * 0.2, z * 0.2, 2) * 1.6;
       // vulkaan: brede kegel met een krater bovenop
-      const dv = Math.hypot(x - C, z - C) + (n4.fbm(x * 0.12, z * 0.12, 2) - 0.5) * 2.2;
+      const dv = VE.M.hypot(x - C, z - C) + (n4.fbm(x * 0.12, z * 0.12, 2) - 0.5) * 2.2;
       const cone = VE.smooth(18 * VS, 2.5, dv);
       // ruwe hellingen: radiale geulen en ribbels (lavastromen uit het verleden)
-      const va = Math.atan2(z - C, x - C), gully = (Math.sin(va * 11 + n4.fbm(x * 0.15, z * 0.15, 2) * 6) * 0.5 + 0.5) * 0.45;
+      const va = VE.M.atan2(z - C, x - C), gully = (VE.M.sin(va * 11 + n4.fbm(x * 0.15, z * 0.15, 2) * 6) * 0.5 + 0.5) * 0.45;
       // generator 3: brede voet met daarop een steile topkegel die ver boven de mist uitsteekt (herkenningspunt)
       // rechte kegel (geen koepel) met geulen en ribbels langs de flanken
       // binnen de kraterrand (4,6 × VS) blijft de top vlak; daarin wordt hieronder de krater uitgediept
       const sl = G3 ? VE.clamp((8.6 * VS - Math.max(dv, 4.6 * VS)) / (6.8 * VS), 0, 1) : 0;
-      const summit = G3 ? Math.pow(sl, 1.15) * 12 - sl * (1 - sl) * gully * 3.4 : 0;
-      h = Math.max(h, 0.9 + Math.pow(cone, 1.3) * (G3 ? 5.4 : G2 ? 6.2 : 8.6) + summit - gully * cone * (1 - cone) * 2.2);
+      const summit = G3 ? VE.M.pow(sl, 1.15) * 12 - sl * (1 - sl) * gully * 3.4 : 0;
+      h = Math.max(h, 0.9 + VE.M.pow(cone, 1.3) * (G3 ? 5.4 : G2 ? 6.2 : 8.6) + summit - gully * cone * (1 - cone) * 2.2);
       h -= G3 ? VE.smooth(4.2 * VS, 2.4 * VS, dv) * 3.6 : VE.smooth(4.8 * VS, 1.6, dv) * 2.8;
       // rivieren met voorden en een breed dal
       rivers.forEach((pts, ri) => {
         const d = polyDist(pts, x, z) + (n4(x * 0.3, z * 0.3) - 0.5) * 0.8;
         if (d > (G2 ? 9.5 : 7)) return;
-        let ford = 0; for (const fp of fords[ri]) ford = Math.max(ford, VE.smooth(2.8, 0.9, Math.hypot(x - fp[0], z - fp[1])));
+        let ford = 0; for (const fp of fords[ri]) ford = Math.max(ford, VE.smooth(2.8, 0.9, VE.M.hypot(x - fp[0], z - fp[1])));
         h = G2 ? VE.lerp(h, Math.min(h, 0.55 + Math.max(0, d - 2.2) * 0.45), VE.smooth(9, 2.2, d) * 0.95)   // breed dal, ook door een berg
           : VE.lerp(h, Math.min(h, 0.55), VE.smooth(6.5, 2.2, d) * 0.6);
         h = VE.lerp(h, -0.75, VE.smooth(2.4, 0.7, d) * (1 - ford * 0.92));
         if (ford > 0 && d < 3) h = Math.max(h, VE.lerp(h, 0.22, ford));
       });
       // meren
-      if (G2) for (const l of lakes) { const dl = Math.hypot(x - l.x, z - l.z); if (dl < l.r + 7) h = Math.min(h, 0.6 + Math.max(0, dl - l.r) * 0.45); }   // geleidelijke oever
-      for (const l of lakes) h = VE.lerp(h, -0.65, VE.smooth(l.r, l.r * 0.45, Math.hypot(x - l.x, z - l.z) + (n4(x * 0.3 + 9, z * 0.3) - 0.5) * 1.8));
+      if (G2) for (const l of lakes) { const dl = VE.M.hypot(x - l.x, z - l.z); if (dl < l.r + 7) h = Math.min(h, 0.6 + Math.max(0, dl - l.r) * 0.45); }   // geleidelijke oever
+      for (const l of lakes) h = VE.lerp(h, -0.65, VE.smooth(l.r, l.r * 0.45, VE.M.hypot(x - l.x, z - l.z) + (n4(x * 0.3 + 9, z * 0.3) - 0.5) * 1.8));
       // spleet: smalle, ondiepe geul van donker gesteente
       const df = polyDist(fiss, x, z);
       if (df < 2.4) h -= VE.smooth(1.6, 0.4, df) * 0.6;
@@ -152,16 +152,16 @@
         h = VE.lerp(h, -0.85, wall * head) + ledge * 0.35 * head;
       }
       // weides rond de startplekken
-      for (const s of S) h = VE.lerp(h, 0.9 + (e - 0.5) * 0.4, VE.smooth(8.5, 3, Math.hypot(x - s.x, z - s.z)));
+      for (const s of S) h = VE.lerp(h, 0.9 + (e - 0.5) * 0.4, VE.smooth(8.5, 3, VE.M.hypot(x - s.x, z - s.z)));
       let cst = 0, cliff = 0;
       if (G3) {
         // c < 1: land, c >= 1: zee. Grillige kust uit symmetrische ruis, een diepe baai bij elke start (haven, later)
-        let c = Math.hypot(x - C, z - C) / IR + (sym(n6, x, z, 0.02, 3) - 0.5) * 0.85 + (sym(n6, x, z, 0.06, 2) - 0.5) * 0.4 + (sym(n7, x, z, 0.14, 2) - 0.5) * 0.14;
-        for (const s of S) c -= VE.smooth(32, 18, Math.hypot(x - s.x, z - s.z)) * 0.22;              // rond elke start: genoeg land (ook de bergrug)
-        c += VE.smooth(N / 2 - 12, N / 2 - 2, Math.hypot(x - C, z - C)) * 0.8;      // aan de rand altijd zee (cirkel: symmetrisch voor de drie spelers)
-        for (const s of S) { const b = L(s, 20, 19); c += VE.smooth(11, 3, Math.hypot(x - b[0], z - b[1])) * 0.3; const b2 = L(s, 40, 25); c += VE.smooth(5, 1.5, segDist(b[0], b[1], b2[0], b2[1], x, z)) * 0.45; /* geul naar open zee */ }
+        let c = VE.M.hypot(x - C, z - C) / IR + (sym(n6, x, z, 0.02, 3) - 0.5) * 0.85 + (sym(n6, x, z, 0.06, 2) - 0.5) * 0.4 + (sym(n7, x, z, 0.14, 2) - 0.5) * 0.14;
+        for (const s of S) c -= VE.smooth(32, 18, VE.M.hypot(x - s.x, z - s.z)) * 0.22;              // rond elke start: genoeg land (ook de bergrug)
+        c += VE.smooth(N / 2 - 12, N / 2 - 2, VE.M.hypot(x - C, z - C)) * 0.8;      // aan de rand altijd zee (cirkel: symmetrisch voor de drie spelers)
+        for (const s of S) { const b = L(s, 20, 19); c += VE.smooth(11, 3, VE.M.hypot(x - b[0], z - b[1])) * 0.3; const b2 = L(s, 40, 25); c += VE.smooth(5, 1.5, segDist(b[0], b[1], b2[0], b2[1], x, z)) * 0.45; /* geul naar open zee */ }
         cliff = VE.smooth(0.485, 0.54, sym(n7, x, z, 0.04, 2));                   // stukken kust met hoge kliffen
-        for (const s of S) { const b = L(s, 20, 19); cliff *= VE.smooth(7, 13, Math.hypot(x - b[0], z - b[1])); }   // in de baai altijd strand (haven, later)
+        for (const s of S) { const b = L(s, 20, 19); cliff *= VE.smooth(7, 13, VE.M.hypot(x - b[0], z - b[1])); }   // in de baai altijd strand (haven, later)
         cst = c;
         if (c < 1) {
           // strand: zacht aflopend naar de waterlijn; klif: land blijft hoog tot vlak bij de rand
@@ -209,13 +209,13 @@
       cand.sort((a, b) => b[0] - a[0] || a[1] - b[1] || a[2] - b[2]);
       for (const [, x0, z0] of cand) {
         if (spots.length >= PIL) break;
-        if (!spots.every(s => (s[0] - x0) ** 2 + (s[1] - z0) ** 2 >= 14 * 14)) continue;
+        if (!spots.every(s => VE.M.sq(s[0] - x0) + VE.M.sq(s[1] - z0) >= 14 * 14)) continue;
         spots.push([x0, z0]);
         const r = 1.6 + n7(x0 * 1.7, z0 * 1.3) * 0.8;                 // 2-3 tegels breed, zodat hij echt boven water uitsteekt
         for (let z = z0 - 4; z <= z0 + 4; z++) for (let x = x0 - 4; x <= x0 + 4; x++) {
           if (x < 0 || z < 0 || x > N || z > N) continue;
           const v = z * V1 + x; if (LD[v] < 2.5) continue;            // water tussen pilaar en kust
-          const w = VE.smooth(r + 0.5, r * 0.55, Math.hypot(x - x0, z - z0)); if (w <= 0) continue;
+          const w = VE.smooth(r + 0.5, r * 0.55, VE.M.hypot(x - x0, z - z0)); if (w <= 0) continue;
           this.H[v] = Math.max(this.H[v], VE.lerp(this.H[v], 1.8 + n7(x, z) * 0.9, w));
         }
       }
@@ -290,7 +290,7 @@
         for (let j = Math.floor(b[1]) - 16; j <= b[1] + 16; j++) for (let i = Math.floor(b[0]) - 16; i <= b[0] + 16; i++) {
           if (!this.inb(i, j) || this.type[j * N + i] === 1 || this.type[j * N + i] >= 4 || !reach[j * N + i]) continue;
           let wet = false; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.inb(i + di, j + dj) && sea[(j + dj) * N + i + di]) wet = true;
-          if (!wet) continue; const d = Math.hypot(i + 0.5 - b[0], j + 0.5 - b[1]); const pen = this.slope(i, j) < 0.9 ? 0 : 10;                 // liefst een vlakke oever
+          if (!wet) continue; const d = VE.M.hypot(i + 0.5 - b[0], j + 0.5 - b[1]); const pen = this.slope(i, j) < 0.9 ? 0 : 10;                 // liefst een vlakke oever
           if (d + pen < bd) { bd = d + pen; best = { i: i, j: j, x: i + 0.5, z: j + 0.5 }; }
         } if (best) { best.bx = b[0]; best.bz = b[1]; } return best; });   // bx/bz: het (symmetrische) midden van de baai
       this.island = { x: C, z: C, r: IR, harbors: harbors };
@@ -316,7 +316,7 @@
     bridge.tiles = bt.filter(k => this.type[k] === 5);
     // lavapad (toekomstige uitbarsting): van de krater langs de spleet tot in de canyon, tegel voor tegel
     const lp = [];
-    const addPath = pts => { for (let q = 1; q < pts.length; q++) { const a = pts[q - 1], b = pts[q], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s2 = 0; s2 < l; s2 += 0.4) { const x = a[0] + (b[0] - a[0]) * s2 / l, z = a[1] + (b[1] - a[1]) * s2 / l, k = Math.floor(z) * N + Math.floor(x); if (this.inb(Math.floor(x), Math.floor(z)) && lp[lp.length - 1] !== k) lp.push(k); } } };
+    const addPath = pts => { for (let q = 1; q < pts.length; q++) { const a = pts[q - 1], b = pts[q], l = VE.M.hypot(b[0] - a[0], b[1] - a[1]); for (let s2 = 0; s2 < l; s2 += 0.4) { const x = a[0] + (b[0] - a[0]) * s2 / l, z = a[1] + (b[1] - a[1]) * s2 / l, k = Math.floor(z) * N + Math.floor(x); if (this.inb(Math.floor(x), Math.floor(z)) && lp[lp.length - 1] !== k) lp.push(k); } } };
     addPath([[C, C]].concat(fiss).concat(canyon.slice(0, 8)));
     this.lavaPath = lp;
     // generator 5: waterval tegen een bergwand met beekjes erboven en eronder (js/streams.js)
@@ -332,7 +332,7 @@
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const a = j * V1 + i, b = a + 1, c = a + V1, d = c + 1;
       if (Math.max(this.H[a], this.H[b], this.H[c], this.H[d]) < lim) continue;
-      if (Math.hypot(i - F.x, j - F.z) > F.r) continue;
+      if (VE.M.hypot(i - F.x, j - F.z) > F.r) continue;
       idx.push(a, c, d, a, d, b);
     }
     if (!idx.length) return;
@@ -342,8 +342,8 @@
       ashC = new THREE.Color(0x8a837c), lava = new THREE.Color(0x6e3a2a), glow = new THREE.Color(0xc8552a);
     let top = 0; for (const v of idx) top = Math.max(top, this.H[v]);
     for (const v of new Set(idx)) {
-      const x = v % V1, z = (v / V1) | 0, h = this.H[v], gn = this.gnoise[v], dv = Math.hypot(x - F.x, z - F.z);
-      const va = Math.atan2(z - F.z, x - F.x), streak = Math.pow(Math.sin(va * 11 + gn * 6) * 0.5 + 0.5, 6);
+      const x = v % V1, z = (v / V1) | 0, h = this.H[v], gn = this.gnoise[v], dv = VE.M.hypot(x - F.x, z - F.z);
+      const va = VE.M.atan2(z - F.z, x - F.x), streak = VE.M.pow(VE.M.sin(va * 11 + gn * 6) * 0.5 + 0.5, 6);
       c.copy(dark).lerp(mid, gn * 0.8).lerp(lava, streak * 0.55);
       c.lerp(ashC, VE.smooth(top - 2.2, top - 0.2, h) * 0.55);                   // as op de kraterrand
       if (dv < F.r * 0.22) c.lerp(glow, VE.smooth(top - 2.4, top - 3.6, h));      // gloed onderin de krater
@@ -361,7 +361,7 @@
     const gm = new THREE.MeshBasicMaterial({ color: 0xff7a2e, transparent: true, opacity: 0.85, fog: false, depthWrite: false });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(F.r * 0.12, 16), gm);
     disc.rotation.x = -Math.PI / 2; disc.position.set(F.x, floor + 0.12, F.z); disc.name = 'craterGlow'; disc.renderOrder = 2;
-    disc.onBeforeRender = () => { const t = VE.uTime.value; gm.opacity = 0.62 + 0.25 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1); };
+    disc.onBeforeRender = () => { const t = VE.uTime.value; gm.opacity = 0.62 + 0.25 * VE.M.sin(t * 1.3) * VE.M.sin(t * 0.47 + 1); };
     this.root.add(disc); this.craterGlow = disc;
   };
 
@@ -388,7 +388,7 @@
     const w = this.w, N = VE.N;
     if (!w.starts || w.starts.length < 2) return populate0.call(this, rand);
     const S = w.starts.map(s => [s.i + 1, s.j + 1, s.a]), G2 = (w.gen || 1) >= 2;
-    const nearStart = (i, j) => { let d = 1e9; for (const s of S) d = Math.min(d, Math.hypot(i + 0.5 - s[0], j + 0.5 - s[1])); return d; };
+    const nearStart = (i, j) => { let d = 1e9; for (const s of S) d = Math.min(d, VE.M.hypot(i + 0.5 - s[0], j + 0.5 - s[1])); return d; };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, ty = w.type[k];
       if (ty === 1 || ty >= 4) continue;
@@ -417,10 +417,10 @@
     }
     const groves = [[-6, -3], [4, -6], [-3, -7], [8, 5], [-9, 6]], quarries = [[6, 2], [1, 7], [-6, -6]].concat(G2 ? [[10, -4], [-2, 11], [12, 8]] : []);
     for (const s of S) {
-      const ca = Math.cos(s[2]), sa = Math.sin(s[2]), W2 = (u, v) => [s[0] + ca * u - sa * v, s[1] + sa * u + ca * v];
-      const ok = (i, j) => { if (!w.inb(i, j)) return false; const k = j * N + i, t = w.type[k]; return t !== 1 && t < 4 && !w.tree[k] && !w.rock[k] && Math.hypot(i + 0.5 - s[0], j + 0.5 - s[1]) > 4.2; };
+      const ca = VE.M.cos(s[2]), sa = VE.M.sin(s[2]), W2 = (u, v) => [s[0] + ca * u - sa * v, s[1] + sa * u + ca * v];
+      const ok = (i, j) => { if (!w.inb(i, j)) return false; const k = j * N + i, t = w.type[k]; return t !== 1 && t < 4 && !w.tree[k] && !w.rock[k] && VE.M.hypot(i + 0.5 - s[0], j + 0.5 - s[1]) > 4.2; };
       for (const p of pattern) {
-        const d = Math.hypot(p[0], p[1]); if (d < 4.2 || d > 16) continue;
+        const d = VE.M.hypot(p[0], p[1]); if (d < 4.2 || d > 16) continue;
         const q = W2(p[0], p[1]), i = Math.floor(q[0]), j = Math.floor(q[1]); if (!ok(i, j)) continue;
         const k = j * N + i, ty = w.type[k];
         if (ty === 2) { if (p[2] < 0.2) this.addTree(i, j, 1, 1, rand); continue; }   // rotsblokken rond de start: alleen de vaste groepjes hieronder
@@ -450,7 +450,7 @@
     for (const s of w.starts || [w.start]) {
       const cx = s.i + 1, cz = s.j + 1, o = { trees: 0, rocks: 0, water: 0, mountain: 0, build: 0, ore: {} };
       for (let j = Math.floor(cz - r); j <= cz + r; j++) for (let i = Math.floor(cx - r); i <= cx + r; i++) {
-        if (!w.inb(i, j) || Math.hypot(i + 0.5 - cx, j + 0.5 - cz) > r) continue;
+        if (!w.inb(i, j) || VE.M.hypot(i + 0.5 - cx, j + 0.5 - cz) > r) continue;
         const k = j * N + i;
         if (w.tree[k] && !w.tree[k].dead) o.trees++;
         if (w.rock[k] && !w.rock[k].dead) o.rocks++;
@@ -458,7 +458,7 @@
         if (w.type[k] === 2) o.mountain++;
         if ((w.type[k] === 0 || w.type[k] === 3) && !w.tree[k] && !w.rock[k] && !w.bld[k] && w.slope(i, j) < 0.75) o.build++;
       }
-      if (w.deposits) for (const d of w.deposits) if (Math.hypot(d.x - cx, d.z - cz) <= 34) o.ore[d.type] = (o.ore[d.type] || 0) + d.amount;
+      if (w.deposits) for (const d of w.deposits) if (VE.M.hypot(d.x - cx, d.z - cz) <= 34) o.ore[d.type] = (o.ore[d.type] || 0) + d.amount;
       out.push(o);
     }
     return out;

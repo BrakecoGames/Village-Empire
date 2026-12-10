@@ -35,7 +35,7 @@
     const md = VE.buildModel(b.type, b.level);
     const list = (md.drill && md.drill.length ? md.drill : VE.DRILL_SPOT && VE.DRILL_SPOT[b.type] && VE.DRILL_SPOT[b.type][b.level - 1]) || [];
     return list.map(d => {
-      const tx = d.t ? d.t[0] : d[0] + Math.sin(d[3]) * TARGET_DIST[d[4]], tz = d.t ? d.t[2] : d[2] + Math.cos(d[3]) * TARGET_DIST[d[4]];
+      const tx = d.t ? d.t[0] : d[0] + VE.M.sin(d[3]) * TARGET_DIST[d[4]], tz = d.t ? d.t[2] : d[2] + VE.M.cos(d[3]) * TARGET_DIST[d[4]];
       return { x: b.cx + d[0], z: b.cz + d[2], rot: d[3], kind: d[4], tx: b.cx + tx, ty: b.y + (d.t ? d.t[1] : 0.16), tz: b.cz + tz };
     });
   };
@@ -216,7 +216,7 @@
       s.actTick = tick;
       if (S.drill === 'target') {
         // schot: de pijl (of bout) vliegt naar de schijf en blijft er even in steken
-        const hx = s.x + Math.sin(s.rot) * 0.1, hz = s.z + Math.cos(s.rot) * 0.1;
+        const hx = s.x + VE.M.sin(s.rot) * 0.1, hz = s.z + VE.M.cos(s.rot) * 0.1;
         emit('arrow', { x: hx, y: s.y + 0.32, z: hz, tx: sp.tx + (Math.random() - 0.5) * 0.06, ty: sp.ty + (Math.random() - 0.5) * 0.06, tz: sp.tz, bolt: e.t === 'crossbowman' });
         sfx('bow', s.x, s.z);
       } else {
@@ -279,14 +279,14 @@
     const ok = (px, pz) => {
       const i = Math.floor(px), j = Math.floor(pz);
       if (!w.inb(i, j) || !w.walkable(j * N + i)) return false;
-      for (const t of T) if (t && (t[0] - px) ** 2 + (t[1] - pz) ** 2 < 0.36 * 0.36) return false;
+      for (const t of T) if (t && VE.M.sq(t[0] - px) + VE.M.sq(t[1] - pz) < 0.36 * 0.36) return false;
       return true;
     };
     if (ok(x, z)) return [x, z];
     for (let r = 1; r <= 12; r++) {
       const n = 6 * r;
       for (let k = 0; k < n; k++) {
-        const a = k / n * Math.PI * 2 + r * 0.7, px = x + Math.cos(a) * r * 0.36, pz = z + Math.sin(a) * r * 0.36;
+        const a = k / n * Math.PI * 2 + r * 0.7, px = x + VE.M.cos(a) * r * 0.36, pz = z + VE.M.sin(a) * r * 0.36;
         if (ok(px, pz)) return [px, pz];
       }
     }
@@ -295,7 +295,7 @@
   /* formatie: rijen loodrecht op de looprichting, sterke types voorop (melee voor, afstand achter) */
   P.formation = function (list, x, z) {
     let cx = 0, cz = 0; for (const s of list) { cx += s.x; cz += s.z; } cx /= list.length; cz /= list.length;
-    let fx = x - cx, fz = z - cz; const fl = Math.hypot(fx, fz);
+    let fx = x - cx, fz = z - cz; const fl = VE.M.hypot(fx, fz);
     if (fl < 0.01) { fx = 0; fz = 1; } else { fx /= fl; fz /= fl; }
     const rx = fz, rz = -fx;                                         // rechts van de looprichting
     const order = list.slice().sort((a, b) => (SOL[b.sol.t].range > 2 ? 0 : 1) - (SOL[a.sol.t].range > 2 ? 0 : 1) || a.id - b.id);
@@ -307,7 +307,7 @@
       const p = this.freeSpotNear(x + rx * off + fx * back, z + rz * off + fz * back, taken);
       taken.push(p); out.set(s, p);
     });
-    return { spots: out, face: Math.atan2(fx, fz) };
+    return { spots: out, face: VE.M.atan2(fx, fz) };
   };
   /* bevel: naar (x, z) lopen en daar wachten, of daarheen patrouilleren (heen en weer vanaf de huidige plek) */
   P.orderSoldiers = function (list, x, z, mode) {
@@ -346,8 +346,8 @@
   };
   /* dichtstbijzijnde soldaat bij (x, z) binnen r */
   P.soldierAt = function (x, z, r) {
-    let best = null, bd = (r || 0.4) ** 2;
-    for (const s of this.settlers) if (s.mode === 'soldier') { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
+    let best = null, bd = VE.M.sq(r || 0.4);
+    for (const s of this.settlers) if (s.mode === 'soldier') { const d = VE.M.sq(s.x - x) + VE.M.sq(s.z - z); if (d < bd) { bd = d; best = s; } }
     return best;
   };
 
@@ -469,7 +469,7 @@
     for (const t of bs.q) if (SOL[t]) this.queueOf(b).push({ t: t, st: 'queued', s: null, p: 0, id: ++this.bid });
   };
   P.serializeSoldiers = function () {
-    const r2 = v => Math.round(v * 100) / 100, ang = a => r2(Math.atan2(Math.sin(a), Math.cos(a)));
+    const r2 = v => Math.round(v * 100) / 100, ang = a => r2(VE.M.atan2(VE.M.sin(a), VE.M.cos(a)));
     return this.settlers.filter(s => s.mode === 'soldier').map(s => {
       const o = s.sol, tgt = s.path && s.path.length ? s.path[s.path.length - 1] : null;
       return { t: o.t, ow: s.owner || undefined, x: r2(s.x), z: r2(s.z), r: ang(s.rot), hp: o.hp, o: o.ord, h: o.h ? [r2(o.h[0]), r2(o.h[1])] : null,
@@ -486,7 +486,7 @@
       const o = s.sol;
       o.hp = d.hp || SOL[d.t].hp; o.ord = d.o === 'patrol' && d.p ? 'patrol' : 'hold'; o.h = d.h || [d.x, d.z]; o.pts = d.p || null; o.pi = d.pi || 0;
       if (d.f !== null && d.f !== undefined) o.face = d.f;
-      const g = d.g || (o.ord === 'hold' && o.h && (o.h[0] - d.x) ** 2 + (o.h[1] - d.z) ** 2 > 0.04 ? o.h : null);
+      const g = d.g || (o.ord === 'hold' && o.h && VE.M.sq(o.h[0] - d.x) + VE.M.sq(o.h[1] - d.z) > 0.04 ? o.h : null);
       if (g) this.walkTo(s, this.tileOf(g[0], g[1]), VE.K('soldierArrived'), g[0], g[1]);
       else if (o.ord === 'patrol') o.wait = 0.5;
     }
@@ -498,7 +498,7 @@
     const g = VE.game; if (!g || !e.straw) return;
     for (const b of g.buildings) {
       if (!b.alive || !b.def.barracks || !b.anims) continue;
-      for (const a of b.anims) if (/^dummy/.test(a.kind) && (b.cx + a.mesh.position.x - e.x) ** 2 + (b.cz + a.mesh.position.z - e.z) ** 2 < 0.06) a.hit = 1;
+      for (const a of b.anims) if (/^dummy/.test(a.kind) && VE.M.sq(b.cx + a.mesh.position.x - e.x) + VE.M.sq(b.cz + a.mesh.position.z - e.z) < 0.06) a.hit = 1;
     }
   });
   const prevAnim = VE.animPart;
@@ -507,8 +507,8 @@
       // de pop veert terug na een klap (draait om de voet, van de oefenplek af)
       a.hit = Math.max(0, (a.hit || 0) - dt * 2.2);
       const k = a.hit;
-      a.mesh.rotation.x = -Math.sin(k * 9) * k * 0.28;
-      a.mesh.rotation.y = Math.sin(k * 6) * k * 0.12;
+      a.mesh.rotation.x = -VE.M.sin(k * 9) * k * 0.28;
+      a.mesh.rotation.y = VE.M.sin(k * 6) * k * 0.12;
       return;
     }
     if (prevAnim) prevAnim(game, b, a, dt);

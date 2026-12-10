@@ -1,4 +1,40 @@
-# PROGRESS: vuurwapens en kanonnen
+# PROGRESS: multiplayer stap 1, determinisme waterdicht (2026-12-10)
+
+Doel: met dezelfde seed en dezelfde commando's speelt elke computer en telefoon precies hetzelfde potje (zelfde bits),
+de basis voor lockstep-multiplayer. Daarna: netwerklaag, server, lobby (nog niet begonnen; alleen op verzoek).
+
+## Plan en status
+1. [x] Determinismetest (ai.spec) draaien: slaagt inmiddels (de snapshotfix van de vuurwapens).
+2. [x] Gevonden: desktop en mobiel gaven met dezelfde seed een ander potje (hash edb6374e tegen a504c377).
+3. [x] Oorzaken opgelost:
+   - `world.js`: het aantal graspollen/bloemen hing van het apparaat af en verbruikte random-getallen van de wereld,
+     waardoor bomen en rotsen op mobiel anders stonden. Nu overal hetzelfde aantal getallen.
+   - `wildlife.js`: mobiel had 65% van de dieren (dieren horen bij de simulatie: jagers). Nu overal even veel.
+   - Nieuw `js/dmath.js` (VE.M): sin, cos, atan, atan2, exp, log, pow, hypot, sq met alleen + − × ÷ en sqrt
+     (fdlibm-ports, ~1 ulp). Math.sin enz. en `**` mogen per browser (Chrome, Safari, Firefox) een fractie
+     verschillen. 345 aanroepen en 104 keer `** 2` omgezet in 22 simulatie- en wereldbestanden.
+   - `squirrel.js`: de houding (a.q, a.tq) zit in de status; eigen qAxis/qSlerp met VE.M in plaats van THREE.
+4. [x] Nieuwe `tests/determinisme.spec.js`: geen browserwiskunde/apparaat in de simulatie (lint), VE.M nauwkeurig,
+   en zelfde potje met VE.isMobile uit en aan (AI, gevecht met alle 8 eenheden, opslaan en verder): slaagt.
+5. [x] Volledige suite desktop en mobiel: 345 geslaagd, 6 mislukt; daarna opgelost en opnieuw getest:
+   - AI-fout (kwam door de iets andere wereld boven): de Easy-AI wachtte eindeloos met 2 ijzerstaven, terwijl een haakbus
+     er 3 vraagt; hij kocht pas bij onder de 2. Nu koopt hij bij tot wat het gewenste wapen vraagt (`ai/planner.js`).
+   - Geluidsbalans: één meting van een korte knal schommelt sterk; de test neemt nu de mediaan van 5. Haakbus 0,36 → 0,32
+     en kanon 0,9 → 0,8 (zaten net boven de grens van de fanfare).
+   - `wildlife.spec`: de testplek zonder steenkool kon een geblokkeerde ingang hebben; de test gebruikt nu dezelfde
+     ingangsregels als het spel.
+   - Bekend wisselvallig (willekeurige seed, ook vóór deze wijziging): eiland (zwavel 30 i.p.v. 36 als een veld niet
+     past) en bergen op mobiel (139 tegen > 139). Bij herhaling geslaagd.
+   - Herhaald: vuurwapens-AI, opnames (20/20), eiland + wildlife (9/9), ai.spec + determinisme (22/22): alles groen.
+6. [x] Lokaal gecommit (niet geüpload).
+
+## Let op
+- Werelden van een seed zijn iets veranderd (mobiel: andere bomen; overal: wiskunde tot op de laatste bit).
+  Opgeslagen spellen bevatten de hele wereld en laden gewoon.
+- Nog niet getest in echte Safari/Firefox-engines: daarvoor moeten de Playwright-browsers WebKit en Firefox
+  gedownload worden (toestemming van de gebruiker nodig).
+
+# Eerder: vuurwapens en kanonnen
 
 Bij een onderbreking: lees dit bestand, ga verder bij **Volgende stap** en doe niets opnieuw wat bij **Klaar** staat.
 Niets hiervan is geüpload. Uploaden gebeurt alleen als de gebruiker "upload" zegt.
