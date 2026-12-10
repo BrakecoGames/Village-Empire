@@ -100,7 +100,7 @@ test.describe('opgenomen geluiden', () => {
     expect(page.__errors).toEqual([]);
   });
 
-  test('balans: vallende boom voelbaar maar zachter dan de fanfare; hakken en zwaarden niet te hard', async ({ page }) => {
+  test('balans: vallende boom voelbaar maar zachter dan de fanfare; hakken, zwaarden en buskruit niet te hard', async ({ page }) => {
     const r = await page.evaluate(async () => {
       const A = VE.audio, c = A.ctx;
       const wait = s => new Promise(res => setTimeout(res, s * 1000));
@@ -115,6 +115,7 @@ test.describe('opgenomen geluiden', () => {
       out.fall = Math.max(await peak(() => A.fall(c.currentTime, 1, { at: 1, sc: 1.2 }), 2200), await peak(() => A.fall(c.currentTime, 1, { at: 1, sc: 1 }), 2200));
       out.fanfare = await peak(P('fanfare'), 3000);
       for (const n of ['chop', 'clang', 'hammer', 'demolish', 'place', 'click']) out[n] = await peak(P(n), 900);
+      for (const n of ['gun', 'cannon']) out[n] = await peak(P(n), 1500);
       A.sfx.disconnect(kh); A.play = play;
       return out;
     });
@@ -122,6 +123,9 @@ test.describe('opgenomen geluiden', () => {
     expect(r.fall).toBeLessThan(r.fanfare);
     expect(r.fall).toBeGreaterThan(r.chop * 0.6);
     for (const n of ['chop', 'clang', 'hammer', 'click']) expect(r[n], n).toBeLessThan(r.fanfare * 1.1);
+    // buskruit: knal en kanon duidelijk hoorbaar, het kanon minstens zo hard als de haakbus, allebei niet harder dan de fanfare
+    for (const n of ['gun', 'cannon']) { expect(r[n], n).toBeLessThan(r.fanfare * 1.1); expect(r[n], n).toBeGreaterThan(r.clang * 0.8); }
+    expect(r.cannon).toBeGreaterThan(r.gun * 0.85);
     expect(page.__errors).toEqual([]);
   });
 

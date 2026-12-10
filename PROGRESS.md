@@ -88,6 +88,16 @@ Waarom:
   De kazernetest staat toe dat een eenheid met `minRange` (het kanon) geen `strong`-tegenstander heeft:
   die is van dichtbij weerloos.
 
+## Vervolg: echte opnames (gebruiker akkoord, 2026-12-10)
+- Haakbus: `gun1` (Freesound 234869, mlsulli, echte musket bij een optreden; lontslot vooraf eraf) en
+  `gun2` (Freesound 538795, bruno.auzet, oude musket buiten in de bergen). Kanon: `cannon1` en `cannon2`, twee schoten
+  uit Freesound 553240 (t-man95, kanon op een Middeleeuws feest in België, 197,45 s en 613,1 s). Allemaal CC0.
+- Afgewezen: 347647 en 187767 (oversturing tot 0 dBFS).
+- `tools/sfx-build.mjs` kan nu een beginpunt (`start`) bij gewone geluiden en bouwt met namen alleen die geluiden.
+- `js/audio.js` REC: gun 0,36, cannon 0,9 (gemeten: haakbus 0,05, kanon 0,05, fanfare 0,06). De procedurele knal
+  blijft de reserve. `tests/opnames.spec.js` controleert nu ook buskruit tegen fanfare en zwaarden.
+- Tests: opnames, vuurwapens en geluid slagen op desktop en mobiel.
+
 ## Klaar en gecommit
 - Lokaal gecommit als 34f8a80 (niet geüpload).
 

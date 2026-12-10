@@ -39,6 +39,10 @@ Bewerkt (ingekort, genormaliseerd, mono MP3) met `tools/sfx-build.mjs`.
 | swish.mp3 | [Woosh 2.mp3](https://freesound.org/people/XxChr0nosxX/sounds/268226/) | XxChr0nosxX |
 | thump.mp3 | [Punch_02.wav](https://freesound.org/people/thefsoundman/sounds/118513/) | thefsoundman |
 | xbow.mp3 | [Crossbow Shot](https://freesound.org/people/LeMudCrab/sounds/163453/) | LeMudCrab |
+| gun1.mp3 | [Musket Shot.wav](https://freesound.org/people/mlsulli/sounds/234869/) | mlsulli |
+| gun2.mp3 | [old musket bang.wav](https://freesound.org/people/bruno.auzet/sounds/538795/) | bruno.auzet |
+| cannon1.mp3 | [Cannon fire.WAV](https://freesound.org/people/t-man95/sounds/553240/) | t-man95 |
+| cannon2.mp3 | [Cannon fire.WAV](https://freesound.org/people/t-man95/sounds/553240/) | t-man95 |
 | bodyfall.mp3 | [Body Fall Over.wav](https://freesound.org/people/raubana/sounds/82027/) | raubana |
 | cry1.mp3 | [Middle Ages War Cry.wav](https://freesound.org/people/joelcarrsound/sounds/521830/) | joelcarrsound |
 | cry2.mp3 | [Middle Ages War Cry 3.wav](https://freesound.org/people/joelcarrsound/sounds/521831/) | joelcarrsound |

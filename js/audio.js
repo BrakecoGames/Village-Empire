@@ -25,7 +25,7 @@
     coin: [['coin1', 'coin2'], 0.261], chop: [['chop1', 'chop2', 'chop3'], 0.357], pick: [['pick1', 'pick2'], 0.186], hammer: [['hammer1'], 0.125], plant: [['plant'], 0.261],
     road: [['road'], 0.072], place: [['place'], 0.566], creak: [['creak'], 0.08], thud: [['place'], 0.808, 0, 0.1], demolish: [['demolish1', 'demolish2'], 0.731],
     fanfare: [['fanfare'], 0.486, 0, 0], bow: [['bow'], 0.221], thud2: [['thud2'], 0.171], thwack: [['thwack'], 0.196], clang: [['clang1', 'clang2'], 0.282],
-    shieldhit: [['shieldhit'], 0.244], swish: [['swish'], 0.079], thump: [['thump'], 0.387], xbow: [['xbow'], 0.229], bodyfall: [['bodyfall'], 0.553],
+    shieldhit: [['shieldhit'], 0.244], swish: [['swish'], 0.079], thump: [['thump'], 0.387], xbow: [['xbow'], 0.229], gun: [['gun1', 'gun2'], 0.36, 0, 0.06], cannon: [['cannon1', 'cannon2'], 0.9, 0, 0.05], bodyfall: [['bodyfall'], 0.553],
     cry: [['cry1', 'cry2', 'cry3'], 0.169, 0, 0.04], bark: [['bark'], 0.143, 'amb'], grunt: [['grunt1', 'grunt2'], 0.126, 'amb'], yelp: [['yelp'], 0.13, 'amb'], chatter: [['chatter'], 0.081, 'amb']
   };
   const NORM = {coin2: 1.16, chop1: 0.84, chop3: 1.56, pick1: 0.81, pick2: 1.31};   // varianten even hard (gemeten)
