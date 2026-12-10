@@ -236,7 +236,7 @@ test.describe('Zichtbare voorraad bij werkplaatsen', () => {
     expect(r.v1.plank).toBe(r.v1.input.plank);
     expect(r.v1.ironbar).toBe(r.v1.input.ironbar);
     expect(r.v1.ironbar).toBeLessThan(6);
-    expect(r.rack).toEqual({ sword: 2, spear: 1, battleaxe: 1, dagger: 1, bow: 1, crossbow: 0 });
+    expect(r.rack).toEqual({ sword: 2, spear: 1, battleaxe: 1, dagger: 1, bow: 1, crossbow: 0, arquebus: 0, cannon: 0 });
     expect(r.upright).toBe(6);
     expect(errs(errors)).toEqual([]);
   });

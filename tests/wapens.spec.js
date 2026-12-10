@@ -128,7 +128,7 @@ test.describe('Wapensmederij', () => {
     expect(r.recipes).not.toContain('gear');
     expect(r.resGear).toBe(false);
     expect(r.inOrder).toBe(-1);
-    expect(r.needs).toEqual(['sword', 'bow', 'spear', 'dagger', 'battleaxe', 'crossbow']);
+    expect(r.needs).toEqual(['sword', 'bow', 'spear', 'dagger', 'battleaxe', 'crossbow', 'arquebus', 'cannon']);
     expect(r.cat).toBe('military');
     expect(r.old.recipe).toBe('sword');                          // oud recept 'gear' → standaard
     expect(r.old.gear).toEqual([]);                              // nergens meer training gear
@@ -137,7 +137,7 @@ test.describe('Wapensmederij', () => {
     expect(errs(errors)).toEqual([]);
   });
 
-  test('alle zes recepten, Village Charter, opslaan en laden', async ({ page }) => {
+  test('alle recepten (ook haakbus en kanon), Village Charter, opslaan en laden', async ({ page }) => {
     test.setTimeout(180_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -147,7 +147,8 @@ test.describe('Wapensmederij', () => {
       const VE = window.VE, g = VE.game, T = window.T, hq = g.hq;
       const ws = T.place('weaponsmith', [hq.cx + 4, hq.cz + 3], 3);
       const st = T.place('warehouse', [hq.cx - 3, hq.cz + 3], 3); st.level = 3; g.makeMesh(st);
-      const exp = { sword: { ironbar: 3, plank: 1 }, spear: { ironbar: 1, plank: 2 }, battleaxe: { ironbar: 2, plank: 2 }, dagger: { ironbar: 1 }, bow: { plank: 3 }, crossbow: { plank: 2, ironbar: 1 } };
+      const exp = { sword: { ironbar: 3, plank: 1 }, spear: { ironbar: 1, plank: 2 }, battleaxe: { ironbar: 2, plank: 2 }, dagger: { ironbar: 1 }, bow: { plank: 3 }, crossbow: { plank: 2, ironbar: 1 },
+        arquebus: { ironbar: 3, plank: 1, gunpowder: 2 }, cannon: { copperbar: 4, plank: 3, gunpowder: 2 } };
       const out = {};
       // alles wat dragers erbij brengen, telt mee: verbruikt = gegeven + gebracht - over
       const brought = {}; const del0 = g.deliver.bind(g);
@@ -201,12 +202,12 @@ test.describe('Wapensmederij', () => {
     expect(r.out.dagger.inp).toEqual({ ironbar: 1 });
     expect(r.out.bow.inp).toEqual({ plank: 3 });
     expect(r.out.crossbow.inp).toEqual({ plank: 2, ironbar: 1 });
-    expect(r.stored.reduce((a, c) => a + c, 0)).toBe(6);
+    expect(r.stored.reduce((a, c) => a + c, 0)).toBe(8);
     expect(r.qProg).toBeGreaterThanOrEqual(20);
     expect(r.quests).toBe(true);
     expect(r.market).toBe(true);
     expect(r.loaded.v).toBe(4);
-    expect(r.loaded.recipe).toBe('crossbow');
+    expect(r.loaded.recipe).toBe('cannon');                          // het laatste recept
     expect(r.loaded.sameStock).toBe(true);
     expect(r.loaded.dagger).toBe(false);
     expect(r.loaded.bow).toBe(true);
@@ -225,13 +226,13 @@ test.describe('Wapensmederij', () => {
       const ws = window._ws = T.place('weaponsmith', [hq.cx + 3, hq.cz + 4], 3);
       const st = window._st = T.place('warehouse', [hq.cx - 3, hq.cz + 3], 3); st.level = 2; g.makeMesh(st);
       g.setAccept(st, '*', false); for (const w of VE.WEAPONS) g.setAccept(st, w, true);
-      for (const [w, n] of [['sword', 12], ['spear', 10], ['battleaxe', 9], ['dagger', 12], ['bow', 9], ['crossbow', 8]]) g.addGoods(w, n);
+      for (const [w, n] of [['sword', 12], ['spear', 10], ['battleaxe', 9], ['dagger', 12], ['bow', 9], ['crossbow', 8], ['arquebus', 6], ['cannon', 4]]) g.addGoods(w, n);
       ws.output.sword = 3; ws.output.battleaxe = 2; g.sd = true;
       g.piles.update(g);
     });
     // infopaneel: 6 wapens om uit te kiezen
     await page.evaluate(() => window.VE.ui.select(window._ws));
-    await expect(page.locator('#infoPanel .recipes.forge .rcp')).toHaveCount(6);                 // zes wapens (geen trainingsuitrusting meer)
+    await expect(page.locator('#infoPanel .recipes.forge .rcp')).toHaveCount(8);                 // acht wapens (haakbus en kanon vanaf Town)
     await page.locator('#infoPanel [data-act="recipe"][data-arg="crossbow"]').click();
     expect(await page.evaluate(() => window._ws.recipe)).toBe('crossbow');
     await page.locator('#infoPanel [data-act="recipe"][data-arg="sword"]').click();

@@ -40,6 +40,10 @@ PAL = {
     # wapens
     "Steel": (0xC4CBD2, 0.02), "SteelD": (0x7E868E, 0.03), "Grip": (0x5A3A24, 0.04), "Pommel": (0xD9A93A, 0.02),
     "Shaft": (0xA0703F, 0.04), "BowW": (0x8E5E30, 0.04), "String": (0xEDE3C8, 0.0),
+    # buskruitwapens (late 15e eeuw): ijzeren loop, notenhouten lade, messing, gloeiende lont, bronzen kanonloop
+    "Iron": (0x6E747A, 0.03), "IronL": (0x8E959C, 0.02), "Stock": (0x7A4A28, 0.04), "Brass": (0xC9A24A, 0.02),
+    "Match": (0xB89A6A, 0.03), "Ember": (0xFF8A3A, 0.0),
+    "Bronze": (0xB8863B, 0.03), "BronzeD": (0x946A2C, 0.03), "BronzeL": (0xD8A85A, 0.02),
     # trainingsuitrusting
     # vulkaan: zwavel en buskruit
     "Sulf": (0xE0BD2C, 0.06), "SulfL": (0xFFF08A, 0.04), "SulfD": (0xB8961E, 0.05), "Keg": (0x6A4A30, 0.05), "KegD": (0x4E3622, 0.04),
@@ -247,6 +251,45 @@ def crossbow():
     finish("crossbow")
 
 
+def arquebus():
+    # haakbus met lontslot (~1470-1500): lange achthoekige ijzeren loop, rechte notenhouten lade met een licht
+    # afhangende kolf, een haak onder de loop (om op een muur te steunen), een S-vormige messing lontklem
+    # (serpentijn) met een gloeiende lont, en een pannetje opzij. Lengte ~0,31 langs X, loop naar +X.
+    box(0.075, 0.034, 0.02, "Stock", pos=(-0.118, -0.022, 0), rot=(0, 0, -0.16), bevel=0.003)          # kolf
+    box(0.13, 0.018, 0.017, "Stock", pos=(-0.025, -0.012, 0), bevel=0.002)                            # lade
+    box(0.02, 0.006, 0.019, "Brass", pos=(-0.152, -0.03, 0), rot=(0, 0, -0.16))                      # kolfplaat
+    cyl(0.0078, 0.0078, 0.215, 8, "Iron", pos=(-0.045, 0.004, 0), rot=(0, 0, -math.pi / 2), smooth=False)   # loop
+    cyl(0.0095, 0.0095, 0.012, 8, "IronL", pos=(0.162, 0.004, 0), rot=(0, 0, -math.pi / 2), smooth=False)  # mondingsring
+    cyl(0.009, 0.009, 0.01, 8, "IronL", pos=(0.04, 0.004, 0), rot=(0, 0, -math.pi / 2), smooth=False)      # band
+    cyl(0.009, 0.009, 0.01, 8, "IronL", pos=(-0.04, 0.004, 0), rot=(0, 0, -math.pi / 2), smooth=False)     # staartstuk
+    box(0.012, 0.022, 0.006, "Iron", pos=(0.095, -0.022, 0), bevel=0.001)                             # haak
+    box(0.016, 0.004, 0.006, "Iron", pos=(0.1, -0.024, 0))
+    box(0.012, 0.004, 0.01, "IronL", pos=(-0.028, 0.006, 0.011))                                     # pannetje
+    # serpentijn: onder de lade een hendel, boven een gebogen arm die de lont naar de pan brengt
+    box(0.006, 0.026, 0.005, "Brass", pos=(-0.05, -0.035, 0.009), rot=(0, 0, 0.35))
+    box(0.006, 0.026, 0.005, "Brass", pos=(-0.045, -0.004, 0.012), rot=(0, 0, -0.55))
+    box(0.012, 0.006, 0.006, "Brass", pos=(-0.033, 0.016, 0.012))
+    box(0.022, 0.004, 0.004, "Match", pos=(-0.022, 0.016, 0.012), rot=(0, 0, -0.35))                 # lont
+    box(0.006, 0.006, 0.006, "Ember", pos=(-0.012, 0.012, 0.012))                                   # gloeiend puntje
+    finish("arquebus")
+
+
+def cannon():
+    # bronzen kanonloop (goed in de voorraad en op de schouder van de drager): lengte ~0,26 langs X, monding naar +X;
+    # dik staartstuk met een knop, versterkingsringen, twee tappen opzij en een dunnere monding met lip
+    cyl(0.036, 0.04, 0.09, 10, "Bronze", pos=(-0.11, 0, 0), rot=(0, 0, -math.pi / 2), smooth=False)       # kamer
+    cyl(0.03, 0.035, 0.15, 10, "Bronze", pos=(-0.02, 0, 0), rot=(0, 0, -math.pi / 2), smooth=False)      # vlucht
+    cyl(0.036, 0.036, 0.02, 10, "BronzeL", pos=(0.125, 0, 0), rot=(0, 0, -math.pi / 2), smooth=False)    # mondingslip
+    for x, r in ((-0.11, 0.043), (-0.025, 0.038), (0.05, 0.034)):
+        cyl(r, r, 0.012, 10, "BronzeD", pos=(x, 0, 0), rot=(0, 0, -math.pi / 2), smooth=False)           # ringen
+    cyl(0.04, 0.026, 0.014, 10, "BronzeD", pos=(-0.11, 0, 0), rot=(0, 0, math.pi / 2), smooth=False)    # bodem
+    blob(0.017, "BronzeL", (-0.14, 0, 0), sub=1, smooth=False)                                       # knop
+    for s in (-1, 1):
+        cyl(0.011, 0.011, 0.024, 8, "BronzeD", pos=(-0.035, 0, s * 0.03), rot=(s * math.pi / 2, 0, 0), smooth=False)   # tappen
+    cyl(0.018, 0.018, 0.003, 8, "Powder", pos=(0.143, 0, 0), rot=(0, 0, -math.pi / 2), smooth=False)   # monding (donker)
+    finish("cannon")
+
+
 def gear():
     # trainingsuitrusting: gewatteerd oefenschild met daarop drie houten oefenzwaarden en een bundel stompe pijlen
     cyl(0.052, 0.052, 0.016, 12, "Pad", pos=(0, -0.026, 0), smooth=False)
@@ -290,7 +333,7 @@ def gunpowder():
 log(); plank(); stone(); flour(); bread(); fish(); grape(); wine(); meat(); coal()
 ore("ironore", "RockI", "VeinI"); ore("copperore", "RockC", "VeinC"); ore("goldore", "RockG", "VeinG")
 bar("ironbar", "BarI"); bar("copperbar", "BarC"); bar("goldbar", "BarG")
-sword(); spear(); battleaxe(); dagger(); bow(); crossbow(); gear()
+sword(); spear(); battleaxe(); dagger(); bow(); crossbow(); gear(); arquebus(); cannon()
 sulfur(); gunpowder()
 for obj, tris in NODES:
     print(f"VE-BLENDER-ITEM {obj.name} tris={tris}")

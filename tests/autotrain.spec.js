@@ -217,15 +217,15 @@ test.describe('Auto-train', () => {
     await expect.poll(() => page.evaluate(() => !!(window._bar.auto && window._bar.auto.on))).toBe(true);
     await page.evaluate(() => { for (let t = 0; t < 2; t += 0.1) { window.VE.game.update(0.1); } window.VE.ui.renderInfo(true); });
     await expect(panel.locator('.at-why')).toHaveText('Waiting for weapons');
-    await expect(panel.locator('.at-types .chip.on')).toHaveCount(6);
+    await expect(panel.locator('.at-types .chip.on')).toHaveCount(8);
     // boogschutters uit en weer aan
     const chip = panel.locator('.at-types [data-arg="archer"]');
     await chip.click();
-    await expect(panel.locator('.at-types .chip.on')).toHaveCount(5);
+    await expect(panel.locator('.at-types .chip.on')).toHaveCount(7);
     await expect.poll(() => page.evaluate(() => !!window._bar.auto.off.archer)).toBe(true);
     await shot(page, info.project.name, 'autotrain-paneel');
     await panel.locator('.at-types [data-arg="archer"]').click();
-    await expect(panel.locator('.at-types .chip.on')).toHaveCount(6);
+    await expect(panel.locator('.at-types .chip.on')).toHaveCount(8);
     // wapen erbij: de reden verdwijnt en er komt een plek in de wachtrij
     await page.evaluate(() => { const g = window.VE.game; g.addGoods('bow', 1); for (let t = 0; t < 2; t += 0.1) { g.arriveT = 1e9; g.update(0.1); } window.VE.ui.renderInfo(true); });
     await expect(panel).toContainText('Training queue (1)');

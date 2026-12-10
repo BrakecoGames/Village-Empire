@@ -197,7 +197,7 @@ test.describe('Kazerne en soldaten', () => {
     expect(errs(errors)).toEqual([]);
   });
 
-  test('alle zes typen: training met eigen oefening en uitrusting, eigenschappen en balans', async ({ page }, info) => {
+  test('alle typen: training met eigen oefening en uitrusting, eigenschappen en balans', async ({ page }, info) => {
     test.setTimeout(240_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -222,20 +222,20 @@ test.describe('Kazerne en soldaten', () => {
       const best = {};
       for (const k of keys) { const mx = Math.max(...O.map(t => S[t][k])); best[k] = O.filter(t => S[t][k] === mx); }
       const strongOk = O.every(t => S[t].strong && VE.soldierDamage(t, S[t].strong) > S[t].atk - S[S[t].strong].def * 0.5 * (1 - (S[t].pierce || 0)));
-      const weakOk = O.every(t => O.some(o => S[o].strong === t));
+      const weakOk = O.every(t => S[t].minRange || O.some(o => S[o].strong === t));   // kanon: weerloos van dichtbij
       const unique = new Set(O.map(t => keys.map(k => S[t][k]).join('|'))).size;
       return { acts, spots, arrows, maxActive, nSpots: g.drillSpots(bar).length, soldiers: g.soldiers().map(s => s.sol.t).sort(), best, strongOk, weakOk, unique,
         bow: g.soldiers('archer')[0] && g.soldiers('archer')[0].weapon };
     });
     console.log('typen', JSON.stringify(r));
-    expect(r.soldiers).toEqual(['archer', 'axeman', 'crossbowman', 'dagger', 'spearman', 'swordsman']);
-    expect(r.acts).toEqual({ swordsman: 'slash', archer: 'shoot', spearman: 'thrust', dagger: 'stab', axeman: 'cleave', crossbowman: 'xbow' });
+    expect(r.soldiers).toEqual(['archer', 'arquebusier', 'axeman', 'cannon', 'crossbowman', 'dagger', 'spearman', 'swordsman']);
+    expect(r.acts).toEqual({ swordsman: 'slash', archer: 'shoot', spearman: 'thrust', dagger: 'stab', axeman: 'cleave', crossbowman: 'xbow', arquebusier: 'xbow', cannon: 'thrust' });
     expect(r.spots.archer).toBe('target'); expect(r.spots.crossbowman).toBe('target');   // schutters op de schietschijf
     expect(r.spots.spearman).toBe('drill');                                                // speer aan de oefenpaal
     expect(r.spots.swordsman).toBe('dummy');
     expect(r.arrows).toBeGreaterThan(5);                                                    // er vliegen echt pijlen
     expect(r.maxActive).toBeLessThanOrEqual(r.nSpots);
-    expect(r.unique).toBe(6);
+    expect(r.unique).toBe(8);
     expect(r.strongOk).toBe(true);
     expect(r.weakOk).toBe(true);
     for (const k in r.best) expect(r.best[k].length).toBeLessThan(6);
@@ -254,7 +254,7 @@ test.describe('Kazerne en soldaten', () => {
     if (rend.glb === 'glb') {
       for (const c of rend.helms) expect(c).toBeGreaterThanOrEqual(1);
       for (const c of rend.shields) expect(c).toBeGreaterThanOrEqual(1);
-      expect(rend.weapons).toEqual([1, 1, 1, 2, 1, 1]);                                      // dolkvechter: twee dolken
+      expect(rend.weapons).toEqual([1, 1, 1, 2, 1, 1, 1, 0]);                                // dolkvechter: twee dolken; het kanon staat naast de kanonnier (js/cannon.js)
     }
     // screenshot: alle typen op een rij voor de kazerne, rekruten aan het oefenen
     await page.evaluate(() => {
@@ -289,7 +289,7 @@ test.describe('Kazerne en soldaten', () => {
     });
     const panel = page.locator('#infoPanel');
     await expect(panel).toContainText('Train soldiers');
-    await expect(panel.locator('.tcard')).toHaveCount(6);
+    await expect(panel.locator('.tcard')).toHaveCount(8);
     await expect(panel).toContainText('Weapons');
     // +1 boogschutter, +5 boogschutters via de knoppen
     const gold0 = await page.evaluate(() => window.VE.game.gold);

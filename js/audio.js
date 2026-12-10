@@ -377,7 +377,7 @@
         vol = VE.clamp(1.15 - d / (this.ld * 0.7 + 4), 0, 1) * VE.clamp(1.4 - this.ld / 40, 0.35, 1);
         if (vol < 0.04) return;
       }
-      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, cry: 1.6, bodyfall: 0.12, fall: 0.4, bark: 1.5, grunt: 1.2, yelp: 3, chatter: 1.2, hop: 0.8 }[name] || 0.03;
+      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, gun: 0.05, cannon: 0.15, cry: 1.6, bodyfall: 0.12, fall: 0.4, bark: 1.5, grunt: 1.2, yelp: 3, chatter: 1.2, hop: 0.8 }[name] || 0.03;
       if (this.last[name] && now - this.last[name] < minGap) return;
       this.last[name] = now;
       if (name === 'march' && this.recReady('step1')) { [0, 0.16, 0.32].forEach(d => this.rec(STEPS, 0.157 * vol, now + d)); return; }
@@ -420,6 +420,8 @@
         case 'swish': this.burst('bandpass', 1500, 0.8, 0.13, 0.2 * vol); break;                                                         // slag door de lucht
         case 'thump': this.burst('lowpass', 520, 1, 0.08, 0.38 * vol); this.tone('sine', 150, 80, 0.08, 0.25 * vol); break;             // raak (doffe klap)
         case 'xbow': this.tone('triangle', 320, 90, 0.1, 0.22 * vol); this.burst('bandpass', 1700, 2, 0.05, 0.28 * vol); break;          // kruisboog
+        case 'gun': this.burst('highpass', 1900, 0.7, 0.05, 0.3 * vol); this.burst('lowpass', 950, 0.8, 0.2, 0.42 * vol); this.tone('sine', 150, 50, 0.18, 0.32 * vol); this.burst('lowpass', 420, 0.6, 0.7, 0.1 * vol, now + 0.05); break;   // haakbus: knal en naklinkende rook
+        case 'cannon': this.tone('sine', 95, 30, 1.0, 0.5 * vol); this.burst('lowpass', 600, 0.7, 0.32, 0.5 * vol); this.burst('bandpass', 1500, 1, 0.05, 0.2 * vol); this.burst('lowpass', 170, 0.7, 1.6, 0.3 * vol, now + 0.05); break;   // kanon: dreun en rommelende nagalm
         case 'bodyfall': this.burst('lowpass', 380, 1, 0.28, 0.42 * vol); this.tone('sine', 105, 50, 0.22, 0.3 * vol, now + 0.02); break;
         case 'cry': [220, 262, 330, 196].forEach((f, i) => { this.tone('sawtooth', f * 0.92, f * 1.18, 0.5, 0.022 * vol, now + i * 0.035, null, 0.06); }); this.burst('bandpass', 850, 1.2, 0.45, 0.07 * vol, now + 0.02); break;   // strijdkreet
         case 'march': [0, 0.16, 0.32].forEach(d => this.burst('lowpass', 380, 1, 0.08, 0.3 * vol, now + d)); break;                       // in de pas

@@ -32,18 +32,18 @@
     dagger: { name: 'Daggers', price: 15, rank: 2, weapon: true, tip: 'A small iron dagger. Cheap to forge, easy to trade.' },
     bow: { name: 'Bows', price: 14, rank: 2, weapon: true, tip: 'A longbow carved from wood. Needs no iron.' },
     crossbow: { name: 'Crossbows', price: 32, rank: 2, weapon: true, tip: 'A wooden crossbow with an iron bow. Stored for the defence of the village.' },
+    // buskruitwapens (late 15e eeuw): haakbus met lontslot en een bronzen kanonloop; pas vanaf rang Town
+    arquebus: { name: 'Arquebuses', price: 52, rank: 3, weapon: true, tip: 'A matchlock arquebus: an iron barrel on a wooden stock, fired with gunpowder. The Barracks trains an Arquebusier with it.' },
+    cannon: { name: 'Cannons', price: 120, rank: 3, weapon: true, tip: 'A cast bronze cannon barrel. The Barracks mounts it on a wheeled carriage and trains a gun crew.' },
     // (trainingsuitrusting 'gear' is in 1.14.3 verwijderd: rekruten hebben alleen een wapen nodig; oude saves laten het vallen)
-    // vulkaan: zwavel (alleen rond de vulkaan) en buskruit (voorbereid voor kanonnen en artillerie; die bestaan nog niet)
+    // vulkaan: zwavel (alleen rond de vulkaan) en buskruit (voor haakbussen en kanonnen)
     sulfur: { name: 'Sulfur', price: 7, rank: 2, tip: 'Yellow crystals dug from the vents on the slopes of the volcano. Needed for gunpowder.' },
-    gunpowder: { name: 'Gunpowder', price: 12, rank: 3, future: true, tip: 'Black powder in small kegs from the Gunpowder Workshop. Kept for the cannons and artillery of the future, and a valuable trade good.' }
+    gunpowder: { name: 'Gunpowder', price: 12, rank: 3, tip: 'Black powder in small kegs from the Gunpowder Workshop. The Weapon Smith needs it for arquebuses and cannons.' }
   };
   VE.RES_ORDER = ['log', 'stone', 'plank', 'grain', 'flour', 'bread', 'fish', 'grape', 'wine',
     'meat', 'coal', 'ironore', 'copperore', 'goldore', 'ironbar', 'copperbar', 'goldbar',
-    'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'sulfur', 'gunpowder'];
-  /* Buskruit: voorbereid voor toekomstige militaire uitbreidingen. Nog niets verbruikt het; deze lijst zegt
-     waarvoor het later dient (zodat opslag, handel en saves er nu al rekening mee houden). */
-  VE.FUTURE_USES = { gunpowder: ['cannon', 'mortar', 'artillery', 'siege'] };
-  VE.WEAPONS = ['sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow'];
+    'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'sulfur', 'gunpowder'];
+  VE.WEAPONS = ['sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon'];
   /* voedsel waarmee nieuwe bewoners sneller komen (in deze volgorde gebruikt) */
   VE.FOOD = ['bread', 'fish', 'meat'];
 
@@ -79,7 +79,10 @@
     battleaxe: { name: 'Battle axes', inp: { ironbar: 2, plank: 2 }, out: { battleaxe: 1 }, time: 14 },
     dagger: { name: 'Daggers', inp: { ironbar: 1 }, out: { dagger: 1 }, time: 8 },
     bow: { name: 'Bows', inp: { plank: 3 }, out: { bow: 1 }, time: 10 },
-    crossbow: { name: 'Crossbows', inp: { plank: 2, ironbar: 1 }, out: { crossbow: 1 }, time: 14 }
+    crossbow: { name: 'Crossbows', inp: { plank: 2, ironbar: 1 }, out: { crossbow: 1 }, time: 14 },
+    // buskruitwapens: pas vanaf rang Town (rank 3), met buskruit uit de Gunpowder Workshop; de kanonloop is brons (koper)
+    arquebus: { name: 'Arquebuses', inp: { ironbar: 3, plank: 1, gunpowder: 2 }, out: { arquebus: 1 }, time: 20, rank: 3 },
+    cannon: { name: 'Cannons', inp: { copperbar: 4, plank: 3, gunpowder: 2 }, out: { cannon: 1 }, time: 45, rank: 3 }
   };
 
   /* Soldaten (zie js/military.js). Elk type traint met één wapen uit de wapensmederij.
@@ -101,9 +104,16 @@
     axeman: { name: 'Axeman', icon: '🪓', weapon: 'battleaxe', gold: 12, time: 32, hp: 135, atk: 21, rate: 0.62, range: 0.7, def: 4, speed: 0.9, strong: 'swordsman', drill: 'dummy',
       tip: 'Heavy two-handed battle axe. Slow, mighty blows that split shields; little armour.' },
     crossbowman: { name: 'Crossbowman', icon: '🎯', weapon: 'crossbow', gold: 12, time: 32, hp: 85, atk: 22, rate: 0.4, range: 7, def: 5, speed: 0.86, pierce: 0.6, strong: 'archer', drill: 'target',
-      tip: 'Crossbow with a long reload. The longest range; outranges archers, and bolts pierce armour.' }
+      tip: 'Crossbow with a long reload. The longest range; outranges archers, and bolts pierce armour.' },
+    /* buskruit (vanaf rang Town): sterk maar duur en traag. De haakbus slaat door elk pantser maar herlaadt lang en is
+       kwetsbaar van dichtbij; het kanon (siege: × schade tegen gebouwen, splash: kogel raakt ook wie ernaast staat) schiet
+       verder dan een wachttoren, maar is traag, herlaadt heel lang en raakt van dichtbij (minRange) bijna niets. */
+    arquebusier: { name: 'Arquebusier', icon: '💥', weapon: 'arquebus', gold: 22, time: 40, hp: 90, atk: 40, rate: 0.22, range: 6.5, def: 3, speed: 0.9, pierce: 0.8, strong: 'swordsman', drill: 'target', gun: true,
+      tip: 'Matchlock arquebus. A long reload, but every shot hits hard and goes through armour. Fragile up close: keep spearmen in front.' },
+    cannon: { name: 'Cannon', icon: '💣', weapon: 'cannon', gold: 30, time: 60, hp: 140, atk: 28, rate: 0.13, range: 8.5, def: 4, speed: 0.6, pierce: 0.5, siege: 12, minRange: 1.6, splash: 0.9, strong: 'arquebusier', drill: 'target', gun: true,
+      tip: 'Bronze cannon with its gun crew. Smashes buildings and towers from beyond their reach and scatters tight groups, but it is slow, reloads very slowly and is helpless up close.' }
   };
-  VE.SOLDIER_ORDER = ['swordsman', 'archer', 'spearman', 'dagger', 'axeman', 'crossbowman'];
+  VE.SOLDIER_ORDER = ['swordsman', 'archer', 'spearman', 'dagger', 'axeman', 'crossbowman', 'arquebusier', 'cannon'];
   /* Schade van a op d (basis voor gevechten): aanvalskracht, verdediging (deels doorboord) en het voordeel. */
   VE.soldierDamage = function (a, d) {
     const A = VE.SOLDIERS[a], D = VE.SOLDIERS[d];
@@ -205,7 +215,7 @@
     // buskruitwerkplaats: zwavel + steenkool (houtskool) + hout → buskruit (abstract spelrecept)
     powdermill: { name: 'Gunpowder Workshop', icon: '🧨', cat: 'military', rank: 3, cost: { plank: 6, stone: 8, ironbar: 2 }, worker: 'smelter',
       inp: { sulfur: 1, coal: 1, log: 1 }, out: { gunpowder: 2 }, time: 9,
-      desc: 'Grinds sulfur, coal and wood in a stamping mill into gunpowder. Stored for the cannons and artillery of the future.' }
+      desc: 'Grinds sulfur, coal and wood in a stamping mill into gunpowder. The Weapon Smith needs it for arquebuses and cannons.' }
   };
   VE.CATS = [
     { id: 'basic', name: 'Wood & Stone' },

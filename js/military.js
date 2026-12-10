@@ -22,7 +22,7 @@
   const STOCK_CAP = 12;         // max. per goed in de kazerne (2 rekken × 6 wapens)
   const RACK_TOTAL = 12, RESERVE_W = 6;   // voorraad zonder wachtrij: wapens in de rekken
   /* oefening per type: animatieclip (settler.glb) en ritme (s) — zie ACT_PERIOD in settler-glb.js */
-  VE.DRILL_ACT = { swordsman: 'slash', axeman: 'cleave', dagger: 'stab', spearman: 'thrust', archer: 'shoot', crossbowman: 'xbow' };
+  VE.DRILL_ACT = { swordsman: 'slash', axeman: 'cleave', dagger: 'stab', spearman: 'thrust', archer: 'shoot', crossbowman: 'xbow', arquebusier: 'xbow', cannon: 'thrust' };   // kanonnier: de laadstok
   VE.DRILL_PERIOD = { slash: 0.9, cleave: 1.35, stab: 0.5, thrust: 1.05, shoot: 1.9, xbow: 2.6 };
   /* afstand van oefenplek tot pop / schijf / paal, als het model geen 'tg'-marker heeft */
   const TARGET_DIST = { dummy: 0.2, target: 0.85, drill: 0.32 };

@@ -30,7 +30,7 @@
     findSpot(g, pid, type, bad) {
       const hq = g.hqOf(pid); if (!hq) return null;
       const d = VE.DEFS[type], w = g.world, n = N(), R = 20;
-      let best = null, bs = -1e9;
+      const cand = [];
       const i0 = Math.max(0, Math.floor(hq.cx - R)), i1 = Math.min(n - 2, Math.ceil(hq.cx + R)), j0 = Math.max(0, Math.floor(hq.cz - R)), j1 = Math.min(n - 2, Math.ceil(hq.cz + R));
       // alleen plekken die de dragers kunnen bereiken (vanaf de deur van het dorpshuis; een bergmijn: naast begaanbaar land)
       const reach = this.reachable(g, hq, i0 - 1, i1 + 1, j0 - 1, j1 + 1);
@@ -43,10 +43,24 @@
         const dist = Math.hypot(i + 0.5 - hq.cx, j + 0.5 - hq.cz);
         if (dist < 2.5) continue;
         if (!g.as(pid, () => g.canPlace(type, i, j).ok)) continue;
-        const sc = this.score(g, pid, type, i, j, dist);
-        if (sc > bs) { bs = sc; best = [i, j]; }
+        cand.push([this.score(g, pid, type, i, j, dist), i, j]);
       }
-      return best;
+      // de beste plek die geen deur afsluit (anders bouwt hij op den duur zijn kazerne of opslag helemaal in)
+      cand.sort((a, b) => b[0] - a[0]);
+      for (let c = 0; c < cand.length && c < 8; c++) if (this.keepsAccess(g, pid, type, cand[c][1], cand[c][2], hq, i0, i1, j0, j1)) return [cand[c][1], cand[c][2]];
+      return null;
+    },
+    /* blijven de deuren in de buurt die nu bereikbaar zijn (en de deur van het nieuwe gebouw) bereikbaar als hier gebouwd wordt? */
+    keepsAccess(g, pid, type, i, j, hq, i0, i1, j0, j1) {
+      const w = g.world, n = N(), size = VE.DEFS[type].size || 1, cx = i + size / 2, cz = j + size / 2;
+      const doors = g.buildings.filter(b => b.alive && b.owner === pid && b !== hq && (b.dx - cx) ** 2 + (b.dz - cz) ** 2 < 64).map(b => b.doorK);
+      const box = [i0 - 2, i1 + 2, j0 - 2, j1 + 2];
+      const before = this.reachable(g, hq, ...box), was = doors.filter(k => before.has(k));
+      const tiles = [];
+      for (let dj = 0; dj < size; dj++) for (let di = 0; di < size; di++) { const k = (j + dj) * n + i + di; if (!w.bld[k]) { tiles.push(k); w.bld[k] = -1; } }
+      const after = this.reachable(g, hq, ...box);
+      for (const k of tiles) w.bld[k] = 0;
+      return after.has((j + size) * n + i + (size > 1 ? 1 : 0)) && was.every(k => after.has(k));
     },
     /* begaanbare tegels die vanaf de deur van het dorpshuis te bereiken zijn, binnen een vak */
     reachable(g, hq, i0, i1, j0, j1) {
@@ -177,6 +191,15 @@
           if (build(t, 'army')) return did;
           break;                                                       // één stap tegelijk, in deze volgorde
         }
+        // vanaf Town: de buskruitketen voor haakbus en kanon. Eerst de kruitwerkplaats; zwavel- en kopermijn alleen als
+        // er een plek in zijn land is (de vulkaan ligt vaak ver weg: dan koopt hij zwavel en koper op de markt, zie manage)
+        if (me.rank >= 3 && L.gunMix && A.count(g, pid, 'weaponsmith') > 0) {
+          if (!A.count(g, pid, 'powdermill')) { if (build('powdermill', 'army')) return did; }
+          else for (const t of ['sulfurmine', 'coppermine']) {
+            if (A.count(g, pid, t) > 0 || !VE.DEFS[t] || !A.findSpot(g, pid, t, st.bad)) continue;
+            if (build(t, 'army')) return did;
+          }
+        }
       }
       // 4. build order (slordig: soms een stap overslaan)
       for (const [type, n] of VE.AI_BUILD) {
@@ -199,13 +222,37 @@
       if (bar) for (const e of bar.queue || []) if (e.st !== 'train') { const n = g.trainNeeds(e.t); for (const r in n) need[r] = (need[r] || 0) + n[r]; }
       let want = null;
       for (const r of Object.keys(need)) if (need[r] > have(r)) { want = r; break; }
-      if (!want) { const w = VE.SOLDIERS[L.mix[(st.trained || 0) % L.mix.length]].weapon; want = have(w) < 3 ? w : null; }
+      if (!want) { const w = VE.SOLDIERS[VE.aiNextUnit(g, pid, st, L)].weapon; want = have(w) < (w === 'cannon' ? 1 : 3) ? w : null; }
       for (const b of g.buildings) {
         if (!b.alive || !b.built || b.owner !== pid || b.type !== 'weaponsmith' || !want || b.recipe === want || b.working) continue;
         if (g.time - (st.smithT || -99) < 20) continue;
         st.smithT = g.time;
         g.issue({ type: 'setRecipe', playerId: pid, buildingId: b.id, recipe: want });
       }
+      // smelterij: koper smelten als het kanon koper mist en er koperertsen liggen, anders ijzer
+      const cu = want === 'cannon' && have('copperbar') < 4 && g.as(pid, () => g.avail('copperore')) >= 2 ? 'copperbar' : 'ironbar';
+      for (const b of g.buildings) {
+        if (!b.alive || !b.built || b.owner !== pid || b.type !== 'smelter' || b.recipe === cu || b.working) continue;
+        if (g.time - (st.smeltT || -99) < 30) continue;
+        st.smeltT = g.time;
+        g.issue({ type: 'setRecipe', playerId: pid, buildingId: b.id, recipe: cu });
+      }
+      // buskruitketen zonder eigen mijn: zwavel en koperstaven inkopen op de markt (duur: 2,2 × de prijs), hooguit eens per 20 s
+      const hasB = t => g.buildings.some(b => b.alive && b.built && b.owner === pid && b.type === t);
+      if (me.rank >= 3 && L.gunMix && hasB('powdermill') && hasB('market') && g.time - (st.buyT || -99) >= 20) {
+        const buy = (r, n) => { if (me.gold >= g.buyPrice(r) * n + 120) { st.buyT = g.time; g.issue({ type: 'trade', playerId: pid, res: r, n: n }); return true; } return false; };
+        if (!hasB('sulfurmine') && have('sulfur') + g.as(pid, () => g.avail('gunpowder')) < 2) buy('sulfur', 2);
+        else if (want === 'cannon' && !hasB('coppermine') && have('copperbar') < 4) buy('copperbar', 2);
+      }
+      // genoeg goud maar geen planken, steen of ijzer meer (bomen, rotsen of erts op): inkopen op de markt, zodat bouwplaatsen en de smid
+      // niet eindeloos blijven wachten. Alleen van overtollig goud (een reserve blijft over), hooguit eens per 15 s.
+      if (hasB('market') && me.gold >= 250 && g.time - (st.buyM || -99) >= 15) {
+        const waits = r => g.buildings.some(b => b.alive && b.owner === pid && !b.built && b.def.cost && (b.def.cost[r] || 0) > (b.delivered[r] || 0) + (b.incoming[r] || 0));
+        const short = ['plank', 'stone', 'log', 'ironbar'].find(r => g.as(pid, () => g.avail(r)) < 2 && (waits(r) || (r === 'plank' && g.as(pid, () => g.avail('log')) < 2) || (r === 'log' && hasB('powdermill')) || (r === 'ironbar' && want && (VE.WEAPON_RECIPES[want] || { inp: {} }).inp.ironbar && have('ironore') < 2)));
+        if (short) { st.buyM = g.time; g.issue({ type: 'trade', playerId: pid, res: short, n: short === 'ironbar' ? 3 : 8 }); }
+      }
+      // opslag: Town bereikt (vaste tijd voor de AI, zie canPromote)
+      if (me.rank === 2 && g.as(pid, () => g.canPromote())) g.issue({ type: 'promote', playerId: pid });
       // uitgeputte mijnen afbreken (dan komt er elders een nieuwe)
       for (const b of g.buildings) {
         if (!b.alive || !b.built || b.owner !== pid || !b.def.mountain || !b.def.ore || b.def.ore === 5 || b.def.surface) continue;

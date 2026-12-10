@@ -16,7 +16,7 @@ test.describe('Zwavel en buskruit', () => {
     await page.evaluate(() => Promise.all([window.VE.glbAllReady, window.VE.sulfurReady]));
     const r = await page.evaluate(() => {
       const VE = window.VE, g = VE.game, w = g.world, N = VE.N, hq = g.hq, M = VE.Mining;
-      const out = { res: ['sulfur', 'gunpowder'].every(k => VE.RES[k] && VE.RES_ORDER.indexOf(k) >= 0), future: VE.FUTURE_USES.gunpowder,
+      const out = { res: ['sulfur', 'gunpowder'].every(k => VE.RES[k] && VE.RES_ORDER.indexOf(k) >= 0), future: Object.keys(VE.WEAPON_RECIPES).filter(k => VE.WEAPON_RECIPES[k].inp.gunpowder),
         icons: ['sulfur', 'gunpowder'].every(k => VE.icon(k, 16).indexOf('<path') >= 0) };
       // zwavel: alleen op de vulkaanhelling
       const S = w.deposits.filter(d => d.type === 6);
@@ -96,7 +96,7 @@ test.describe('Zwavel en buskruit', () => {
     });
     console.log('zwavel', JSON.stringify(r));
     expect(r.res && r.icons).toBe(true);
-    expect(r.future).toContain('cannon');
+    expect(r.future).toEqual(expect.arrayContaining(['arquebus', 'cannon']));   // buskruit gaat in haakbus en kanon
     expect(r.sulfur).toBeGreaterThanOrEqual(30);
     expect(r.onSlope, 'zwavel alleen op de vulkaanhelling').toBe(true);
     expect(r.fields.filter(Boolean).length, 'drie rijke, betwiste velden').toBe(3);
@@ -166,7 +166,7 @@ test.describe('Zwavel en buskruit', () => {
     expect(r.recipe).toEqual({ sulfur: 1, coal: 1, log: 1 });
     expect(r.out).toEqual({ gunpowder: 2 });
     expect(r.panelMine).toMatch(/volcano/);
-    expect(r.panelPm).toMatch(/cannons and artillery/);
+    expect(r.panelPm).toMatch(/arquebuses and cannons/);
     // kleine (oude) wereld zonder vulkaan: geen zwavel, geen fouten
     await page.goto('/index.html?small');
     await page.locator('#menuBtns').waitFor({ state: 'visible' });

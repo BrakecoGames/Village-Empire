@@ -191,6 +191,7 @@
     sword: rows(3, 0.078, 4, 0.016), spear: rows(4, 0.036, 3, 0.016), battleaxe: rows(3, 0.12, 3, 0.017),
     dagger: (() => { const o = []; for (let l = 0; l < 2; l++) for (let c = 0; c < 2; c++) for (let r = 0; r < 3; r++) o.push({ x: (c - 0.5) * 0.15, y: 0.008 + l * 0.014, z: (r - 1) * 0.048, ry: c ? Math.PI : 0 }); return o; })(),
     bow: rows(3, 0.03, 3, 0.014), crossbow: rows(1, 0, 8, 0.024),
+    arquebus: rows(3, 0.04, 3, 0.022), cannon: rows(2, 0.09, 2, 0.082),          // haakbussen naast elkaar, kanonlopen 2 × 2
     // trainingsuitrusting: bundels op hun schildje, 2 × 2 per laag
     gear: grid(0.11, 0.028, 3),
     sulfur: heap(0.058, 0.042), gunpowder: grid(0.1, 0.07, 2)
@@ -204,7 +205,7 @@
   // hoogte van één volle stapel: past een goed niet in zijn vakken, dan komt er een tweede laag stapel bovenop
   const LAYER_H = {};
   for (const r in LAYOUT) { let lo = 1, hi = 0; for (const p of LAYOUT[r]) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); } LAYER_H[r] = hi + lo; }
-  const NEAT = new Set(['stone', 'plank', 'log', 'ironbar', 'copperbar', 'goldbar', 'flour', 'wine', 'grape', 'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'gear', 'gunpowder']);   // strak gestapeld: geen schuine stukken
+  const NEAT = new Set(['stone', 'plank', 'log', 'ironbar', 'copperbar', 'goldbar', 'flour', 'wine', 'grape', 'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'gear', 'gunpowder']);   // strak gestapeld: geen schuine stukken
 
   // één schaal voor alle goederen in de wereld (stapels én lading van dragers): elk stuk is overal even groot
   const PILE_B = VE.ITEM_SCALE;
@@ -776,6 +777,35 @@
     }
   }
 
+  /* kanonskogels: ijzeren bol in een boog; bij aankomst stof en een doffe klap */
+  class Balls {
+    constructor(root) {
+      this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 1), new THREE.MeshPhongMaterial({ color: 0x2e2e32, shininess: 30 }), 16);
+      this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = true;
+      root.add(this.mesh); this.list = [];
+    }
+    shoot(e) {
+      if (this.list.length >= 16) this.list.shift();
+      const d = Math.hypot(e.tx - e.x, e.tz - e.z);
+      this.list.push({ x0: e.x, y0: e.y, z0: e.z, x1: e.tx, y1: e.ty, z1: e.tz, t: 0, dur: e.dur || Math.max(0.2, d / 11), arc: 0.08 + d * 0.035 });
+    }
+    update(dt) {
+      let n = 0; const keep = [];
+      for (const a of this.list) {
+        a.t += dt / a.dur;
+        if (a.t >= 1) {
+          VE.bus.emit('dust', { x: a.x1, y: a.y1 - 0.1, z: a.z1, n: 6 }); VE.bus.emit('sfx', { n: 'thump', x: a.x1, z: a.z1 });
+          continue;
+        }
+        keep.push(a);
+        const t = a.t;
+        _m.compose(_p.set(VE.lerp(a.x0, a.x1, t), VE.lerp(a.y0, a.y1, t) + Math.sin(t * Math.PI) * a.arc, VE.lerp(a.z0, a.z1, t)), _qa.identity(), _s.set(1, 1, 1));
+        this.mesh.setMatrixAt(n++, _m);
+      }
+      this.list = keep; this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   class FX {
     constructor(root, game) {
       this.root = root; this.game = game;
@@ -787,10 +817,12 @@
       this.ripples = new Puffs(root, 0xf2fbff, 40, 0.38, 2);
       this.sparks = new Puffs(root, 0xffb347, 90, 1.0, 0);
       this.poofs = new Puffs(root, 0xfffbe8, 60, 0.9, 1);
+      this.gunsmoke = new Puffs(root, 0xece7da, VE.isMobile ? 70 : 140, 0.8, 1);     // kruitdamp van haakbus en kanon
       this.flash = new Puffs(root, 0xfff6d8, 60, 1.0, 0);
       this.flash.mesh.material.emissive.setHex(0xffe9a8);
       this.sparks.mesh.material.emissive.setHex(0xff7a18);              // vonken gloeien
       this.poofs.mesh.material.emissive.setHex(0x555046);
+      this.gunsmoke.mesh.material.emissive.setHex(0x4a463e);
       const bus = VE.bus;
       this.handlers = {
         smoke: e => this.smoke.emit(e),
@@ -803,12 +835,25 @@
         clash: e => { const cam = VE.view && VE.view.camera, d = cam ? Math.hypot(cam.position.x - e.x, cam.position.y - (e.y || 0), cam.position.z - e.z) : 10, k = VE.clamp(d / 14, 1, 3.2) * (e.k || 1); this.flash.emit({ x: e.x, y: e.y, z: e.z, vx: 0, vy: 0.1, vz: 0, life: 0.18, s0: 0.075 * k, s1: 0.015 * k }); },
         poof: e => { for (let i = 0; i < 9; i++) { const a = i * 0.7; this.poofs.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.5, vy: 0.35 + (i % 3) * 0.15, vz: Math.sin(a) * 0.5, life: 0.8, s0: 0.05, s1: 0.16 }); } },
         arrow: e => this.arrows.shoot(e),
+        ball: e => this.balls.shoot(e),
+        // schot: felle flits aan de monding en een wolk kruitdamp die naar voren schiet, opstijgt en blijft hangen
+        muzzle: e => {
+          const k = e.big ? 1.8 : 1, fx = Math.sin(e.rot), fz = Math.cos(e.rot);
+          this.flash.emit({ x: e.x, y: e.y, z: e.z, vx: fx * 0.3, vy: 0.05, vz: fz * 0.3, life: 0.12, s0: 0.09 * k, s1: 0.03 * k });
+          this.sparks.emit({ x: e.x, y: e.y, z: e.z, vx: fx * 1.2, vy: 0.4, vz: fz * 1.2, g: 2, life: 0.25, s0: 0.016 * k, s1: 0.004 });
+          const n = e.big ? 12 : 6;
+          for (let i = 0; i < n; i++) {
+            const sp = (0.25 + Math.random() * 0.6) * k, sd = (Math.random() - 0.5) * 0.5;
+            this.gunsmoke.emit({ x: e.x, y: e.y, z: e.z, vx: (fx + fz * sd) * sp, vy: 0.08 + Math.random() * 0.15, vz: (fz - fx * sd) * sp, life: (1.6 + Math.random() * 1.2) * (e.big ? 1.3 : 1), s0: 0.05 * k, s1: (0.18 + Math.random() * 0.1) * k });
+          }
+        },
         // e.y: hoogte (standaard het wateroppervlak), e.small: kleine spatjes (waterval, iemand die door een beekje loopt)
         splash: e => { const k = e.small ? 0.55 : 1; for (let i = 0; i < (e.n || 8); i++) { const a = Math.random() * 6.28; this.splash.emit({ x: e.x, y: e.y !== undefined ? e.y : 0.03, z: e.z, vx: Math.cos(a) * 0.4 * k, vy: (0.9 + Math.random() * 0.5) * k, vz: Math.sin(a) * 0.4 * k, g: 4, life: 0.6 * (e.small ? 0.8 : 1), s0: 0.025 * k, s1: 0.03 * k }); } },
         // rimpel: plat, uitdijend schijfje op het water
         ripple: e => this.ripples.emit({ x: e.x, y: e.y, z: e.z, vx: 0, vy: 0, vz: 0, life: 0.9, s0: 0.05, s1: 0.3, sy: 0.04 })
       };
       this.arrows = new Arrows(root);
+      this.balls = new Balls(root);
       for (const k in this.handlers) bus.on(k, a => { if (this.game === VE.game) this.handlers[k](a); });
       this.makeClouds();
       this.butterflies = new Butterflies(this.root, this.game);   // vogels: zie js/wildlife.js (zangvogels met echte vlucht)
@@ -829,7 +874,7 @@
       }
     }
     update(dt, t) {
-      this.smoke.update(dt); this.dust.update(dt); this.leaves.update(dt); this.chips.update(dt); this.splash.update(dt); this.ripples.update(dt); this.sparks.update(dt); this.poofs.update(dt); this.flash.update(dt); this.arrows.update(dt);
+      this.smoke.update(dt); this.dust.update(dt); this.leaves.update(dt); this.chips.update(dt); this.splash.update(dt); this.ripples.update(dt); this.sparks.update(dt); this.poofs.update(dt); this.flash.update(dt); this.gunsmoke.update(dt); this.arrows.update(dt); this.balls.update(dt);
       // clouds
       for (const c of this.clouds) {
         c.mesh.position.x += c.sp * dt;

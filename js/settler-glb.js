@@ -28,12 +28,15 @@
     spearman: { col: 0xb0503a, helm: 'helm_plume', torso: ['mail', 'tabard'], armL: 'shield_kite' },
     dagger: { col: 0x5a4670, helm: 'hood_rogue', torso: ['sheaths'], bracer: true },
     axeman: { col: 0x9a6a32, helm: 'helm_fur', torso: ['fur'], bracer: true },
-    crossbowman: { col: 0x2f7f86, helm: 'helm_brim', torso: ['tabard', 'boltcase'] }
+    crossbowman: { col: 0x2f7f86, helm: 'helm_brim', torso: ['tabard', 'boltcase'] },
+    arquebusier: { col: 0x8a3a2a, helm: 'helm_brim', torso: ['tabard', 'boltcase'], bracer: true },   // ketelhoed en kruittas
+    cannon: { col: 0x4a4f58, helm: 'hood_archer', torso: ['fur'] }                                       // kanonnier: leren schort en kap
   };
   for (const t in KIT) KIT[t].c = new THREE.Color(KIT[t].col);
   VE.SOLDIER_KIT = KIT;
   const HOLD = { sword: { f: 0.14, s: 0.95 }, dagger: { f: 0.16, s: 1.0 }, spear: { f: 0.36, s: 1.6 }, battleaxe: { f: 0.1, s: 1.15 },
-    bow: { f: 0.5, s: 1.2, left: true }, crossbow: { f: 0.28, s: 1.1, xbow: true } };
+    bow: { f: 0.5, s: 1.2, left: true }, crossbow: { f: 0.28, s: 1.1, xbow: true },
+    arquebus: { f: 0.3, s: 1.1, xbow: true }, cannon: { none: true } };   // het kanon staat naast de kanonnier (js/cannon.js)
   // werkclip die (nog) niet in settler.glb zit: een clip die erop lijkt
   const ACT_ALIAS = { hunt: 'sow' };
   const BLEND = 0.18;                 // overvloeitijd tussen clips (s)
@@ -534,7 +537,7 @@
           const tl = this.tools[s.tool];
           if (tl.n < tl.mesh.instanceMatrix.count) { tl.mesh.setMatrixAt(tl.n++, W[I.tool]); }
         }
-        if (s.weapon && this.weapons[s.weapon]) {
+        if (s.weapon && this.weapons[s.weapon] && !(HOLD[s.weapon] && HOLD[s.weapon].none)) {
           const left = I.toolL !== undefined ? W[I.toolL] : W[I.tool];
           this.putWeapon(s.weapon, HOLD[s.weapon] && HOLD[s.weapon].left ? left : W[I.tool]);
           if (s.weapon === 'dagger') this.putWeapon('dagger', left);

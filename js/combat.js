@@ -114,6 +114,7 @@
     c_ax_v: { f: 26, hit: [0.6] }, c_ax_h: { f: 26, hit: [0.6] },
     c_dg_combo: { f: 16, hit: [0.3, 0.7] }, c_dg_slash: { f: 14, hit: [0.55] },
     c_bow: { f: 40, hit: [0.62] }, c_xb: { f: 48, hit: [0.08] },
+    c_fire: { f: 36, hit: [0.12] },                                     // kanon: geen clip in combat.glb (kanonnier blijft in de houding staan)
     c_hit: { f: 12 }, c_stagger: { f: 22 }, c_block: { f: 14 }, c_sw_parry: { f: 12 }, c_death: { f: 36 }, c_victory: { f: 30 }, c_ready: { f: 12 }
   };
   const STYLE = VE.COMBAT_STYLE = {
@@ -122,10 +123,20 @@
     axeman: { atk: ['c_ax_v', 'c_ax_h'], stance: 'c_stance', heavy: true, metal: true },
     dagger: { atk: ['c_dg_combo', 'c_dg_combo', 'c_dg_slash'], stance: 'c_stance', metal: true },
     archer: { atk: ['c_bow'], stance: 'c_stance', ranged: true },
-    crossbowman: { atk: ['c_xb'], stance: 'c_stance', ranged: true, heavy: true, bolt: true }
+    crossbowman: { atk: ['c_xb'], stance: 'c_stance', ranged: true, heavy: true, bolt: true },
+    // buskruit: schieten en herladen zoals de kruisboog; het kanon vuurt (c_fire) met de loop die terugslaat (js/cannon.js)
+    arquebusier: { atk: ['c_xb'], stance: 'c_stance', ranged: true, heavy: true, gun: true },
+    cannon: { atk: ['c_fire'], stance: 'c_stance', ranged: true, heavy: true, gun: true, ball: true }
   };
   const VICTORY = 1.25, SPACE = 0.34, ASSIST = 4;
   VE.arrowTime = (d, bolt) => Math.max(0.12, d / (bolt ? 9 : 6.5));      // zelfde als de vliegende pijl in js/fx.js
+  VE.shotTime = (d, ball) => ball ? Math.max(0.2, d / 11) : Math.max(0.05, d / 40);   // kogel van de haakbus / kanonskogel (js/fx.js)
+  /* mondingsvuur: waar de loop eindigt (haakbus in de handen; kanon voor de kanonnier, zie js/cannon.js) */
+  const muzzle = (s, st) => {
+    const C = st.ball && VE.CANNON_AT, f = C ? C.muzzle : 0.36, sd = C ? C.side : 0, y = (s.y || 0) + (C ? C.y : st.ball ? 0.19 : 0.33);
+    return { x: s.x + Math.sin(s.rot) * f + Math.cos(s.rot) * sd, y: y, z: s.z + Math.cos(s.rot) * f - Math.sin(s.rot) * sd };
+  };
+  const fire = (s, st) => { const m = muzzle(s, st); emit('muzzle', { x: m.x, y: m.y, z: m.z, rot: s.rot, big: !!st.ball, id: s.id }); sfx(st.ball ? 'cannon' : 'gun', s.x, s.z); return m; };
 
   P.soldierFight = function (s, sol, byId, dt, dead) {
     const o = s.sol, S = SOL[o.t];
@@ -240,14 +251,25 @@
     const hx = s.x + Math.sin(s.rot) * 0.3, hz = s.z + Math.cos(s.rot) * 0.3;
     if (o.swb) {                                                        // gebouw
       const b = this.bmap[o.swb]; if (!b || !b.alive) return;
-      if (st.ranged) { emit('arrow', { x: s.x, y: y0 + 0.32, z: s.z, tx: b.cx, ty: b.y + 0.4, tz: b.cz, bolt: !!st.bolt }); sfx(st.bolt ? 'xbow' : 'bow', s.x, s.z); }
+      if (st.gun) { const m = fire(s, st); if (st.ball) emit('ball', { x: m.x, y: m.y, z: m.z, tx: b.cx, ty: b.y + 0.35, tz: b.cz, dur: VE.shotTime(Math.hypot(b.cx - s.x, b.cz - s.z), true) }); else emit('dust', { x: b.cx - Math.sin(s.rot) * (b.size || 1) * 0.45, y: b.y + 0.3, z: b.cz - Math.cos(s.rot) * (b.size || 1) * 0.45, n: 2, small: true }); }
+      else if (st.ranged) { emit('arrow', { x: s.x, y: y0 + 0.32, z: s.z, tx: b.cx, ty: b.y + 0.4, tz: b.cz, bolt: !!st.bolt }); sfx(st.bolt ? 'xbow' : 'bow', s.x, s.z); }
       else { sfx('chop', s.x, s.z); emit('dust', { x: hx, y: b.y + 0.15, z: hz, n: 3, small: true }); emit('chips', { x: hx, y: b.y + 0.3, z: hz }); }
-      this.hurtBuilding(b, S.atk * (st.ranged ? 0.6 : 1.4), s.owner);
+      this.hurtBuilding(b, S.atk * (S.siege || (st.ranged ? 0.6 : 1.4)), s.owner);           // kanon: zware schade aan gebouwen
       return;
     }
     const t = byId.get(o.swt);
     if (!t || t.sol.hp <= 0) { if (!st.ranged) sfx('swish', s.x, s.z); return; }
-    const d = Math.hypot(t.x - s.x, t.z - s.z), dmg = VE.soldierDamage(o.t, t.sol.t);
+    const d = Math.hypot(t.x - s.x, t.z - s.z);
+    let dmg = VE.soldierDamage(o.t, t.sol.t);
+    if (st.gun) {
+      // schot: mondingsvuur en rook; de kogel is (bijna) meteen raak, de kanonskogel vliegt zichtbaar.
+      // Het kanon kan zijn loop niet ver genoeg laten zakken: van dichtbij raakt het bijna niets.
+      if (S.minRange && d < S.minRange) dmg *= 0.2;
+      const m = fire(s, st), fl = VE.shotTime(d, st.ball);
+      if (st.ball) emit('ball', { x: m.x, y: m.y, z: m.z, tx: t.x, ty: (t.y || 0) + 0.15, tz: t.z, dur: fl });
+      (t.sol.inc || (t.sol.inc = [])).push([fl, dmg, o.t, Math.round(s.x * 100) / 100, Math.round(s.z * 100) / 100, s.id, S.splash || 0, s.owner]);
+      return;
+    }
     if (st.ranged) {
       // pijl los: vliegt zichtbaar; de schade valt bij aankomst (zie arrowsIn)
       const fl = VE.arrowTime(d, st.bolt);
@@ -266,6 +288,13 @@
       a[0] -= dt;
       if (a[0] > 0) { inc[n++] = a; continue; }
       if (t.sol.hp > 0) this.strike(t, byId.get(a[5]) || null, a[3], a[4], a[1], a[2], dead, true);
+      if (a[6]) {                                                       // kanonskogel: ook wie er vlak naast staat (halve schade)
+        const r2 = a[6] * a[6];
+        for (const e of byId.values()) {
+          if (e === t || e.sol.hp <= 0 || !this.enemies(a[7], e.owner) || (e.x - t.x) ** 2 + (e.z - t.z) ** 2 > r2) continue;
+          this.strike(e, byId.get(a[5]) || null, a[3], a[4], Math.max(1, Math.round(VE.soldierDamage(a[2], e.sol.t) * 5) / 10), a[2], dead, true);
+        }
+      }
     }
     inc.length = n;
     if (!n) t.sol.inc = null;
@@ -278,7 +307,7 @@
     let blk = null;
     // verdedigen kan als hij niet slaat, of nog aan het uithalen is (dan breekt hij zijn slag af)
     const free = !o.swc || o.sw < CLIPS[o.swc].hit[0] * o.swd * 0.6 || o.sw > o.swd * 0.8;
-    if (ts.shield && free && Math.abs(da) < 1.15 && this.rand() < (ranged ? 0.4 : 0.3))
+    if (ts.shield && free && !as.gun && Math.abs(da) < 1.15 && this.rand() < (ranged ? 0.4 : 0.3))   // kogels gaan door een schild
       blk = o.t === 'swordsman' && !ranged && at !== 'spearman' && this.rand() < 0.5 ? 'c_sw_parry' : 'c_block';   // zwaard pareert kling en bijl, schild vangt de rest
     if (blk) {
       dmg = dmg * 0.3;

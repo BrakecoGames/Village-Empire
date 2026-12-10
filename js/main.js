@@ -145,6 +145,7 @@
       VE.alpha = VE.clamp(tickAcc / VE.TICK, 0, 1);
       g.fx.update(dt, VE.uTime.value);
       g.sr.render(g.settlers);
+      if (g.cannonR) g.cannonR.render(g.settlers);                 // veldkanonnen naast de kanonniers (js/cannon.js)
       g.piles.update(g);
       if (g.wr) g.wr.render(g.wild, camera, dt);
     }

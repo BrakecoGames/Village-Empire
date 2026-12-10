@@ -17,7 +17,7 @@
       const bar = g.buildings.find(b => b.alive && b.built && b.owner === pid && b.def.barracks);
       if (bar) {
         const q = (bar.queue || []).length;
-        const next = L.mix[(st.trained || 0) % L.mix.length];
+        const next = VE.aiNextUnit(g, pid, st, L);                  // vanaf Town ook vuurwapens (js/ai/difficulty.js)
         if (q < 3 && me.gold >= VE.SOLDIERS[next].gold + 10) {
           g.issue({ type: 'trainUnit', playerId: pid, buildingId: bar.id, unitType: next, count: 1 });
           st.trained = (st.trained || 0) + 1; did.push('train ' + next);

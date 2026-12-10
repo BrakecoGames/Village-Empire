@@ -1686,6 +1686,9 @@
     canPromote() {
       const r = VE.RANKS[this.rank];
       if (!r || !VE.RANKS[this.rank + 1]) return false;
+      // de AI doet geen dorpsopdrachten: hij wordt Town na een vaste speeltijd per moeilijkheid (js/ai/difficulty.js)
+      const p = this.players[this.cur], L = p && p.isAI && VE.AI_LEVELS && VE.AI_LEVELS[p.ai.level];
+      if (L && L.town && this.rank === 2) return this.time >= L.town;
       return r.quests.every(q => this.claimed[q.id]);
     }
     promote() {
