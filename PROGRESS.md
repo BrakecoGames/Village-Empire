@@ -43,7 +43,7 @@ Waarom:
 6. [x] Weergave: arquebus in de hand (houding als kruisboog), kanon naast de kanonnier, rijdt mee
 7. [x] AI: Gunpowder-keten, recepten en training van de nieuwe eenheden
 8. [x] Tests: maken, aanvallen, balans tegen 1 Easy AI, console, prestaties
-9. [ ] Samenvatting voor de gebruiker
+9. [x] Samenvatting voor de gebruiker
 
 ## Klaar
 - Stap 1: tijdperk.
@@ -88,8 +88,8 @@ Waarom:
   De kazernetest staat toe dat een eenheid met `minRange` (het kanon) geen `strong`-tegenstander heeft:
   die is van dichtbij weerloos.
 
-## Bezig
-- Stap 9: lokaal committen en samenvatting.
+## Klaar en gecommit
+- Lokaal gecommit als 34f8a80 (niet geüpload).
 
 ## Volgende stap
 - Niets meer in deze opdracht. Uploaden alleen als de gebruiker "upload" zegt.
