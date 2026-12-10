@@ -31,8 +31,10 @@ de basis voor lockstep-multiplayer. Daarna: netwerklaag, server, lobby (nog niet
 ## Let op
 - Werelden van een seed zijn iets veranderd (mobiel: andere bomen; overal: wiskunde tot op de laatste bit).
   Opgeslagen spellen bevatten de hele wereld en laden gewoon.
-- Nog niet getest in echte Safari/Firefox-engines: daarvoor moeten de Playwright-browsers WebKit en Firefox
-  gedownload worden (toestemming van de gebruiker nodig).
+- Safari-engine (Playwright WebKit): project `webkit` in playwright.config.js draait de determinismetest en vergelijkt
+  met de hashes van de Chromium-run: exact gelijk (7a37eb28 … 0e3b214c, na opslaan db824e83).
+- Firefox: gedownload, maar de Playwright-build start niet op deze Windows-versie (SideBySide-fout: assembly mozglue
+  niet gevonden, ook na opnieuw installeren). Niet getest; later opnieuw proberen met een nieuwere Playwright.
 
 # Eerder: vuurwapens en kanonnen
 

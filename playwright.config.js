@@ -42,6 +42,13 @@ module.exports = defineConfig({
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
       },
     },
+    // andere browser-engine (Safari = WebKit): alleen de determinismetest, die vergelijkt met Chromium
+    {
+      name: 'webkit',
+      testMatch: /determinisme\.spec\.js/,
+      use: { browserName: 'webkit', launchOptions: {}, viewport: { width: 1280, height: 800 } },
+    },
+    // firefox: de Playwright-build start niet op deze Windows-versie (SideBySide-fout mozglue); later opnieuw proberen
   ],
   webServer: {
     command: `npx http-server . -p ${PORT} -a 127.0.0.1 -c-1 --silent`,

@@ -5,10 +5,12 @@
 //   eenheden (ook haakbus en kanon);
 // - de simulatie gebruikt geen wiskunde die per browser mag verschillen (Math.sin, atan2, pow, hypot, ** ...),
 //   maar VE.M (js/dmath.js), en leest het apparaat niet;
-// - VE.M is nauwkeurig en klopt in de randgevallen.
+// - VE.M is nauwkeurig en klopt in de randgevallen;
+// - project webkit (Safari) speelt exact hetzelfde potje als Chromium (draai desktop eerst).
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { trackErrors, openGame, startNewVillage } = require('./helpers');
 
 const SIM = ['sim', 'combat', 'military', 'mining', 'fishing', 'food', 'wildlife', 'squirrel', 'sulfur', 'world', 'worldgen', 'streams',
@@ -62,7 +64,7 @@ test.describe('determinisme', () => {
     expect(errors).toEqual([]);
   });
 
-  test('zelfde potje op computer en telefoon: AI, groot gevecht met alle eenheden, opslaan en verder', async ({ page }) => {
+  test('zelfde potje op computer en telefoon: AI, groot gevecht met alle eenheden, opslaan en verder', async ({ page }, info) => {
     test.setTimeout(600_000);
     const errors = trackErrors(page);
     await openGame(page); await startNewVillage(page);
@@ -97,7 +99,16 @@ test.describe('determinisme', () => {
       VE.isMobile = mob0;
       return { pc: pc.hs, phone: phone.hs, lost: pc.lost, cont: [c1, c2] };
     });
-    console.log('det-apparaat', JSON.stringify(r));
+    console.log('det-apparaat', info.project.name, JSON.stringify(r));
+    // andere engines (webkit, firefox) spelen exact hetzelfde potje als Chromium: de Chromium-run schrijft zijn hashes weg
+    const ref = path.join(os.tmpdir(), 'village-empire-det-hashes.json');
+    if (info.project.name === 'desktop') fs.writeFileSync(ref, JSON.stringify({ pc: r.pc, cont: r.cont[0] }));
+    else if (info.project.name !== 'mobile') {
+      expect(fs.existsSync(ref), 'eerst de Chromium-run (project desktop)').toBe(true);
+      const c = JSON.parse(fs.readFileSync(ref, 'utf8'));
+      expect(r.pc, info.project.name + ' = Chromium').toEqual(c.pc);
+      expect(r.cont[0], info.project.name + ' = Chromium na opslaan').toBe(c.cont);
+    }
     expect(r.pc.length).toBe(7);
     expect(r.phone).toEqual(r.pc);
     expect(r.lost.reduce((a, b) => a + b, 0), 'er is echt gevochten').toBeGreaterThan(10);
