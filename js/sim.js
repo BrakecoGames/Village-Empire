@@ -955,21 +955,28 @@
           let n = 0;
           for (const b of B) {
             if (!alive(b) || !b.built || !b.def.market) continue;
-            let pending = 0; for (const r in b.input) pending += b.input[r]; for (const r in b.incoming) pending += b.incoming[r];
-            for (const r of VE.RES_ORDER) {
-              if (!b.sell[r]) continue;
-              while (pending < 6 && n < cap && idle.length && this.avail(r) > b.keep && (!this.foodSpare || this.foodSpare(r, b))) {
-                const src = this.sourceFor(r, b.dx, b.dz, true); if (!src) break;
+            // plek op de kraam: 6 voor de gekozen goederen, 4 apart voor overschot (zo verdringen ze elkaar nooit)
+            let pending = 0, extra = 0;
+            for (const L of [b.input, b.incoming]) for (const r in L) if (b.sell[r]) pending += L[r]; else extra += L[r];
+            // om de beurt, het meeste overschot (in goud) eerst: anders houdt één goed vooraan de kraam altijd bezet
+            const surplus = r => b.sell[r] && (!this.foodSpare || this.foodSpare(r, b)) ? Math.max(0, this.avail(r) - b.keep) * VE.RES[r].price : 0;
+            const list = VE.RES_ORDER.map((r, i) => [r, surplus(r), i]).filter(e => e[1] > 0).sort((p, q) => q[1] - p[1] || p[2] - q[2]);
+            for (let go = list.length > 0; go;) {
+              go = false;
+              for (const e of list) {
+                const r = e[0]; if (pending >= 6 || n >= cap || !idle.length) break;
+                if (!(surplus(r) > 0)) continue;
+                const src = this.sourceFor(r, b.dx, b.dz, true); if (!src) continue;
                 const s = take(src.dx, src.dz); if (!s) break;
-                this.startTransport(s, r, src, b); pending++; n++;
+                this.startTransport(s, r, src, b); pending++; n++; go = true;
               }
             }
             // opslag vol: het overschot van het basisgoed dat er het meest ligt (anders loopt alles vast)
-            while (b.over !== false && pending < 10 && n < cap && idle.length) {
+            while (b.over !== false && extra < 4 && n < cap && idle.length) {
               const r = this.overflowGood(b); if (!r) break;
               const src = this.sourceFor(r, b.dx, b.dz); if (!src) break;
               const s = take(src.dx, src.dz); if (!s) break;
-              this.startTransport(s, r, src, b); pending++; n++;
+              this.startTransport(s, r, src, b); extra++; n++;
             }
           }
           return n;
@@ -991,7 +998,7 @@
       for (const d of this.buildings) if (d.alive && d.built && d.def.depot && d.owner === b.owner) { depots++; space += Math.max(0, this.storeFree(d) - Math.floor(this.storeCap(d) * VE.STORE_SPARE)); }
       if (!depots || space > VE.OVER_FREE * depots) return null;
       let best = null, bn = b.keep;
-      for (const r of VE.OVERFLOW) { const n = this.avail(r); if (n > bn) { bn = n; best = r; } }
+      for (const r of VE.OVERFLOW) { if (b.sell[r]) continue; const n = this.avail(r); if (n > bn) { bn = n; best = r; } }
       return best;
     }
     moveOutputs(take, idle, cap, consumerOnly) {
