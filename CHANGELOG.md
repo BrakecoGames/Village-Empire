@@ -10,6 +10,8 @@
 - Uitgeputte mijnen stopten helemaal, waardoor opdrachten onhaalbaar werden. Ze leveren nu 4x zo traag door.
 - Een jachtgebied raakte leeg en bleef leeg. Er komt nu langzaam nieuw wild.
 - Houthakkers en steenhouwers bleven een onbereikbare boom of rots proberen. Ze kiezen nu een andere.
+- Kopen of een beloning ophalen bij volle opslag: de goederen verdwenen. Kopen wordt nu geweigerd met uitleg, en het deel
+  van een beloning dat niet past wordt in goud uitbetaald.
 - Boswachters vonden in een druk dorp geen grond meer. Ze planten nu ook op een licht spoor (nooit op een echt pad).
 
 ### Spel en bediening

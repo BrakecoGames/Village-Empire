@@ -1,3 +1,11 @@
+# PROGRESS: grote audit en verbeterronde, v1.20.0 (2026-12-13)
+
+Status: klaar, lokaal gecommit, **niet geüpload**. Volgende stap: zie TODO.md.
+- Herstelpunt: tag `herstelpunt-audit-2026-12-13` (v1.19.0) en `C:/Users/Remco/GitRepos/village-empire-herstelpunt-2026-12-13.bundle`.
+- Wat er veranderd is: CHANGELOG.md. Tests: TEST_REPORT.md. Metingen: PERFORMANCE_REPORT.md. Modellen en geluid: ASSET_REPORT.md.
+- ZIP om te proberen: `03. Bronmateriaal/Proefversie 2026-12-13 v1.20.0/`. De gewone archiefmap komt pas na een upload.
+- Tests in delen draaien: `VE_PORT=4321 npx playwright test --shard=1/2` (hooguit 2 delen tegelijk; meer overbelast de computer).
+
 # PROGRESS: multiplayer stap 1, determinisme waterdicht (2026-12-10)
 
 Doel: met dezelfde seed en dezelfde commando's speelt elke computer en telefoon precies hetzelfde potje (zelfde bits),
