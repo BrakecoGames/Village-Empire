@@ -192,6 +192,9 @@ test.describe('wildlife & mijnbouw: logica', () => {
       const wild0 = g.wild.list.filter(a => !a.dead && a.sp.hunt).length;
       const stock0 = Object.assign({}, g.stock);
       const sm = window._sm;
+      // brokken uit dunne aders (VE.THIN_VEIN: uitgeputte mijn graaft traag door) komen niet uit een afzetting: apart tellen
+      const thin = {}, mine0 = g.thinkMine;
+      g.thinkMine = function (s, b, d) { if (b.thin) thin[d.out] = (thin[d.out] || 0) + 1; return mine0.call(this, s, b, d); };
       for (let t = 0; t < 300; t += 0.05) g.update(0.05);
       const mid = { ironbar: g.stats.produced.ironbar || 0, inp: Object.assign({}, sm.input) };
       g.setRecipe(sm, 'copperbar');
@@ -201,7 +204,7 @@ test.describe('wildlife & mijnbouw: logica', () => {
       const P = g.stats.produced;
       const caught = wild0 + 0;
       const carrying = {}; for (const s of g.settlers) if (s.role === 'miner' && s.carry) carrying[s.carry] = (carrying[s.carry] || 0) + 1;
-      return { carrying: carrying, P: P, ore0: ore0, ore1: ore1, mid: mid, afterSwitch: afterSwitch, recipe: sm.recipe, stock0: stock0, stock: Object.assign({}, g.stock),
+      return { thin: thin, carrying: carrying, P: P, ore0: ore0, ore1: ore1, mid: mid, afterSwitch: afterSwitch, recipe: sm.recipe, stock0: stock0, stock: Object.assign({}, g.stock),
         status: g.buildings.filter(b => b.def.gather === 'ore' || b.def.gather === 'hunt' || b.def.recipes).map(b => b.type + ': ' + b.status),
         wild: g.wild.list.filter(a => !a.dead && a.sp.hunt).length, wild0: caught };
     });
@@ -212,7 +215,7 @@ test.describe('wildlife & mijnbouw: logica', () => {
     expect(r.P.ironore).toBeGreaterThan(5);
     expect(r.P.copperore).toBeGreaterThan(3);
     // wat de mijnwerker net heeft losgehakt en nog naar de mijn draagt, telt mee
-    const got = res => (r.P[res] || 0) + (r.carrying[res] || 0);
+    const got = res => (r.P[res] || 0) + (r.carrying[res] || 0) - (r.thin[res] || 0);
     expect(got('coal')).toBe(mined(1));
     expect(got('ironore')).toBe(mined(2));
     expect(got('copperore')).toBe(mined(3));

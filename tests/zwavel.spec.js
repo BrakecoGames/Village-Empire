@@ -117,7 +117,9 @@ test.describe('Zwavel en buskruit', () => {
     expect(r.carriedSulfur, 'dragers brengen zwavel').toBeGreaterThan(0);
     expect(r.carriedPowder, 'dragers brengen buskruit').toBeGreaterThan(0);
     expect(r.inStore.gunpowder, 'buskruit in de opslag').toBeGreaterThan(4);
-    expect(r.used, 'zwavel uit de afzettingen').toBeGreaterThan(30);
+    // netto (afzettingen groeien weer aan); het laatste kwart van de opslag blijft vrij voor steenkool en hout (VE.STORE_SPARE)
+    expect(r.produced.sulfur, 'zwavel gedolven').toBeGreaterThan(30);
+    expect(r.used, 'zwavel uit de afzettingen').toBeGreaterThan(8);
     expect(r.piles.sulfur + r.piles.gunpowder, 'voorraad zichtbaar als stapels').toBeGreaterThan(0);
     expect(r.itemSrc).toBe('glb');
     expect(r.models).toEqual(['glb', 'glb', 'glb']);
