@@ -43,15 +43,15 @@
     return 'data:audio/wav;base64,' + btoa(bin);
   }
   const A = VE.audio = {
-    ctx: null, sfxOn: true, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE, REC, REC_ALL,
+    ctx: null, sfxOn: true, sfxVol: 1, hostMute: false, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE, REC, REC_ALL,
     battleOn: false, battleUntil: -1, battleT0: -1e9, battleEnd: -1e9, battleLog: [], peaceFadeEnd: 0, battleFadeEnd: 0, lx: 32, lz: 32, ld: 20, last: {}, started: false,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
       const c = this.ctx;
-      this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(c.destination);
-      this.sfx = c.createGain(); this.sfx.gain.value = this.sfxOn ? 0.55 : 0; this.sfx.connect(this.master);
-      this.amb = c.createGain(); this.amb.gain.value = this.sfxOn ? 0.5 : 0; this.amb.connect(this.master);
+      this.master = c.createGain(); this.master.gain.value = this.masterGain(); this.master.connect(c.destination);
+      this.sfx = c.createGain(); this.sfx.gain.value = this.sfxGain(0.55); this.sfx.connect(this.master);
+      this.amb = c.createGain(); this.amb.gain.value = this.sfxGain(0.5); this.amb.connect(this.master);
       this.mus = c.createGain(); this.mus.gain.value = this.musicGain(); this.mus.connect(this.master);
       this.peace = c.createGain(); this.peace.connect(this.mus);                                  // vredesmuziek
       this.war = c.createGain(); this.war.gain.value = 0; this.war.connect(this.mus);             // gevechtsmuziek
@@ -65,7 +65,14 @@
       this.timer = setInterval(() => this.tick(), 120);
       this.birdT = c.currentTime + 2; this.animT = c.currentTime + 4;
     },
-    setSfx(on) { this.sfxOn = on; if (this.ctx) { this.sfx.gain.value = on ? 0.55 : 0; this.amb.gain.value = on ? 0.5 : 0; } },
+    sfxGain(base) { return this.sfxOn ? base * this.sfxVol * this.sfxVol : 0; },
+    applySfx() { if (this.ctx) { this.sfx.gain.value = this.sfxGain(0.55); this.amb.gain.value = this.sfxGain(0.5); } },
+    setSfx(on) { this.sfxOn = on; if (on && this.sfxVol <= 0) this.sfxVol = 1; this.applySfx(); },
+    setSfxVol(v) { this.sfxVol = VE.clamp(+v || 0, 0, 1); this.sfxOn = this.sfxVol > 0; this.applySfx(); },
+    /* alles stil: tabblad verborgen, of de spelwebsite (CrazyGames) zet het geluid uit */
+    masterGain() { return this.hostMute || document.hidden ? 0 : 0.9; },
+    applyMaster() { if (this.ctx) this.master.gain.value = this.masterGain(); },
+    setHostMute(on) { this.hostMute = !!on; this.applyMaster(); },
     setMusic(on) { this.musicOn = on; this.applyMusic(); },
     noise(dest) { const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; s.connect(dest); return s; },
     startAmbience() {
@@ -490,7 +497,7 @@
         const cur = this.cur;
         if (cur && cur.file && cur.started && cur.el === this.peaceEl && !cur.ended) { cur.ended = true; cur.len = Math.min(cur.len, this.ctx.currentTime - cur.t0); }
       });
-      document.addEventListener('visibilitychange', () => this.syncEls());
+      document.addEventListener('visibilitychange', () => { this.applyMaster(); this.syncEls(); });
     },
     nTracks() { return (VE.music ? VE.music.TRACKS.length : 0) + (this.peaceEl ? FILES.length : 0); },
     /* stuk i: eerst de gespeelde stukken uit js/music.js, daarna de MP3's */

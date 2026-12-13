@@ -645,9 +645,11 @@
       let h = '<div class="qp-head" data-act="qtoggle">📜 Village Charter <span class="chev">' + (this.qOpen ? '▾' : '▸') + '</span></div>';
       if (this.qOpen) {
         h += '<div class="qp-body">';
-        if (next) h += '<div class="qp-rank">Complete every task to become a <b>' + next.name + '</b></div>';
+        if (next) h += '<div class="qp-rank">Complete every task to become ' + (/^[AEIOU]/.test(next.name) ? 'an' : 'a') + ' <b>' + next.name + '</b></div>';
         else h += '<div class="qp-rank">👑 Your realm is a true <b>Empire</b>. Keep growing it as you wish!</div>';
-        for (const q of rk.quests) {
+        // wat nog moet (en wat je kunt ophalen) bovenaan, wat klaar is onderaan
+        const rankQ = q => g.claimed[q.id] ? 2 : g.questProgress(q) >= q.n ? 0 : 1;
+        for (const q of rk.quests.slice().sort((a, b) => rankQ(a) - rankQ(b))) {
           const p = Math.min(q.n, Math.floor(g.questProgress(q))), cl = g.claimed[q.id], done = p >= q.n;
           let rw = ''; for (const r in q.reward) rw += VE.icon(r, 13) + q.reward[r] + ' ';
           h += '<div class="q ' + (cl ? 'claimed' : done ? 'done' : '') + '"><div class="q-text">' + (cl ? '✔ ' : '') + q.text + '</div>';
@@ -673,7 +675,7 @@
     }
 
     /* ---------- modals ---------- */
-    openModal(html) { this._foodOpen = false; $('modalBox').innerHTML = html; $('modal').classList.remove('hidden'); VE.audio.play('open'); }
+    openModal(html) { this._foodOpen = false; $('modalBox').innerHTML = (/trow|prow|class="help"/.test(html) ? '<button class="x modal-x" data-act="closeModal" aria-label="Close">✕</button>' : '') + html; $('modalBox').scrollTop = 0; $('modal').classList.remove('hidden'); VE.audio.play('open'); }
     closeModal() { $('modal').classList.add('hidden'); this._foodOpen = false; }
     openUpgrades() {
       const g = this.game;
@@ -774,6 +776,8 @@
         '<button class="btn" data-act="save">💾 Save now</button>' +
         '<label class="vol-row" for="musicVol"><span>🎵 Music volume</span><b id="musicVolVal">' + Math.round(a.musicVol * 100) + '%</b>' +
         '<input type="range" id="musicVol" min="0" max="100" step="1" value="' + Math.round(a.musicVol * 100) + '" aria-label="Music volume"></label>' +
+        '<label class="vol-row" for="sfxVol"><span>🔔 Sound volume</span><b id="sfxVolVal">' + Math.round((a.sfxOn ? a.sfxVol : 0) * 100) + '%</b>' +
+        '<input type="range" id="sfxVol" min="0" max="100" step="1" value="' + Math.round((a.sfxOn ? a.sfxVol : 0) * 100) + '" aria-label="Sound volume"></label>' +
         '<button class="btn" data-act="sfx">🔔 Sounds: ' + (a.sfxOn ? 'on' : 'off') + '</button>' +
         '<button class="btn" data-act="production">📊 Production overview</button>' +
         '<button class="btn" data-act="help">❓ How to play</button>' +
@@ -789,6 +793,9 @@
         clearTimeout(saveT); saveT = setTimeout(() => VE.saveSettings(), 400);
       });
       sl.addEventListener('change', () => { clearTimeout(saveT); VE.saveSettings(); });
+      const s2 = $('sfxVol');
+      s2.addEventListener('input', () => { VE.audio.setSfxVol(s2.value / 100); $('sfxVolVal').textContent = s2.value + '%'; this.syncSoundBtn(); clearTimeout(saveT); saveT = setTimeout(() => VE.saveSettings(), 400); });
+      s2.addEventListener('change', () => { clearTimeout(saveT); VE.saveSettings(); VE.audio.play('coin'); });
     }
     /* overzicht per goed: voorraad, totaal gemaakt, en welke gebouwen het maken (aantal in je dorp) */
     openProduction() {

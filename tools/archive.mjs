@@ -18,7 +18,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(repo, '..');                     // de gamemap zelf (bijv. "08. Village Empire")
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 // wat er online staat: alles behalve ontwikkelbestanden
-const DEPLOY = p => !/^(tests|tools|docs|node_modules|playwright-report|test-results|\.claude)\//.test(p) &&
+const DEPLOY = p => !/^[^/]+\.md$/.test(p) && !/^(tests|tools|docs|node_modules|playwright-report|test-results|\.claude)\//.test(p) &&
   !/^(package(-lock)?\.json|playwright\.config\.js|\.gitignore|RAPPORT-.*|VOORTGANG-.*|DEVELOPMENT_STATUS.*|STIJLGIDS.*|.*\.zip)$/.test(p);
 
 function archive(sha) {

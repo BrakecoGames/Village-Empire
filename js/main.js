@@ -4,27 +4,65 @@
   const $ = id => document.getElementById(id);
   const SAVE_KEY = 'village_empire_save_v1', SET_KEY = 'village_empire_settings';
 
-  /* ---------------- CrazyGames SDK wrapper (safe when unavailable) ---------------- */
+  /* ---------------- SDK van de spelwebsite: CrazyGames of Poki (veilig als hij er niet is) ----------------
+     Het platform volgt uit de hostnaam (of ?platform=crazygames|poki|none om te testen). Op onze eigen pagina
+     (github.io) is er geen SDK: niet laden, dus ook niet wachten. Elders proberen we CrazyGames. */
+  VE.platform = (() => {
+    const q = /[?&]platform=(crazygames|poki|none)\b/.exec(location.search); if (q) return q[1];
+    const h = location.hostname;
+    if (/(^|\.)poki(-gdn|-cdn)?\.(com|io)$/.test(h)) return 'poki';
+    if (/(^|\.)github\.io$/.test(h)) return 'none';
+    return 'crazygames';
+  })();
   VE.sdk = {
     sdk: null,
     init() {
       return new Promise(resolve => {
         let done = false;
         const finish = () => { if (!done) { done = true; resolve(); } };
+        if (VE.platform === 'none') return finish();
         setTimeout(finish, 2500);
+        if (VE.platform === 'poki') return this.initPoki(finish);
         try {
           const s = document.createElement('script');
           s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
           s.onload = () => {
             try {
               if (window.CrazyGames && window.CrazyGames.SDK) {
-                window.CrazyGames.SDK.init().then(() => { this.sdk = window.CrazyGames.SDK; finish(); }).catch(finish);
+                window.CrazyGames.SDK.init().then(() => { this.sdk = window.CrazyGames.SDK; this.watchMute(); finish(); }).catch(finish);
               } else finish();
             } catch (e) { finish(); }
           };
           s.onerror = finish;
           document.head.appendChild(s);
         } catch (e) { finish(); }
+      });
+    },
+    /* Poki: dezelfde aanroepen, vertaald. Opslaan gaat daar via localStorage */
+    initPoki(finish) {
+      try {
+        const s = document.createElement('script');
+        s.src = 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js';
+        s.onerror = finish;
+        s.onload = () => {
+          const P = window.PokiSDK; if (!P) return finish();
+          const ok = () => {
+            const no = () => {};
+            this.sdk = { environment: 'poki', game: { loadingStart: no, loadingStop: () => P.gameLoadingFinished(), gameplayStart: () => P.gameplayStart(), gameplayStop: () => P.gameplayStop(), happytime: no } };
+            finish();
+          };
+          P.init().then(ok, ok);                                  // Poki: ook met een advertentieblokker gewoon doorgaan
+        };
+        document.head.appendChild(s);
+      } catch (e) { finish(); }
+    },
+    /* CrazyGames: de geluidsknop van de website volgen */
+    watchMute() {
+      this.call(s => {
+        if (!s.game) return;
+        const set = v => { if (v) VE.audio.setHostMute(v.muteAudio); };
+        set(s.game.settings);
+        if (s.game.addSettingsChangeListener) s.game.addSettingsChangeListener(set);
       });
     },
     call(fn) { try { if (this.sdk && this.sdk.environment !== 'disabled') fn(this.sdk); } catch (e) { /* ignore */ } },
@@ -57,7 +95,7 @@
     if (!VE.game || !VE.game.started) return;
     try { VE.sdk.set(SAVE_KEY, JSON.stringify(VE.game.serialize({ x: view.cam.tx, z: view.cam.tz, d: view.cam.tdist, yaw: view.cam.tyaw }))); } catch (e) { console.warn('save failed', e); }
   };
-  VE.saveSettings = function () { try { VE.sdk.set(SET_KEY, JSON.stringify({ sfx: VE.audio.sfxOn, music: VE.audio.musicOn, musicVol: VE.audio.musicVol })); } catch (e) { /* ignore */ } };
+  VE.saveSettings = function () { try { VE.sdk.set(SET_KEY, JSON.stringify({ sfx: VE.audio.sfxOn, sfxVol: VE.audio.sfxVol, music: VE.audio.musicOn, musicVol: VE.audio.musicVol })); } catch (e) { /* ignore */ } };
 
   function createGame(save) {
     if (VE.game) VE.game.dispose();
@@ -93,8 +131,9 @@
     VE.sdk.gameplayStart();
     if (fresh) {
       view.cam.focus(g.hq.cx, g.hq.cz + 1); view.cam.tdist = 16;
-      setTimeout(() => ui.toast('👑 Welcome, my lord! This valley is yours to settle.'), 400);
-      setTimeout(() => ui.toast('📜 Follow the Village Charter to grow your hamlet.'), 3200);
+      const war = (g.players || []).length > 1;                    // met tegenstanders: ander doel, andere begroeting
+      setTimeout(() => ui.toast(war ? '👑 Welcome, my lord! Rival lords have landed on this island too.' : '👑 Welcome, my lord! This valley is yours to settle.'), 400);
+      setTimeout(() => ui.toast(war ? '⚔️ Build up your town and army, and destroy every rival Village Hall.' : '📜 Follow the Village Charter to grow your hamlet.'), 3200);
       setTimeout(() => ui.toast('🪓 Start with a Woodcutter close to the trees.'), 6000);
       VE.save();
     }
@@ -132,8 +171,31 @@
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
 
+  /* Beeldkwaliteit past zich aan: blijft het beeld seconden lang traag, dan eerst de schaduwen om het andere beeld
+     en een lagere resolutie; is er lang ruimte over, dan weer omhoog. Een niveau dat meteen weer te zwaar bleek,
+     proberen we niet opnieuw. Alleen beeld: de simulatie merkt er niets van. Niet tijdens automatische tests. */
+  const Q = VE.quality = {
+    auto: !navigator.webdriver, level: 0, ceil: 0, slow: 0, fast: 0, upAt: -1e9, n: 0, scale: [1, 0.85, 0.7, 0.55],
+    base() { return Math.min(window.devicePixelRatio || 1, VE.isMobile ? 1.5 : 2); },
+    set(l) {
+      this.level = VE.clamp(l, this.ceil, this.scale.length - 1); this.slow = this.fast = 0;
+      renderer.setPixelRatio(Math.max(0.6, this.base() * this.scale[this.level]));
+      renderer.shadowMap.autoUpdate = this.level === 0; renderer.shadowMap.needsUpdate = true;
+    },
+    step(ms, now) {
+      if (this.level > 0 && ++this.n % (this.level > 1 ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;
+      if (!this.auto || ms > 250 || document.hidden) return;                // hapering of net terug in beeld: telt niet
+      if (ms > 24) { this.slow += ms; this.fast = 0; } else { this.slow = Math.max(0, this.slow - ms * 1.5); this.fast = ms < 18.5 ? this.fast + ms : 0; }
+      if (this.slow > 2500 && this.level < this.scale.length - 1) {
+        if (now - this.upAt < 15000) this.ceil = Math.min(this.level + 1, this.scale.length - 1);
+        this.set(this.level + 1);
+      } else if (this.fast > 25000 && this.level > this.ceil) { this.upAt = now; this.set(this.level - 1); }
+    }
+  };
+
   function frame(now) {
     requestAnimationFrame(frame);
+    if (now > last) Q.step(now - last, now);
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000 || 0.016)); last = now;
     VE.uTime.value += dt;
     const g = VE.game, c = view.cam;
@@ -200,10 +262,11 @@
     $('loadingText').textContent = 'Preparing the valley…';
     await VE.sdk.init();
     // Blender-modellen (GLB) laden parallel; bij een fout/time-out blijft het procedurele model in gebruik
-    if (VE.glbReady) await VE.glbReady;
     VE.sdk.loadingStart();
+    if (VE.glbReady) await VE.glbReady;
     try { const st = JSON.parse(VE.sdk.get(SET_KEY) || 'null'); if (st) {
       VE.audio.sfxOn = st.sfx !== false; VE.audio.musicOn = st.music !== false;
+      if (typeof st.sfxVol === 'number' && isFinite(st.sfxVol)) VE.audio.sfxVol = Math.min(1, Math.max(0, st.sfxVol));
       // muziekvolume (0..1); ook 0 blijft bewaard. Oude instellingen zonder volume: muziek uit = volume 0
       if (typeof st.musicVol === 'number' && isFinite(st.musicVol)) VE.audio.musicVol = Math.min(1, Math.max(0, st.musicVol));
       else if (st.music === false) { VE.audio.musicVol = 0; VE.audio.musicOn = true; }

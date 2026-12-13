@@ -1445,7 +1445,7 @@
       if (!dep) {
         const empty = !(M && M.near(w, b.cx, b.cz, d.ore, r));
         b.status = d.ore === 5 ? 'No solid rock in reach' : empty ? 'The ' + VE.ORES[d.ore].name + ' below this mine is used up' : 'Waiting for a free tunnel';
-        if (empty && d.ore !== 5 && !b.emptyTold) { b.emptyTold = true; if (b.owner === this.me) emit('toast', { text: '⛏️ ' + b.def.name + ': the ' + VE.ORES[d.ore].name + ' is used up. The miner scrapes thin veins now, much slower: a new mine above another deposit is better.' }); }
+        if (empty && d.ore !== 5 && !b.emptyTold) { b.emptyTold = true; if (b.mined && b.owner === this.me) emit('toast', { text: '⛏️ ' + b.def.name + ': the ' + VE.ORES[d.ore].name + ' is used up. It digs on slowly, a new mine gives more.' }); }
         if (empty && d.ore !== 5) {                                       // nooit helemaal droog: langzaam verder (VE.THIN_VEIN)
           b.status += ': scraping thin veins (slow)'; b.thin = true; b.working = true;
           s.hidden = true; s.wstate = 'inside'; s.wt = d.time * VE.THIN_VEIN / gm; return;
@@ -1453,7 +1453,7 @@
         s.wt = 4; return;
       }
       // ondergronds hakken: de mijnwerker blijft binnen, het karretje rijdt
-      dep.reserved = true; b.dig = dep; b.working = true; b.emptyTold = false;
+      dep.reserved = true; b.dig = dep; b.working = true; b.emptyTold = false; b.mined = true;
       b.status = 'Mining ' + VE.RES[d.out].name.toLowerCase() + ' underground';
       s.hidden = true; s.wstate = 'inside'; s.wt = d.time / gm;
     }

@@ -71,6 +71,12 @@
     // water dat doorloopt (net onder het kaartwater, zodat ze niet door elkaar flikkeren)
     const wg = new THREE.PlaneGeometry(N + 2 * M, N + 2 * M, 1, 1); wg.rotateX(-Math.PI / 2);
     const water = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: isl ? 0x1d5a8e : 0x2f7aa8, specular: 0x3a5468, shininess: 24, transparent: true, opacity: 0.9 }));
+    // binnen de kaart niet tekenen: anders piept dit vlak in golfdalen door het kaartwater heen (hoekige donkere vlekken)
+    water.material.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec2 vHW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = 'varying vec2 vHW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (vHW.x > 0.5 && vHW.y > 0.5 && vHW.x < ' + (N - 0.5).toFixed(1) + ' && vHW.y < ' + (N - 0.5).toFixed(1) + ') discard;');
+    };
+    { const nn = N; water.material.customProgramCacheKey = () => 'horizonWater_' + nn; }
     water.position.set(N / 2, -0.03, N / 2); water.name = 'horizonWater';
     root.add(water);
     // bomen in de verte (zelfde soorten, alleen in het buitenland, dichter bij de rand)

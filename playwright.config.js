@@ -4,7 +4,8 @@
 // de echte speler wordt daardoor nooit gelezen of overschreven.
 const { defineConfig } = require('@playwright/test');
 
-const PORT = 4173;
+// VE_PORT: eigen poort en eigen resultatenmap, zodat meerdere delen (--shard=1/4) tegelijk kunnen draaien
+const PORT = +process.env.VE_PORT || 4173, TAG = process.env.VE_PORT ? '-' + PORT : '';
 
 module.exports = defineConfig({
   testDir: './tests',
@@ -12,13 +13,13 @@ module.exports = defineConfig({
   testIgnore: process.env.VISUAL ? [] : ['**/visual.spec.js', '**/stage.spec.js', '**/showcase.spec.js', '**/characters.spec.js'],
   // Buiten iCloud Drive: iCloud verplaatst/verwijdert soms trace-bestanden terwijl Playwright erin
   // schrijft (ENOENT bij browserContext.close), waardoor een geslaagde test toch faalt.
-  outputDir: require('path').join(require('os').tmpdir(), 'village-empire-test-results'),
+  outputDir: require('path').join(require('os').tmpdir(), 'village-empire-test-results' + TAG),
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: TAG ? require('path').join(require('os').tmpdir(), 'village-empire-report' + TAG) : 'playwright-report' }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     browserName: 'chromium',

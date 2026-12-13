@@ -160,7 +160,7 @@
     this.dispT = G.dispT; this.roadsDirty = G.roadsDirty; this.roadT = G.roadT; this.wearT = G.wearT; this.leaveT = G.leaveT;
     this.cmdSeq = G.cmdSeq; this.cmdQueue = G.cmdQueue || []; this.fogT = G.fogT; this.winner = G.winner; this.skirmish = !!G.skirmish;
     // paden
-    const fp = w.paths; fp.v.set(S.paths.v); fp.fixed.set(S.paths.fixed); fp.tileVal.set(S.paths.tileVal); fp.texT = S.paths.texT; fp.tileT = S.paths.tileT;
+    const fp = w.paths; fp.used = null; fp.v.set(S.paths.v); fp.fixed.set(S.paths.fixed); fp.tileVal.set(S.paths.tileVal); fp.texT = S.paths.texT; fp.tileT = S.paths.tileT;
     for (let k = 0; k < N2(); k++) fp.dirtyTiles.add(k); fp.texDirty = true;
     // ertsaders
     if (VE.Mining) {
