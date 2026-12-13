@@ -441,7 +441,7 @@
         case 'over': if (this.sel) g.issue({ type: 'setMarketTrade', buildingId: this.sel.id, over: this.sel.over === false }, () => { this.renderInfo(true); VE.save(); }); break;
         case 'goto': if (this.sel) this.view.cam.focus(this.sel.cx, this.sel.cz); break;
         case 'buyUpg': g.issue({ type: 'buyUpgrade', upgradeId: arg }, r => { if (r.ok) { VE.audio.play('coin'); this.toast('🔨 Upgrade purchased!'); VE.save(); } this.openUpgrades(); }); break;
-        case 'trade': g.issue({ type: 'trade', res: arg, n: +el.dataset.n }, r => { VE.audio.play(r.ok ? 'coin' : 'error'); this.openTrade(); }); break;
+        case 'trade': g.issue({ type: 'trade', res: arg, n: +el.dataset.n }, r => { VE.audio.play(r.ok ? 'coin' : 'error'); if (!r.ok) this.toast(r.why); this.openTrade(); }); break;
         case 'closeModal': this.closeModal(); break;
         case 'endToMenu': this.closeModal(); this._over = false; if (VE.endToMenu) VE.endToMenu(); break;
         case 'save': VE.save(); this.toast('💾 Game saved'); this.closeModal(); break;

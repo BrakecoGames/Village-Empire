@@ -1,0 +1,14 @@
+# Assets (2026-12-13)
+
+| Soort | Aantal | Grootte |
+|---|---|---|
+| Blender-modellen (GLB, public/models) | 37 | 23,1 MB |
+| Muziek en geluid (MP3) | zie public/music en public/sfx | 13,4 MB |
+| three.js r128 (vendor) | 1 | 0,6 MB |
+
+- Nieuwe Blender-modellen in deze ronde: geen. De gebouwen, dieren en bewoners zijn op vijf camerastanden bekeken;
+  de gevonden beeldfouten zaten in de shaders (paden, water), niet in de modellen.
+- Nieuw bestand: `vendor/three.min.js`, kopie uit Airport Rush. De SHA-512 is gelijk aan die van de officiële r128.
+- `test_cube.glb` is een testbestand.
+- Nog extern: GLTFLoader.js (jsdelivr) en Google Fonts (Cinzel Decorative, Nunito).
+- Bronnen: Blender-scripts in `tools/blender/`, herkomst van de geluiden in `public/sfx/BRONNEN.md`.

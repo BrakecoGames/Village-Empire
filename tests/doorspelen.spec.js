@@ -141,6 +141,25 @@ test('geluid: volumeregelaar, stil bij verborgen tabblad en door de website; ins
   expect(checkErrors(errors, info)).toEqual([]);
 });
 
+test('kopen en beloningen: niets gaat verloren als de opslag vol is', async ({ page }, info) => {
+  const errors = trackErrors(page);
+  await openGame(page); await startNewVillage(page); await setup(page);
+  const r = await page.evaluate(() => {
+    const g = VE.game, hq = g.hq; VE.playing = false; g.world.owned.fill(1);
+    T.place('market');
+    const st = T.place('warehouse'); g.rank = 2; g.gold = 1000;
+    const buy = n => g.trade && VE.applyCommand(g, { type: 'trade', playerId: g.me, res: 'stone', n: n });
+    const cap = g.storeCap(st); st.store = { log: cap - 5 };
+    const gold0 = g.gold, no = buy(10), gold1 = g.gold, yes = buy(5), full = g.storeTotal(st), gold2 = g.gold;
+    g.give({ plank: 4 });
+    return { cap, no, yes, full, same: gold1 === gold0, paid: g.gold - gold2, price: g.sellPrice('plank') };
+  });
+  expect(r.no.ok).toBe(false); expect(r.no.why).toContain('No room'); expect(r.same, 'geen goud kwijt').toBe(true);
+  expect(r.yes.ok).toBe(true); expect(r.full, 'ook het vrijgehouden deel wordt gebruikt').toBe(r.cap);
+  expect(r.paid, 'beloning in goud als er geen plek is').toBe(4 * r.price);
+  expect(checkErrors(errors, info)).toEqual([]);
+});
+
 test('nieuw spel: het vorige spel blijft niet in het geheugen', async ({ page }, info) => {
   test.setTimeout(180_000);
   const errors = trackErrors(page);
@@ -168,8 +187,10 @@ test('platform: eigen site zonder SDK, Poki en CrazyGames krijgen hun eigen aanr
   const go = async p => { asked.length = 0; await page.goto('/index.html?platform=' + p); await page.locator('#menuBtns').waitFor({ state: 'visible', timeout: 30_000 }); };
   await go('none'); expect(asked).toEqual([]);
   await go('poki'); expect(asked).toEqual(['poki']);
+  await page.waitForFunction(() => window.__c && __c.includes('loaded'));
   expect(await page.evaluate(() => { VE.sdk.gameplayStart(); VE.sdk.gameplayStop(); return __c; })).toEqual(['loaded', 'start', 'stop']);
   await go('crazygames'); expect(asked).toEqual(['crazygames']);
+  await page.waitForFunction(() => window.__c && __c.includes('loaded'));
   expect(await page.evaluate(() => { const a = VE.audio.hostMute; __mute({ muteAudio: false }); return [__c, a, VE.audio.hostMute]; })).toEqual([['load', 'loaded'], true, false]);
 });
 

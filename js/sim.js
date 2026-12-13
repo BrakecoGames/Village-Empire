@@ -365,6 +365,12 @@
       return best;
     }
     /* goederen van buiten (beloningen, inkoop, sloop): eerst een Storehouse dat ze aanneemt, anders het dorpshuis */
+    /* vrije plek voor goed r in alle eigen Storehouses samen */
+    roomFor(r) {
+      let n = 0;
+      for (const d of this.buildings) if (d.alive && d.built && d.def.depot && d.owner === this.cur && (!d.accept || d.accept[r])) n += Math.max(0, this.storeFree(d));
+      return n;
+    }
     addGoods(r, n, x, z) {
       n = Math.round(n); if (!(n > 0) || !VE.RES[r]) return;
       this.sd = true;
@@ -374,6 +380,12 @@
         const d = this.depotFor(r, x, z); if (!d) break;
         const k = Math.min(n, this.storeRoom(d, r));
         d.store[r] = (d.store[r] || 0) + k; n -= k;
+      }
+      // beloningen en gekochte goederen gaan nooit verloren zolang er nog ergens plek is: ook het vrijgehouden deel (VE.STORE_SPARE)
+      if (n > 0) for (const d of this.buildings) {
+        if (!(n > 0)) break;
+        if (!d.alive || !d.built || !d.def.depot || d.owner !== this.cur || (d.accept && !d.accept[r])) continue;
+        const k = Math.min(n, this.storeFree(d)); if (k > 0) { d.store[r] = (d.store[r] || 0) + k; n -= k; }
       }
       if (n > 0 && hq && hq.store) hq.store[r] = (hq.store[r] || 0) + n;
     }
@@ -419,7 +431,12 @@
     }
     pay(cost) { for (const r in cost) { if (r === 'gold') this.gold -= cost[r]; else this.takeGoods(r, cost[r]); } }
     give(rew) {
-      for (const r in rew) { if (r === 'gold') this.gold += rew[r]; else this.addGoods(r, rew[r]); }
+      for (const r in rew) {
+        if (r === 'gold') { this.gold += rew[r]; continue; }
+        // wat niet meer in de opslag past, wordt in goud uitbetaald (anders ging de beloning verloren)
+        const fit = Math.min(rew[r], this.roomFor(r));
+        this.addGoods(r, fit); this.gold += (rew[r] - fit) * this.sellPrice(r);
+      }
     }
 
     /* ---------- placement ---------- */
@@ -898,7 +915,7 @@
       // each step assigns at most `cap` settlers and returns how many it used
       const steps = [
         // staff buildings
-        cap => { let n = 0; for (const b of B) { if (n >= cap || !idle.length) break; if (free - n <= VE.MIN_CARRIERS) break; if (!alive(b) || !b.built || !b.def.worker || b.worker) continue; const s = take(b.dx, b.dz); if (!s) break; this.assignWorker(s, b); n++; } return n; },
+        cap => { let n = 0; for (const b of B) { if (n >= cap || !idle.length) break; if (free <= VE.MIN_CARRIERS) break; if (!alive(b) || !b.built || !b.def.worker || b.worker) continue; const s = take(b.dx, b.dz); if (!s) break; this.assignWorker(s, b); free--; n++; } return n; },
         // construction materials
         cap => {
           let n = 0;

@@ -111,6 +111,7 @@
         if (!VE.RES[c.res] || !(c.n | 0)) return no('Unknown trade');
         if (!g.countBuilt('market')) return no('Build a Marketplace first');
         if (c.n > 0 && g.gold < g.buyPrice(c.res) * c.n) return no('Not enough gold');
+        if (c.n > 0 && g.roomFor(c.res) < c.n) return no('No room in your Storehouses for ' + c.n + ' more');
         if (c.n < 0 && g.avail(c.res) < -c.n) return no('Not enough goods');
         return OK;
       },
