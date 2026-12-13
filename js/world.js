@@ -739,7 +739,7 @@
        kroon de grond raakt (het terrein meegerekend), met een kleine stuit. Daarna blijft hij liggen tot de
        houthakker hem in stukken hakt (buckTree). */
     fellTree(t, dir) {
-      t.falling = true; t.fall = FALL.f0; t.fallV = FALL.v0; t.landed = false;
+      t.falling = true; this.anyFall = true; t.fall = FALL.f0; t.fallV = FALL.v0; t.landed = false;
       t.fallDir = dir || [VE.M.sin(t.rot), VE.M.cos(t.rot)];
       const s = t.sc * (0.18 + 0.82 * Math.min(1, t.growth)), w = this.w, sp = t.sp || '';
       const hc = (sp === 'tree_pine' ? 0.88 : sp === 'tree_birch' ? 0.8 : sp === 'tree_spruce' ? 0.55 : /apple|pear|blossom/.test(sp) ? 0.52 : 0.72) * s;
@@ -916,7 +916,9 @@
     update(dt, growMult) {
       this.acc = (this.acc || 0) + dt;
       const slow = this.acc > 0.25;
-      for (let n = 0; n < this.trees.length; n++) {
+      // duizenden bomen: alleen doorlopen als er één valt, of 4x per seconde voor de groei (anyFall: undefined = onbekend)
+      if (slow || this.anyFall !== false) this.anyFall = this.trees.some(t => t.falling && !t.landed && !t.dead);
+      if (slow || this.anyFall) for (let n = 0; n < this.trees.length; n++) {
         const t = this.trees[n];
         if (t.dead) continue;
         if (t.falling) {

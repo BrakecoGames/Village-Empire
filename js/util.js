@@ -7,6 +7,10 @@ window.VE = window.VE || {};
      huidige tick gevorderd is; px/pz/py/pr zijn de posities aan het begin van de tick (Game.update). Alleen lezen. */
   VE.TICK = 0.05;
   VE.alpha = 1;
+  /* InstancedMesh bijwerken: alleen de eerste n exemplaren naar de videokaart, niet de hele (vaak half lege) buffer */
+  VE.upInst = function (m, n) {
+    for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.updateRange.offset = 0; a.updateRange.count = n * a.itemSize; a.needsUpdate = true; }
+  };
   VE.ipos = function (o, k) { const p = o['p' + k]; return p === undefined ? o[k] : p + (o[k] - p) * VE.alpha; };
   VE.irot = function (o) {
     if (o.pr === undefined) return o.rot;

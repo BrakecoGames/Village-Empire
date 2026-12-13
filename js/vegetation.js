@@ -129,8 +129,7 @@
         }
       }
       this.mesh.count = n;
-      this.mesh.instanceMatrix.needsUpdate = true;
-      if (ic) this.mesh.instanceColor.needsUpdate = true;
+      VE.upInst(this.mesh, n);
       this.dirty = false;
       return n;
     }

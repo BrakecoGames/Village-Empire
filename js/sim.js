@@ -191,7 +191,12 @@
       this.wild = VE.Wildlife ? new VE.Wildlife(this, snap ? 'snapshot' : save ? save.wild : null) : null;
       if (snap) this.restoreWild();
     }
-    dispose() { this.scene.remove(this.root); }
+    dispose() {
+      this.scene.remove(this.root);
+      // videogeheugen vrijgeven (gedeelde modellen gaan vanzelf opnieuw naar de videokaart als ze weer in beeld zijn)
+      this.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+      const w = this.world; for (const t of [w && w.oreTex, w && w.paths && w.paths.tex]) if (t) t.dispose();
+    }
 
     /* Spelersopzet van een nieuw spel. setup: { start: startplek van de mens (of -1 = willekeurig),
        opponents: [{ level: 'easy' | 'normal' | 'hard' }] }. Zonder setup: één speler, vreedzaam (zoals altijd). */

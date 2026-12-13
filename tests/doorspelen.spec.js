@@ -141,6 +141,21 @@ test('geluid: volumeregelaar, stil bij verborgen tabblad en door de website; ins
   expect(checkErrors(errors, info)).toEqual([]);
 });
 
+test('nieuw spel: het vorige spel blijft niet in het geheugen', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const errors = trackErrors(page);
+  await openGame(page); await startNewVillage(page);
+  const m = [];
+  for (let n = 0; n < 4; n++) {
+    await page.evaluate(() => VE.newGame(null)); await page.waitForTimeout(1200);
+    m.push(await page.evaluate(() => ({ h: Object.values(VE.bus.h).reduce((a, l) => a + l.length, 0), g: VE.view.renderer.info.memory.geometries, t: VE.view.renderer.info.memory.textures })));
+  }
+  expect(m[3].h, 'geen extra luisteraars per spel').toBe(m[0].h);
+  expect(m[3].t).toBe(m[0].t);
+  expect(m[3].g, 'geometrie loopt niet op').toBeLessThan(m[0].g + 60);
+  expect(checkErrors(errors, info)).toEqual([]);
+});
+
 test('platform: eigen site zonder SDK, Poki en CrazyGames krijgen hun eigen aanroepen', async ({ page }) => {
   const asked = [];
   await page.route(/crazygames\.com|game-cdn\.poki\.com/, route => {

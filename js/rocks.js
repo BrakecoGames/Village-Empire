@@ -121,7 +121,7 @@
         im.set(M.subarray(i * 16, i * 16 + 16), c * 16); ic.set(this.C.subarray(i * 3, i * 3 + 3), c * 3); c++;
       }
       const m = this.mesh; m.count = c; m.visible = c > 0;
-      m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+      VE.upInst(m, c);
       this.dirty = false;
       return c;
     }

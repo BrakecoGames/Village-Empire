@@ -901,7 +901,7 @@
       let drawn = 0;
       for (const key in this.sp) for (const p of this.sp[key].parts) {
         const m = p.mesh; m.count = p.n; m.visible = p.n > 0;
-        if (p.n) { drawn++; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+        if (p.n) { drawn++; VE.upInst(m, p.n); }
       }
       this.stats = { animals: count, drawn: drawn, src: this.src };
     }

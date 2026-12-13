@@ -594,7 +594,7 @@
         }
       }
       let inst = 0, drawn = 0;
-      const fin = o => { const m = o.mesh; m.count = o.n; m.visible = o.n > 0; inst += o.n; if (o.n) drawn++; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; };
+      const fin = o => { const m = o.mesh; m.count = o.n; m.visible = o.n > 0; inst += o.n; if (o.n) { drawn++; VE.upInst(m, o.n); } };
       for (const k in this.part) fin(this.part[k]);
       for (const k in this.tools) fin(this.tools[k]);
       for (const k in this.items) fin(this.items[k]);

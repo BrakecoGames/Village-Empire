@@ -144,7 +144,7 @@
     w.updateHeights();
     w.tree = S.world.tree; w.rock = S.world.rock; w.field = S.world.field;
     // natuur: dezelfde objecten (gebouwen en dorpelingen verwijzen ernaar), weergave opnieuw opbouwen
-    n.trees = S.nature.trees; n.rocks = S.nature.rocks; n.fields = S.nature.fields; n.acc = S.nature.acc;
+    n.anyFall = undefined; n.trees = S.nature.trees; n.rocks = S.nature.rocks; n.fields = S.nature.fields; n.acc = S.nature.acc;
     for (const t of n.trees) { if (t.dead) continue; t.look = n.glb ? VE.treeLook(w, t) : { tint: 0xffffff, vx: 1, vy: 1 }; const sp = t.sp; t.sp = null; if (!n.alloc(t, sp || n.speciesOf(t))) n.alloc(t, n.speciesOf(t)); n.setTreeM(t); }
     for (const r of n.rocks) { if (r.dead) continue; r.idx = n.rockFree.length ? n.rockFree.pop() : n.rockUsed++; n.setRockM(r); }
     for (const f of n.fields) { if (f.dead) continue; f.idx = n.fieldFree.length ? n.fieldFree.pop() : n.fieldUsed++; n.setFieldM(f); }

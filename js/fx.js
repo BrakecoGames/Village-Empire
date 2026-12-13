@@ -421,8 +421,8 @@
           else { x = (idx % 2 ? 1 : -1) * (b.size > 1 ? 0.88 : 0.27); z = b.size > 1 ? 0.5 : 0.47; }
           for (let q = 0; q < amt; q++) put(b, x, 0.02, z, PILE_B, q, b.id * 7);
         }
-        mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
-        if (FX) for (let i = 1; i < FX.length; i++) { FX[i].mesh.count = FX[i].n; FX[i].mesh.instanceMatrix.needsUpdate = true; }
+        mesh.count = n; VE.upInst(mesh, n);
+        if (FX) for (let i = 1; i < FX.length; i++) { FX[i].mesh.count = FX[i].n; VE.upInst(FX[i].mesh, FX[i].n); }
       });
     }
   }
@@ -807,6 +807,11 @@
     }
   }
 
+  const SUB = {};                                                     // al aangemelde gebeurtenissen (zie FX)
+  function subscribe(k) {
+    if (SUB[k]) return; SUB[k] = true;
+    VE.bus.on(k, a => { const f = VE.game && VE.game.fx; if (f && f.handlers && f.handlers[k]) f.handlers[k](a); });
+  }
   class FX {
     constructor(root, game) {
       this.root = root; this.game = game;
@@ -855,7 +860,8 @@
       };
       this.arrows = new Arrows(root);
       this.balls = new Balls(root);
-      for (const k in this.handlers) bus.on(k, a => { if (this.game === VE.game) this.handlers[k](a); });
+      // één keer aanmelden, voor het spel van nu: anders houdt de bus elk vorig spel (~70 MB) in het geheugen
+      for (const k in this.handlers) subscribe(k);
       this.makeClouds();
       this.butterflies = new Butterflies(this.root, this.game);   // vogels: zie js/wildlife.js (zangvogels met echte vlucht)
     }
