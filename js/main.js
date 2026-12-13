@@ -107,7 +107,7 @@
     g.piles = new VE.StockpileRender(g.root);
     g.wr = VE.WildlifeRender ? new VE.WildlifeRender(g.root) : null;      // wilde dieren (Blender of reserve)
     g._saw = VE.SawmillFx ? new VE.SawmillFx(g) : null;                    // zager met handzaag bij de zagerijen (alleen beeld/geluid)
-    g.started = !!save;
+    g.started = !!save && !save.fresh;                                     // fresh: nieuw potje met tegenstanders, geen save
     const hq = g.hq;
     if (save && save.cam) { view.cam.tx = save.cam.x; view.cam.tz = save.cam.z; view.cam.tdist = view.cam.dist = save.cam.d || 17; view.cam.tyaw = view.cam.yaw = save.cam.yaw || Math.PI / 4; }
     else { view.cam.tx = hq.cx; view.cam.tz = hq.cz + 1; view.cam.tdist = view.cam.dist = 19; }
@@ -131,7 +131,7 @@
     VE.sdk.gameplayStart();
     if (fresh) {
       view.cam.focus(g.hq.cx, g.hq.cz + 1); view.cam.tdist = 16;
-      const war = (g.players || []).length > 1;                    // met tegenstanders: ander doel, andere begroeting
+      const war = !!g.skirmish;                    // met tegenstanders: ander doel, andere begroeting
       setTimeout(() => ui.toast(war ? '👑 Welcome, my lord! Rival lords have landed on this island too.' : '👑 Welcome, my lord! This valley is yours to settle.'), 400);
       setTimeout(() => ui.toast(war ? '⚔️ Build up your town and army, and destroy every rival Village Hall.' : '📜 Follow the Village Charter to grow your hamlet.'), 3200);
       setTimeout(() => ui.toast('🪓 Start with a Woodcutter close to the trees.'), 6000);

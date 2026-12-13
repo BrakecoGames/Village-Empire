@@ -7,6 +7,9 @@
 | Mobiel, aanraakscherm (v1.20.0) | 143 | 2 | 64 (alleen voor computer bedoeld) | beide 3x herhaald: 6 van 6 geslaagd |
 | Determinisme Chromium en Safari-engine (v1.20.0) | 6 | 0 | 0 | zelfde uitkomst op computer, telefoon en Safari-engine |
 
+Daarna nog één reparatie (begroeting en eerste opslag van een potje met tegenstanders, alleen `js/main.js`): de reeksen ai,
+game, opslag-instellingen, mobiel-ui, muziek en de begroetingstest op computer en mobiel: 50 geslaagd, 0 mislukt, 4 overgeslagen.
+
 De hele computerreeks is gedraaid vóór de laatste reparaties (opslag, dragers, versienummer). Daarna zijn alleen de
 mislukte tests en de determinismetest opnieuw gedraaid; de mobiele reeks draaide wel helemaal op v1.20.0.
 

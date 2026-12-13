@@ -18,6 +18,7 @@
 - Dorpsupgrades hebben 6 in plaats van 4 niveaus (laat in het spel was er niets meer om goud aan uit te geven).
 - Handel: ook 10 tegelijk kopen. Duidelijkere teksten bij volle opslag, te weinig bewoners en een wachtende markt.
 - Village Charter: open opdrachten bovenaan. Sluitkruis in lange vensters. Eigen begroeting in een potje met tegenstanders.
+- Een potje met tegenstanders wordt meteen bij het begin opgeslagen (voorheen pas bij de eerste automatische opslag).
 
 ### Beeld
 - Drukke dorpen: straten met gras ertussen in plaats van een zandvlakte.

@@ -141,6 +141,19 @@ test('geluid: volumeregelaar, stil bij verborgen tabblad en door de website; ins
   expect(checkErrors(errors, info)).toEqual([]);
 });
 
+test('begroeting past bij het spel: vreedzaam of met tegenstanders', async ({ page }, info) => {
+  const errors = trackErrors(page);
+  await openGame(page); await startNewVillage(page);
+  const seen = setup => page.evaluate(async s => {
+    const t = [], old = VE.ui.toast; VE.ui.toast = function (x) { t.push(x); return old.apply(this, arguments); };
+    VE.newGame(s); await new Promise(r => setTimeout(r, 4500)); VE.ui.toast = old; return t.join(' | ');
+  }, setup);
+  await page.waitForTimeout(6500);                                 // meldingen van het eerste dorp voorbij laten gaan
+  const peace = await seen(null); expect(peace).toContain('Village Charter'); expect(peace).not.toContain('rival');
+  const war = await seen({ opponents: [{ level: 'easy' }], start: 0 }); expect(war).toContain('rival Village Hall');
+  expect(checkErrors(errors, info)).toEqual([]);
+});
+
 test('kopen en beloningen: niets gaat verloren als de opslag vol is', async ({ page }, info) => {
   const errors = trackErrors(page);
   await openGame(page); await startNewVillage(page); await setup(page);
