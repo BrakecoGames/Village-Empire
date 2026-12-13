@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.20.0 (2026-12-13, lokaal; nog niet geüpload)
+## v1.20.0 (2026-12-13)
 
 ### Opgelost: het dorp kon voorgoed vastlopen
 - Volle Storehouses legden alle productie stil. Een Storehouse houdt nu een kwart vrij voor goederen waar er weinig van zijn.

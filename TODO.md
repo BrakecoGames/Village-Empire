@@ -1,7 +1,6 @@
 # TODO
 
 ## Eerst
-- [ ] Nieuwe versie uitbrengen (alleen als de gebruiker "upload" zegt): `npm run release -- minor`, commit, push, `npm run archive`.
 - [ ] GLTFLoader.js (jsdelivr) en de lettertypen (Google Fonts) ook lokaal zetten. Downloaden vraagt toestemming van de gebruiker.
       Zonder GLTFLoader start het spel wel, met de eenvoudige modellen; zonder de lettertypen met systeemletters.
 
