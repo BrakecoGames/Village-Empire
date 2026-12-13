@@ -538,6 +538,35 @@
       while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU;
       a.rot += dr * Math.min(1, dt * (a.state === 'flee' ? 14 : 7));
     }
+    /* jachthut zonder wild in bereik: af en toe trekt er een groepje het jachtgebied in. Zonder dit bleef een
+       leeggejaagd gebied voorgoed leeg (elders op het eiland waren er nog genoeg) en stond de jager stil. */
+    restock() {
+      const rnd = this.rnd;
+      for (const b of this.g.buildings) {
+        if (!b.alive || !b.built || b.def.gather !== 'hunt') continue;
+        const r = b.def.radius + (b.level - 1);
+        let near = 0;
+        for (const a of this.list) if (!a.dead && a.sp.hunt && VE.M.sq(a.x - b.cx) + VE.M.sq(a.z - b.cz) <= r * r) near++;
+        if (near >= 2 || rnd() > 0.5) continue;
+        const key = ['rabbit', 'roe', 'boar', 'rabbit', 'deer'][Math.floor(rnd() * 5)], sp = SPECIES[key];
+        if (this.count(key) >= sp.target * 1.25) continue;
+        // geschikte tegels in de buitenste helft van het jachtgebied, weg van gebouwen
+        const cand = [];
+        for (let j = Math.floor(b.cz - r); j <= b.cz + r; j++) for (let i = Math.floor(b.cx - r); i <= b.cx + r; i++) {
+          if (!this.w.inb(i, j)) continue;
+          const k = j * N + i, d = VE.M.hypot(i + 0.5 - b.cx, j + 0.5 - b.cz);
+          if (d > r - 0.5 || d < r * 0.45 || this.busy[k] > 0.25 || !this.passable(k) || this.w.field[k]) continue;
+          cand.push(k);
+        }
+        if (!cand.length) continue;
+        const good = cand.filter(k => this.habOK(sp, k)), L = good.length ? good : cand, k = L[Math.floor(rnd() * L.length)];
+        const n = sp.group[0] + Math.floor(rnd() * (sp.group[1] - sp.group[0] + 1)), herd = n > 1 ? ++this.herd : 0;
+        for (let m = 0; m < n; m++) {
+          const ang = rnd() * TAU, x = k % N + 0.5 + (m ? VE.M.cos(ang) * 0.7 : 0), z = ((k / N) | 0) + 0.5 + (m ? VE.M.sin(ang) * 0.7 : 0);
+          this.add(sp, this.passXZ(x, z) ? x : k % N + 0.5, this.passXZ(x, z) ? z : ((k / N) | 0) + 0.5, herd);
+        }
+      }
+    }
     breed() {
       const rnd = this.rnd;
       for (const key of ORDER) {
@@ -566,7 +595,7 @@
       this.time += dt;
       this.busyT -= dt; if (this.busyT <= 0) { this.busyT = 2; this.updateBusy(); }
       this.habT -= dt; if (this.habT <= 0) { this.habT = 30; this.updateHabitat(); }
-      this.breedT -= dt; if (this.breedT <= 0) { this.breedT = 14; this.breed(); }
+      this.breedT -= dt; if (this.breedT <= 0) { this.breedT = 14; this.breed(); this.restock(); }
       // bewoners in een rooster van 4×4 tegels (snel zoeken)
       const GW = Math.ceil(N / 4), grid = this.sgrid = new Array(GW * GW);
       for (const s of this.g.settlers) {

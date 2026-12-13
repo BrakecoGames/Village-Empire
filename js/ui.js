@@ -438,6 +438,7 @@
         case 'recipe': if (this.sel) { const b = this.sel; if (b.recipe === arg) break; g.issue({ type: 'setRecipe', buildingId: b.id, recipe: arg }, r => { if (r.ok) { const d = b.def; this.toast(d.icon + ' The ' + d.name.toLowerCase() + ' now makes ' + d.recipes[arg].name.toLowerCase()); VE.save(); } this.renderInfo(true); }); } break;
         case 'keep': if (this.sel && e.type === 'change') g.issue({ type: 'setMarketTrade', buildingId: this.sel.id, keep: +el.value }); break;
         case 'feed': if (this.sel) g.issue({ type: 'setMarketTrade', buildingId: this.sel.id, feed: this.sel.feed === false }, () => { this.renderInfo(true); VE.save(); }); break;
+        case 'over': if (this.sel) g.issue({ type: 'setMarketTrade', buildingId: this.sel.id, over: this.sel.over === false }, () => { this.renderInfo(true); VE.save(); }); break;
         case 'goto': if (this.sel) this.view.cam.focus(this.sel.cx, this.sel.cz); break;
         case 'buyUpg': g.issue({ type: 'buyUpgrade', upgradeId: arg }, r => { if (r.ok) { VE.audio.play('coin'); this.toast('🔨 Upgrade purchased!'); VE.save(); } this.openUpgrades(); }); break;
         case 'trade': g.issue({ type: 'trade', res: arg, n: +el.dataset.n }, r => { VE.audio.play(r.ok ? 'coin' : 'error'); this.openTrade(); }); break;
@@ -559,7 +560,7 @@
         if (d.gather === 'ore' && d.ore === 5) h += '<div class="ip-row"><b>Rock</b> solid mountain rock: never runs out</div>';
         else if (d.gather === 'ore' && VE.Mining) {
           const left = VE.Mining.reach(g.world, b.cx, b.cz, d.ore, d.radius + (b.level - 1) * 0.5);
-          h += '<div class="ip-row"><b>Deposit</b> ' + (left ? VE.Mining.richness(left) + ', about ' + (Math.round(left / 5) * 5 || left) + ' ' + VE.RES[d.out].name.toLowerCase() + ' left' : '<span class="short">used up: build a new mine above another deposit</span>') + '</div>';
+          h += '<div class="ip-row"><b>Deposit</b> ' + (left ? VE.Mining.richness(left) + ', about ' + (Math.round(left / 5) * 5 || left) + ' ' + VE.RES[d.out].name.toLowerCase() + ' left' : '<span class="short">used up: slow scraping of thin veins, a new mine above another deposit is better</span>') + '</div>';
         }
         if (d.gather === 'hunt' && g.wild) {
           const r = d.radius + (b.level - 1), c = {};
@@ -567,7 +568,7 @@
           const txt = Object.keys(c).map(n => c[n] + ' ' + n.toLowerCase() + (c[n] > 1 && n !== 'Deer' && n !== 'Wild boar' ? 's' : '')).join(', ');
           h += '<div class="ip-row"><b>Game nearby</b> ' + (txt || '<span class="short">none: build closer to woods and meadows</span>') + '</div>';
         }
-        if (d.worker) h += '<div class="ip-row"><b>Worker</b> ' + (b.worker ? (b.worker.mode === 'goWork' ? 'on the way' : 'at work') : '<span class="short">waiting for a free settler</span>') + '</div>';
+        if (d.worker) h += '<div class="ip-row"><b>Worker</b> ' + (b.worker ? (b.worker.mode === 'goWork' ? 'on the way' : 'at work') : '<span class="short">waiting for a free settler' + (g.popOf(g.me) >= g.popCap() ? ': build more Cottages' : '') + '</span>') + '</div>';
         if (d.inp) { const R = g.rcp(b); h += '<div class="ip-row"><b>Input</b>'; for (const r in R.inp) h += '<span class="cost">' + VE.icon(r, 15) + (b.input[r] || 0) + '/' + g.cap(b) + '</span>'; h += '</div>'; }
         const outs = Object.keys(b.output).filter(r => b.output[r] > 0);
         if (d.out || outs.length) {
@@ -602,7 +603,9 @@
           h += '<div class="ip-row"><b>On the stalls</b> ' + pend + ' goods</div>';
           // voedsel: eerst het dorp, alleen het overschot naar de kraam
           h += '<div class="ip-row"><b>Feed the village first</b> <button class="btn small ' + (b.feed === false ? '' : 'good') + '" data-act="feed">' + (b.feed === false ? 'Off' : 'On') + '</button></div>' +
-            '<div class="ip-desc small">' + (b.feed === false ? 'Food is sold even when your settlers need it.' : 'Bread, fish and meat are only sold above ' + g.foodReserve() + ' (enough for your settlers).') + '</div>';
+            '<div class="ip-desc small">' + (b.feed === false ? 'Food is sold even when your settlers need it.' : 'Bread, fish and meat are only sold above ' + g.foodReserve() + ' (enough for your settlers).') + '</div>' +
+            '<div class="ip-row"><b>Sell surplus when full</b> <button class="btn small ' + (b.over === false ? '' : 'good') + '" data-act="over">' + (b.over === false ? 'Off' : 'On') + '</button></div>' +
+            '<div class="ip-desc small">' + (b.over === false ? 'Full Storehouses stay full until you use or sell their goods.' : 'When your Storehouses are full, the market sells wood, stone and other basic goods above ' + b.keep + '.') + '</div>';
         }
         if (d.territory) h += '<div class="ip-row"><b>Border</b> radius ' + (d.territory + (b.level - 1) * 1.5) + '</div>';
       }
@@ -704,7 +707,8 @@
           h += '<div class="trow"><span class="t-name">' + VE.icon(r, 20) + VE.RES[r].name + '</span><span class="t-stock">' + VE.fmt(g.stock[r]) + '</span>' +
             '<button class="btn small" data-act="trade" data-arg="' + r + '" data-n="-1" ' + (g.avail(r) >= 1 ? '' : 'disabled') + '>Sell +' + g.sellPrice(r) + '</button>' +
             '<button class="btn small" data-act="trade" data-arg="' + r + '" data-n="-10" ' + (g.avail(r) >= 10 ? '' : 'disabled') + '>×10</button>' +
-            '<button class="btn small good" data-act="trade" data-arg="' + r + '" data-n="1" ' + (g.gold >= g.buyPrice(r) ? '' : 'disabled') + '>Buy −' + g.buyPrice(r) + '</button></div>';
+            '<button class="btn small good" data-act="trade" data-arg="' + r + '" data-n="1" ' + (g.gold >= g.buyPrice(r) ? '' : 'disabled') + '>Buy −' + g.buyPrice(r) + '</button>' +
+            '<button class="btn small good" data-act="trade" data-arg="' + r + '" data-n="10" title="Buy 10 for ' + g.buyPrice(r) * 10 + ' gold" ' + (g.gold >= g.buyPrice(r) * 10 ? '' : 'disabled') + '>×10</button></div>';
         }
         h += '</div>';
       }

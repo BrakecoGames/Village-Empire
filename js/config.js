@@ -6,6 +6,21 @@
      Geldt voor elke speler, ook de AI. Gebouwen in aanbouw tellen niet mee. */
   VE.PLANK_MIN = 3;
   VE.PLANK_MIN_NO_WOOD = 6;
+  /* Altijd zoveel dorpelingen vrij als drager: een nieuw gebouw krijgt pas een werker als er daarna nog genoeg
+     dragers over zijn. Zonder deze reserve kon een dorp met te veel werkplaatsen volledig stilvallen. */
+  VE.MIN_CARRIERS = 2;
+  /* Markt: zijn alle Storehouses (bijna) vol, dan verkoopt de markt het basisgoed waarvan het meest ligt, zodat de
+     productie niet vastloopt op bijvoorbeeld een opslag vol steen. Alleen boven 'Keep in store' van de markt, en per
+     markt uit te zetten. OVER_FREE: zoveel vrije plekken per Storehouse of minder telt als vol. */
+  VE.OVERFLOW = ['stone', 'log', 'plank', 'grain', 'flour', 'grape', 'coal', 'ironore', 'copperore'];
+  VE.OVER_FREE = 4;
+  /* Een Storehouse met meer dan twee soorten houdt zijn laatste kwart vrij voor goederen waar er nog weinig van liggen
+     (tot een tiende van de ruimte per soort). Zo kan één overschot nooit alle andere productie blokkeren. */
+  VE.STORE_SPARE = 0.25;
+  VE.STORE_FEW = 0.1;
+  /* Een uitgeputte mijn (steenkool, ijzer, koper, goud) levert nog een beetje uit dunne adertjes: zoveel keer trager.
+     Zo blijft elke opdracht haalbaar, ook als alle aders binnen je grenzen op zijn. */
+  VE.THIN_VEIN = 4;
   VE.RES = {
     log: { name: 'Logs', price: 1 },
     stone: { name: 'Stone', price: 2 },
@@ -289,11 +304,11 @@
   ];
 
   VE.UPGRADES = [
-    { id: 'boots', name: 'Sturdy Boots', icon: '🥾', desc: 'All settlers walk 12% faster.', cost: [60, 180, 450, 900] },
-    { id: 'tools', name: 'Fine Tools', icon: '🪓', desc: 'Gatherers work 15% faster.', cost: [80, 240, 600, 1200] },
-    { id: 'craft', name: 'Master Craft', icon: '⚙️', desc: 'Workshops produce 15% faster.', cost: [100, 300, 700, 1400] },
-    { id: 'trade', name: 'Trade Guild', icon: '💰', desc: 'Goods sell for 15% more gold.', cost: [120, 360, 800, 1600] },
-    { id: 'soil', name: 'Rich Soil', icon: '🌱', desc: 'Fields, vines and saplings grow 20% faster.', cost: [90, 260, 650, 1300] }
+    { id: 'boots', name: 'Sturdy Boots', icon: '🥾', desc: 'All settlers walk 12% faster.', cost: [60, 180, 450, 900, 2400, 6000] },
+    { id: 'tools', name: 'Fine Tools', icon: '🪓', desc: 'Gatherers work 15% faster.', cost: [80, 240, 600, 1200, 3000, 7500] },
+    { id: 'craft', name: 'Master Craft', icon: '⚙️', desc: 'Workshops produce 15% faster.', cost: [100, 300, 700, 1400, 3500, 8500] },
+    { id: 'trade', name: 'Trade Guild', icon: '💰', desc: 'Goods sell for 15% more gold.', cost: [120, 360, 800, 1600, 4000, 9500] },
+    { id: 'soil', name: 'Rich Soil', icon: '🌱', desc: 'Fields, vines and saplings grow 20% faster.', cost: [90, 260, 650, 1300, 3200, 8000] }
   ];
 
   VE.levelCost = function (def, lvl) {

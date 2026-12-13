@@ -299,7 +299,8 @@
     fullStatus(b, r) {
       r = r || this.mainOut(b);
       const st = r && this.depotFor(r, b.dx, b.dz, null, true);
-      return 'Storage full (' + (r ? (b.output[r] || 0) : this.outTotal(b)) + '/' + VE.LOCAL_CAP + '): ' + (st || !r ? 'waiting for carriers' : 'build a Storehouse that keeps ' + VE.RES[r].name.toLowerCase());
+      const full = st && !this.depotFor(r, b.dx, b.dz);                    // er is een Storehouse voor, maar zonder plek
+      return 'Storage full (' + (r ? (b.output[r] || 0) : this.outTotal(b)) + '/' + VE.LOCAL_CAP + '): ' + (full ? 'your Storehouses are full, build or upgrade one or sell goods' : st || !r ? 'waiting for carriers' : 'build a Storehouse that keeps ' + VE.RES[r].name.toLowerCase());
     }
 
     /* ---------- opslag ---------- */
@@ -325,12 +326,20 @@
     storeTotal(b) { let n = 0; for (const r in b.store) n += b.store[r]; return n; }
     storeCap(b) { return b.def.depot ? VE.STORE_CAP[b.level - 1] || VE.STORE_CAP[0] : Infinity; }
     storeFree(b) { let inc = 0; for (const r in b.incoming) inc += b.incoming[r]; return this.storeCap(b) - this.storeTotal(b) - inc; }
+    /* plek in Storehouse b voor goed r: het laatste kwart is voor soorten waar er nog weinig van liggen (VE.STORE_SPARE) */
+    storeRoom(b, r) {
+      const free = this.storeFree(b); if (free <= 0) return 0;
+      let kinds = 0; for (const k in b.accept) if (b.accept[k]) kinds++;
+      if (!b.def.depot || kinds <= 2) return free;
+      const cap = this.storeCap(b), few = Math.ceil(cap * VE.STORE_FEW) - (b.store[r] || 0) - (b.incoming[r] || 0);
+      return Math.max(0, free - Math.floor(cap * VE.STORE_SPARE), Math.min(free, few));
+    }
     /* dichtstbijzijnde Storehouse die r aanneemt en nog plek heeft (`not`: behalve dit gebouw) */
     depotFor(r, x, z, not, any) {
       let best = null, bd = 1e9;
       for (const b of this.buildings) {
         if (!b.alive || !b.built || !b.def.depot || b === not || !b.accept[r] || b.owner !== this.cur) continue;
-        if (!any && (b.unreach > this.time || this.storeFree(b) <= 0)) continue;
+        if (!any && (b.unreach > this.time || this.storeRoom(b, r) <= 0)) continue;
         const d = VE.M.sq(b.dx - x) + VE.M.sq(b.dz - z);
         if (d < bd) { bd = d; best = b; }
       }
@@ -358,7 +367,7 @@
       if (x === undefined) { x = hq ? hq.dx : 0; z = hq ? hq.dz : 0; }
       while (n > 0) {
         const d = this.depotFor(r, x, z); if (!d) break;
-        const k = Math.min(n, this.storeFree(d));
+        const k = Math.min(n, this.storeRoom(d, r));
         d.store[r] = (d.store[r] || 0) + k; n -= k;
       }
       if (n > 0 && hq && hq.store) hq.store[r] = (hq.store[r] || 0) + n;
@@ -878,10 +887,13 @@
       const P = B.filter(b => b.prio && !b.built);
       if (P.length) { P.sort((a, c) => a.prio - c.prio); B = P.concat(B.filter(b => !(b.prio && !b.built))); }
       const alive = b => b.alive && b.unreach <= T;
+      // dragers en bouwers (alles zonder vaste werkplek): er blijven er altijd VE.MIN_CARRIERS over
+      let free = 0;
+      for (const s of this.settlers) if (s.owner === pid && s.mode !== 'work' && s.mode !== 'goWork' && s.mode !== 'soldier' && s.mode !== 'train') free++;
       // each step assigns at most `cap` settlers and returns how many it used
       const steps = [
         // staff buildings
-        cap => { let n = 0; for (const b of B) { if (n >= cap || !idle.length) break; if (!alive(b) || !b.built || !b.def.worker || b.worker) continue; const s = take(b.dx, b.dz); if (!s) break; this.assignWorker(s, b); n++; } return n; },
+        cap => { let n = 0; for (const b of B) { if (n >= cap || !idle.length) break; if (free - n <= VE.MIN_CARRIERS) break; if (!alive(b) || !b.built || !b.def.worker || b.worker) continue; const s = take(b.dx, b.dz); if (!s) break; this.assignWorker(s, b); n++; } return n; },
         // construction materials
         cap => {
           let n = 0;
@@ -952,6 +964,13 @@
                 this.startTransport(s, r, src, b); pending++; n++;
               }
             }
+            // opslag vol: het overschot van het basisgoed dat er het meest ligt (anders loopt alles vast)
+            while (b.over !== false && pending < 10 && n < cap && idle.length) {
+              const r = this.overflowGood(b); if (!r) break;
+              const src = this.sourceFor(r, b.dx, b.dz); if (!src) break;
+              const s = take(src.dx, src.dz); if (!s) break;
+              this.startTransport(s, r, src, b); pending++; n++;
+            }
           }
           return n;
         },
@@ -964,6 +983,16 @@
           st(pass === 0 ? Math.max(1, Math.ceil(idle.length * 0.5)) : 1e9);
         }
       }
+    }
+    /* volle opslag: welk basisgoed mag markt b verkopen? (VE.OVERFLOW; niet voor de AI, die handelt zelf) */
+    overflowGood(b) {
+      if (this.players[b.owner].isAI) return null;
+      let depots = 0, space = 0;
+      for (const d of this.buildings) if (d.alive && d.built && d.def.depot && d.owner === b.owner) { depots++; space += Math.max(0, this.storeFree(d) - Math.floor(this.storeCap(d) * VE.STORE_SPARE)); }
+      if (!depots || space > VE.OVER_FREE * depots) return null;
+      let best = null, bn = b.keep;
+      for (const r of VE.OVERFLOW) { const n = this.avail(r); if (n > bn) { bn = n; best = r; } }
+      return best;
     }
     moveOutputs(take, idle, cap, consumerOnly) {
       let n = 0;
@@ -1117,6 +1146,12 @@
       const w = this.world;
       return w.type[k] !== 1 && w.type[k] !== 2 && !w.bld[k] && !w.road[k] && !w.door[k] && !w.tree[k] && !w.rock[k] && !w.field[k];
     }
+    /* plek voor een jonge boom: vrije grond; met paths ook op een licht spoor (niet op een echt pad of bij een deur) */
+    plantTile(k, paths) {
+      const w = this.world;
+      if (this.freeTile(k)) return true;
+      return !!paths && w.road[k] === 1 && w.type[k] !== 1 && w.type[k] !== 2 && !w.bld[k] && !w.door[k] && !w.tree[k] && !w.rock[k] && !w.field[k];
+    }
     think(s, b) {
       const d = b.def, w = this.world;
       s.tool = d.tool || null;
@@ -1131,22 +1166,28 @@
           if (L && L.tree && !L.tree.dead) { if (!L.tree.landed) { s.wt = 0.3; return; } this.buckLog(s, b, L); return; }
           if (L) b.lumber = null;
           if (this.outFull(b, 2)) { b.status = this.fullStatus(b, d.out); s.wt = 1; return; }   // een boom levert 2 stammen
-          let best = null, bd = 1e9;
+          let best = null, bd = 1e9, cut = false;
           for (const t of this.nature.trees) {
             if (t.dead || t.falling || t.reserved || t.growth < 1) continue;
             const dd = VE.M.sq(t.x - b.cx) + VE.M.sq(t.z - b.cz);
-            if (dd < d.radius * d.radius && dd < bd) { bd = dd; best = t; }
+            if (!(dd < d.radius * d.radius && dd < bd)) continue;
+            if (t.nr > this.time) { cut = true; continue; }                // pas nog onbereikbaar: eerst een andere boom
+            bd = dd; best = t;
           }
-          if (!best) { b.status = 'No mature trees in range'; s.wt = 3; return; }
+          if (!best) { b.status = cut ? 'Cannot reach the trees' : 'No mature trees in range'; s.wt = 3; return; }
           const t = best; t.reserved = true; s.resv = t; b.status = 'Felling a tree';
           const sp = this.standPoint(b, t.x, t.z, 0.3);
           const ok = this.goAct(s, b, t.k, sp[0], sp[1], [t.x, t.z], 'chop', d.time / gm, K('felled', b, t));
-          if (!ok) { t.reserved = false; s.resv = null; s.hidden = true; s.wstate = 'inside'; s.wt = 3; b.status = 'Cannot reach the trees'; }
+          if (!ok) { t.reserved = false; t.nr = this.time + 60; s.resv = null; s.hidden = true; s.wstate = 'inside'; s.wt = 0.5; b.status = 'Looking for another tree'; }
         } else if (d.gather === 'plant') {
           let cnt = 0;
           for (const t of this.nature.trees) if (!t.dead && t.growth < 1 && VE.M.sq(t.x - b.cx) + VE.M.sq(t.z - b.cz) < d.radius * d.radius) cnt++;
           if (cnt >= 12) { b.status = 'Young trees are growing'; s.wt = 3; return; }
-          const cand = this.tilesInRange(b, d.radius).filter(k => this.freeTile(k) && w.tileH(k % N, (k / N) | 0) > 0.15 && VE.M.hypot((k % N) + 0.5 - b.cx, ((k / N) | 0) + 0.5 - b.cz) > 1.6);
+          const soil = (r, paths) => this.tilesInRange(b, r).filter(k => this.plantTile(k, paths) && w.tileH(k % N, (k / N) | 0) > 0.15 && VE.M.hypot((k % N) + 0.5 - b.cx, ((k / N) | 0) + 0.5 - b.cz) > 1.6);
+          // druk dorp: alles platgelopen. Dan ook op een licht spoor (bomen houden niemand tegen), of iets verder weg
+          let cand = soil(d.radius, false);
+          if (!cand.length) cand = soil(d.radius, true);
+          if (!cand.length) cand = soil(d.radius + 2, true);
           if (!cand.length) { b.status = 'No free soil to plant'; s.wt = 4; return; }
           const k = cand[Math.floor(this.rand() * cand.length)];
           const i = k % N, j = (k / N) | 0;
@@ -1154,9 +1195,10 @@
           const ok = this.goAct(s, b, k, i + 0.5 + 0.25, j + 0.5 + 0.2, [i + 0.5, j + 0.5], 'dig', d.time / gm, K('planted', b, k));
           if (!ok) { s.hidden = true; s.wstate = 'inside'; s.wt = 3; }
         } else if (d.gather === 'rock') {
-          let best = null, bd = 1e9;
+          let best = null, bd = 1e9, cut = false;
           for (const r of this.nature.rocks) {
             if (r.dead || r.reserved) continue;
+            if (r.nr > this.time) { if (VE.M.sq(r.x - b.cx) + VE.M.sq(r.z - b.cz) < d.radius * d.radius) cut = true; continue; }   // pas nog onbereikbaar
             // boulders are solid: only pick one with a free tile beside it (inner boulders of a cluster come later)
             const ri = r.k % N, rj = (r.k / N) | 0;
             let open = false;
@@ -1165,7 +1207,7 @@
             const dd = VE.M.sq(r.x - b.cx) + VE.M.sq(r.z - b.cz);
             if (dd < d.radius * d.radius && dd < bd) { bd = dd; best = r; }
           }
-          if (!best) { b.status = 'No stone in range'; s.wt = 3; return; }
+          if (!best) { b.status = cut ? 'Cannot reach the stone' : 'No stone in range'; s.wt = 3; return; }
           const r = best; r.reserved = true; s.resv = r; b.status = 'Cutting stone';
           // stand at the edge of the boulder, on its open side nearest to the quarry
           let sp = this.standPoint(b, r.x, r.z, 0.36), sd = 1e9;
@@ -1177,7 +1219,7 @@
               if (q < sd) { sd = q; sp = [ri + 0.5 + dd[0] * 0.46, rj + 0.5 + dd[1] * 0.46]; }
             } }
           const ok = this.goAct(s, b, r.k, sp[0], sp[1], [r.x, r.z], 'pick', d.time / gm, K('mined', b, r));
-          if (!ok) { r.reserved = false; s.resv = null; s.hidden = true; s.wstate = 'inside'; s.wt = 3; b.status = 'Cannot reach the stone'; }
+          if (!ok) { r.reserved = false; r.nr = this.time + 60; s.resv = null; s.hidden = true; s.wstate = 'inside'; s.wt = 0.5; b.status = 'Looking for another boulder'; }
         } else if (d.gather === 'field') {
           b.fields = b.fields.filter(f => !f.dead);
           let f = b.fields.find(x => x.state === 'grown' && !x.reserved);
@@ -1259,7 +1301,7 @@
     }
     k_planted(s, b, k) {
       const w = this.world, i = k % N, j = (k / N) | 0;
-      if (this.freeTile(k)) { this.nature.addTree(i, j, w.mount[k] > 0.15 ? 1 : (this.rand() < 0.25 ? 2 : 0), 0.04, this.rand); w.clearDeco(k); sfx('plant', i, j); }
+      if (this.plantTile(k, true)) { this.nature.addTree(i, j, w.mount[k] > 0.15 ? 1 : (this.rand() < 0.25 ? 2 : 0), 0.04, this.rand); w.clearDeco(k); sfx('plant', i, j); }
       this.goHome(s, b, null);
     }
     k_mined(s, b, r) {
@@ -1394,6 +1436,7 @@
         const dep = b.dig; b.dig = null; dep.reserved = false;
         if (dep.amount > 0) { M.take(w, dep); this.produce(b, d.out, 1); }
       }
+      if (b.thin) { b.thin = false; this.produce(b, d.out, 1); }          // brok uit een dunne ader (ader zelf is op)
       b.working = false;
       if (this.outFull(b)) { b.status = this.fullStatus(b, d.out); s.wt = 1; return; }
       const r = d.radius + (b.level - 1) * 0.5;
@@ -1402,7 +1445,11 @@
       if (!dep) {
         const empty = !(M && M.near(w, b.cx, b.cz, d.ore, r));
         b.status = d.ore === 5 ? 'No solid rock in reach' : empty ? 'The ' + VE.ORES[d.ore].name + ' below this mine is used up' : 'Waiting for a free tunnel';
-        if (empty && d.ore !== 5 && !b.emptyTold) { b.emptyTold = true; if (b.owner === this.me) emit('toast', { text: '⛏️ ' + b.def.name + ': the ' + VE.ORES[d.ore].name + ' is used up. Build a new mine above another deposit.' }); }
+        if (empty && d.ore !== 5 && !b.emptyTold) { b.emptyTold = true; if (b.owner === this.me) emit('toast', { text: '⛏️ ' + b.def.name + ': the ' + VE.ORES[d.ore].name + ' is used up. The miner scrapes thin veins now, much slower: a new mine above another deposit is better.' }); }
+        if (empty && d.ore !== 5) {                                       // nooit helemaal droog: langzaam verder (VE.THIN_VEIN)
+          b.status += ': scraping thin veins (slow)'; b.thin = true; b.working = true;
+          s.hidden = true; s.wstate = 'inside'; s.wt = d.time * VE.THIN_VEIN / gm; return;
+        }
         s.wt = 4; return;
       }
       // ondergronds hakken: de mijnwerker blijft binnen, het karretje rijdt
@@ -1502,6 +1549,16 @@
         if (s.wt <= 0) { s.act = null; const f = s.onAct; s.onAct = null; if (f) this.runK(s, f); }
       }
     }
+    /* waarom ligt er niets op de kraam? (uitleg in het paneel) */
+    marketWait(b) {
+      let food = false;
+      for (const r of VE.RES_ORDER) {
+        if (!b.sell[r] || this.avail(r) <= 0) continue;
+        if (this.foodSpare && !this.foodSpare(r, b)) { food = true; continue; }
+        if (this.avail(r) > b.keep) return 'Waiting for carriers';
+      }
+      return food ? 'All food is kept for your settlers: tick other goods to sell' : 'Nothing to sell yet: tick more goods below';
+    }
     updateBuilding(b, dt) {
       const d = b.def;
       for (const a of b.anims) {
@@ -1531,11 +1588,11 @@
       if (d.market) {
         if (!present) { b.status = s ? 'Merchant is on the way' : 'Needs a merchant'; return; }
         let total = 0; for (const r in b.input) total += b.input[r];
-        if (!total) { b.status = 'Waiting for goods to sell'; b.working = false; return; }
+        if (!total) { b.status = this.marketWait(b); b.working = false; return; }
         b.working = true; b.status = 'Trading';
         b.wt -= dt * this.lvlMult(b) * (this.workEff ? this.workEff(b) : 1);
         if (b.wt <= 0) {
-          b.wt = 2.4;
+          b.wt = total > 6 ? 1.4 : 2.4;                                    // volle kraam (overschot): vlotter verkopen
           const keys = VE.RES_ORDER.filter(r => b.input[r] > 0);
           const r = keys[b.sellIdx++ % keys.length];
           b.input[r]--;
@@ -1720,7 +1777,7 @@
       const w = this.world;
       const bl = this.buildings.filter(b => b.alive).map(b => ({
         id: b.id, t: b.type, o: b.owner || undefined, pr: !b.built && b.prio ? b.prio : undefined, i: b.i, j: b.j, l: b.level, b: b.built ? 1 : 0, u: b.used,
-        d: b.built ? {} : Object.assign({}, b.delivered), inp: Object.assign({}, b.input), out: Object.assign({}, b.output), sell: b.sell, keep: b.keep, feed: b.feed === false ? 0 : undefined, rc: b.recipe || undefined,
+        d: b.built ? {} : Object.assign({}, b.delivered), inp: Object.assign({}, b.input), out: Object.assign({}, b.output), sell: b.sell, keep: b.keep, feed: b.feed === false ? 0 : undefined, ov: b.over === false ? 0 : undefined, rc: b.recipe || undefined,
         st: b.store ? Object.assign({}, b.store) : undefined, ac: b.accept ? VE.RES_ORDER.filter(r => b.accept[r]) : undefined,
         up: b.up ? { l: b.up.lvl, c: Object.assign({}, b.up.cost), g: b.up.gold, d: Object.assign({}, b.up.delivered), u: b.up.used } : undefined
       }));
@@ -1784,7 +1841,7 @@
         if (bs.l > 1) { b.level = bs.l; this.makeMesh(b); }
         if (!b.built && bs.pr) { b.prio = bs.pr; this.prioMark(b); }
         if (!b.built) { b.delivered = bs.d || {}; b.used = bs.u || 0; b.mesh.scale.y = 0.03 + 0.97 * (b.total ? b.used / b.total : 0); }
-        b.input = bs.inp || {}; b.output = bs.out || {}; if (bs.sell) b.sell = bs.sell; if (bs.keep !== undefined) b.keep = bs.keep; if (bs.feed === 0) b.feed = false;
+        b.input = bs.inp || {}; b.output = bs.out || {}; if (bs.sell) b.sell = bs.sell; if (bs.keep !== undefined) b.keep = bs.keep; if (bs.feed === 0) b.feed = false; if (bs.ov === 0) b.over = false;
         for (const o of [b.input, b.output]) for (const r in o) if (!VE.RES[r]) delete o[r];   // verdwenen goederen (training gear, 1.14.3)
         if (bs.rc && b.def.recipes && b.def.recipes[bs.rc]) b.recipe = bs.rc;
         if (b.store && bs.st && (sv.v || 1) >= 2) for (const r in bs.st) if (VE.RES[r] && bs.st[r] > 0) b.store[r] = bs.st[r];

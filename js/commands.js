@@ -87,7 +87,7 @@
       check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); if (!o.b.def.depot) return no('Not a Storehouse'); return c.res === '*' || VE.RES[c.res] ? OK : no('Unknown goods'); },
       run(g, c) { g.setAccept(g.bmap[c.buildingId], c.res, c.on); return OK; }
     },
-    /* markt: { buildingId, res?, sell?: bool, keep?: getal, feed?: bool } */
+    /* markt: { buildingId, res?, sell?: bool, keep?: getal, feed?: bool, over?: bool } */
     setMarketTrade: {
       check(g, c) {
         const o = own(g, c); if (!o.b) return no(o.why);
@@ -101,6 +101,7 @@
         if (c.res !== undefined) b.sell[c.res] = c.sell === undefined ? !b.sell[c.res] : !!c.sell;
         if (c.keep !== undefined) b.keep = c.keep | 0;
         if (c.feed !== undefined) b.feed = !!c.feed;
+        if (c.over !== undefined) b.over = !!c.over;
         return OK;
       }
     },
