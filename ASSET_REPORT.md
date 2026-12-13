@@ -10,5 +10,6 @@
   de gevonden beeldfouten zaten in de shaders (paden, water), niet in de modellen.
 - Nieuw bestand: `vendor/three.min.js`, kopie uit Airport Rush. De SHA-512 is gelijk aan die van de officiële r128.
 - `test_cube.glb` is een testbestand.
-- Nog extern: GLTFLoader.js (jsdelivr) en Google Fonts (Cinzel Decorative, Nunito).
+- Sinds v1.20.1 ook lokaal: `vendor/GLTFLoader.js` (three 0.128.0, jsdelivr, 94 KB) en `vendor/fonts/` (Google Fonts: Nunito
+  variabel 600-900, 38 KB; Cinzel Decorative 900, 14 KB; alleen Latijns schrift). Licenties: `vendor/LICENSES.txt`.
 - Bronnen: Blender-scripts in `tools/blender/`, herkomst van de geluiden in `public/sfx/BRONNEN.md`.

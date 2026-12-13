@@ -1,5 +1,10 @@
 # Testrapport v1.20.0 (2026-12-13)
 
+## Aanvulling v1.20.1: modellader en lettertypen lokaal
+- Nieuw: `tests/zonder-internet.spec.js` blokkeert alle andere websites; modellen en beide lettertypen laden (computer en mobiel).
+- Reeksen house, mobiel-ui, game en zonder-internet: 20 geslaagd, 1 mislukt, 5 overgeslagen. De mislukte (game VE-002, mobiel)
+  slaagde daarna 4 van 4 keer alleen gedraaid; deze test is gevoelig voor een volle processor. De volledige suite is niet opnieuw gedraaid.
+
 ## Automatische tests (Playwright)
 | Reeks | Geslaagd | Mislukt | Overgeslagen | Daarna |
 |---|---|---|---|---|

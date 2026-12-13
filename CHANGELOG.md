@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.20.1 (2026-12-13)
+- De modellader (GLTFLoader) en de lettertypen Nunito en Cinzel Decorative staan nu bij het spel zelf (`vendor/`). Het spel
+  haalt niets meer op bij jsdelivr of Google Fonts; de modellen en letters laden ook als die websites niet bereikbaar zijn.
+- Licenties van deze bestanden: `vendor/LICENSES.txt`.
+
 ## v1.20.0 (2026-12-13)
 
 ### Opgelost: het dorp kon voorgoed vastlopen
