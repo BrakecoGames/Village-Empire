@@ -1,5 +1,5 @@
 /* Village Empire — © 2026 Brakeco Games. All rights reserved.
-   Bouwt public/sfx/ uit de CC0-geluiden in "03. Bronmateriaal/Geluiden" (Kenney en Freesound).
+   Bouwt public/sfx/ uit de geluiden (CC0, tenzij anders vermeld) in "03. Bronmateriaal/Geluiden" (Kenney en Freesound).
    Gebruik: node tools/sfx-build.mjs [naam ...]   (ffmpeg en ffprobe moeten in het pad staan; met namen worden
    alleen die geluiden opnieuw gemaakt, de rest van sfx.json blijft staan)
 
@@ -29,7 +29,10 @@ const LIST = {
   coin1: [KR('handleCoins'), {}], coin2: [KR('handleCoins2'), {}],
   chop1: [FS(421929), {}], chop2: [FS(421928), {}], chop3: [FS(583272), {}],
   pick1: [FS(638696), {}], pick2: [FS(760567), {}],
-  hammer1: [FS(138038), { max: 0.45 }],
+  hammer1: [FS(138038), { max: 0.45 }],   // smid op het aambeeld
+  // bouwer: losse klappen uit één opname van snel hameren op hout (CC BY 4.0: naam vermelden, zie CREDITS)
+  nail1: [FS(655916), { start: 0.893, max: 0.28 }], nail2: [FS(655916), { start: 1.493, max: 0.28 }], nail3: [FS(655916), { start: 1.823, max: 0.28 }],
+  nail4: [FS(655916), { start: 2.493, max: 0.28 }], nail5: [FS(655916), { start: 2.833, max: 0.28 }], nail6: [FS(655916), { start: 4.918, max: 0.28 }],
   plant: [FS(213005), { max: 0.7 }], road: [FS(651292), {}], place: [FS(449955), {}],
   creak: [KR('creak1'), {}],
   fall1: [FS(139952), {}], fall2: [FS(494071), { max: 6.5 }],
@@ -104,10 +107,10 @@ fs.writeFileSync(META, JSON.stringify(meta));
 // bronnen
 const fsc = JSON.parse(fs.readFileSync(path.join(SRC, 'freesound', 'bronnen.json'), 'utf8')), byId = {};
 for (const c of fsc) byId[c.id] = c;
-let md = '# Geluidsbronnen\n\nAlle geluiden zijn CC0 1.0 (publiek domein): vrij te gebruiken, ook commercieel, zonder naamsvermelding.\nBewerkt (ingekort, genormaliseerd, mono MP3) met `tools/sfx-build.mjs`.\n\n| Bestand | Bron | Maker |\n|---|---|---|\n';
+let md = '# Geluidsbronnen\n\nAlle geluiden zijn CC0 1.0 (publiek domein): vrij te gebruiken, ook commercieel, zonder naamsvermelding.\nUitzondering: geluiden met **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/) mogen ook commercieel, maar met\nnaamsvermelding. Die staat in het spel onder "How to play" en hieronder bij de maker.\nBewerkt (ingekort, genormaliseerd, mono MP3) met `tools/sfx-build.mjs`.\n\n| Bestand | Bron | Maker |\n|---|---|---|\n';
 for (const [name, [src]] of Object.entries(LIST)) {
   const id = +path.basename(src, '.mp3'), c = byId[id];
-  md += c ? `| ${name}.mp3 | [${c.title.replace(/\|/g, '/')}](${c.url}) | ${c.author} |\n`
+  md += c ? `| ${name}.mp3 | [${c.title.replace(/\|/g, '/')}](${c.url}) | ${c.author}${c.license && c.license.includes('BY') ? ' (' + c.license + ', bewerkt)' : ''} |\n`
     : `| ${name}.mp3 | Kenney ${src.includes('interface') ? 'Interface Sounds' : 'RPG Audio'} (${path.basename(src)}), https://kenney.nl | Kenney |\n`;
 }
 fs.writeFileSync(path.join(OUT, 'BRONNEN.md'), md);

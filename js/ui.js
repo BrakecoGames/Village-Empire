@@ -830,7 +830,8 @@
         '<p>👥 <b>Cottages</b> give room for new settlers. They arrive much faster when you have bread, fish or meat.</p>' +
         '<p>⚖️ <b>Marketplace</b>: choose which goods to sell for gold. Gold buys upgrades and watchtowers.</p>' +
         '<p>📜 Complete the <b>Village Charter</b> to rise in rank and unlock new buildings.</p>' +
-        '<p>🖱️ <b>Left- or right-drag</b> to move the view · <b>middle-drag</b>, Q/E or two fingers (twist) to rotate · two fingers up/down to tilt · scroll or pinch to zoom · click to select or build · Space: game speed</p></div>' +
+        '<p>🖱️ <b>Left- or right-drag</b> to move the view · <b>middle-drag</b>, Q/E or two fingers (twist) to rotate · two fingers up/down to tilt · scroll or pinch to zoom · click to select or build · Space: game speed</p>' +
+        '<p class="credits">Builder\'s hammer: edited from “Hammer Wood Fast” by YevashenPillay (freesound.org/s/655916), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0).</p></div>' +
         '<div class="mbtns"><button class="btn good" data-act="closeModal">Got it</button></div>');
     }
     confirmNew() {

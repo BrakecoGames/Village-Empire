@@ -1661,7 +1661,7 @@
         // wapensmederij: de smid staat voor het aambeeld en slaat op het gloeiende wapen; smelterij: bij de ovenmond
         if (anvil) { s.x = b.cx + g.x; s.z = b.cz + g.z + 0.12; s.rot = Math.PI; }
         else { s.x = b.cx + g.x + 0.05; s.z = b.cz + g.z + 0.15; s.rot = Math.PI + 0.25; }
-        if (Math.floor(s.ap / 0.45) !== s.actTick) { s.actTick = Math.floor(s.ap / 0.45); if (s.actTick % 2 === 0) sfx('hammer', s.x, s.z); }
+        if (Math.floor(s.ap / 0.45) !== s.actTick) { s.actTick = Math.floor(s.ap / 0.45); if (s.actTick % 2 === 0) sfx('smith', s.x, s.z); }
       } else if (s.act === 'hammer') { s.hidden = true; s.act = null; s.x = b.dx; s.z = b.dz; }
     }
     updateIdle(s, dt) {

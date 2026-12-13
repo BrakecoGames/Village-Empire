@@ -1,6 +1,8 @@
 # Geluidsbronnen
 
 Alle geluiden zijn CC0 1.0 (publiek domein): vrij te gebruiken, ook commercieel, zonder naamsvermelding.
+Uitzondering: geluiden met **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/) mogen ook commercieel, maar met
+naamsvermelding. Die staat in het spel onder "How to play" en hieronder bij de maker.
 Bewerkt (ingekort, genormaliseerd, mono MP3) met `tools/sfx-build.mjs`.
 
 | Bestand | Bron | Maker |
@@ -18,6 +20,12 @@ Bewerkt (ingekort, genormaliseerd, mono MP3) met `tools/sfx-build.mjs`.
 | pick1.mp3 | [Pickaxe](https://freesound.org/people/CaptainYulef/sounds/638696/) | CaptainYulef |
 | pick2.mp3 | [Pickaxe3](https://freesound.org/people/NoisyRedFox/sounds/760567/) | NoisyRedFox |
 | hammer1.mp3 | [hamer.wav](https://freesound.org/people/escortmarius/sounds/138038/) | escortmarius |
+| nail1.mp3 | [Hammer Wood Fast.wav](https://freesound.org/people/YevashenPillay/sounds/655916/) | YevashenPillay (CC BY 4.0, bewerkt) |
+| nail2.mp3 | [Hammer Wood Fast.wav](https://freesound.org/people/YevashenPillay/sounds/655916/) | YevashenPillay (CC BY 4.0, bewerkt) |
+| nail3.mp3 | [Hammer Wood Fast.wav](https://freesound.org/people/YevashenPillay/sounds/655916/) | YevashenPillay (CC BY 4.0, bewerkt) |
+| nail4.mp3 | [Hammer Wood Fast.wav](https://freesound.org/people/YevashenPillay/sounds/655916/) | YevashenPillay (CC BY 4.0, bewerkt) |
+| nail5.mp3 | [Hammer Wood Fast.wav](https://freesound.org/people/YevashenPillay/sounds/655916/) | YevashenPillay (CC BY 4.0, bewerkt) |
+| nail6.mp3 | [Hammer Wood Fast.wav](https://freesound.org/people/YevashenPillay/sounds/655916/) | YevashenPillay (CC BY 4.0, bewerkt) |
 | plant.mp3 | [Shovel.wav](https://freesound.org/people/abstraktgeneriert/sounds/213005/) | abstraktgeneriert |
 | road.mp3 | [Digging in wet course sand (1)](https://freesound.org/people/f3bbbo/sounds/651292/) | f3bbbo |
 | place.mp3 | [Wooden Thud (Mono)](https://freesound.org/people/Breviceps/sounds/449955/) | Breviceps |

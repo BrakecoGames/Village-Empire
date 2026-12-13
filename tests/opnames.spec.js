@@ -41,6 +41,9 @@ test.describe('opgenomen geluiden', () => {
     for (const f of fs.readdirSync(dir)) total += fs.statSync(path.join(dir, f)).size;
     for (const n of Object.keys(r.dur)) { expect(md).toContain(n + '.mp3'); expect(r.dur[n]).toBeGreaterThan(0.05); }
     expect(md).toContain('CC0');
+    // hamer van de bouwer: CC BY 4.0, dus de maker staat in de bronnen en in het spel zelf
+    expect(md).toContain('YevashenPillay (CC BY 4.0');
+    expect(await page.evaluate(() => { VE.ui.openHelp(); const t = document.getElementById('modalBox').textContent; VE.ui.closeModal(); return t; })).toContain('YevashenPillay');
     expect(total).toBeLessThan(1.6 * 1024 * 1024);
     for (const [name, k] of Object.entries(r.used)) expect(k, name).toBe(1);
     expect(r.march).toBe(3);

@@ -22,14 +22,14 @@
      de strijdkreet en het grind iets harder, de fanfare blijft het luidst. */
   const REC = {
     click: [['click'], 0.435, 0, 0.02], open: [['open'], 0.099, 0, 0.02], error: [['error'], 0.133, 0, 0], done: [['done'], 0.333, 0, 0], arrive: [['arrive'], 0.133, 0, 0.03],
-    coin: [['coin1', 'coin2'], 0.261], chop: [['chop1', 'chop2', 'chop3'], 0.357], pick: [['pick1', 'pick2'], 0.186], hammer: [['hammer1'], 0.125], plant: [['plant'], 0.261],
+    coin: [['coin1', 'coin2'], 0.261], chop: [['chop1', 'chop2', 'chop3'], 0.357], pick: [['pick1', 'pick2'], 0.186], hammer: [['nail1', 'nail2', 'nail3', 'nail4', 'nail5', 'nail6'], 0.28, 0, 0.04], smith: [['hammer1'], 0.125], plant: [['plant'], 0.261],
     road: [['road'], 0.072], place: [['place'], 0.566], creak: [['creak'], 0.08], thud: [['place'], 0.808, 0, 0.1], demolish: [['demolish1', 'demolish2'], 0.731],
     fanfare: [['fanfare'], 0.486, 0, 0], bow: [['bow'], 0.221], thud2: [['thud2'], 0.171], thwack: [['thwack'], 0.196], clang: [['clang1', 'clang2'], 0.282],
     shieldhit: [['shieldhit'], 0.244], swish: [['swish'], 0.079], thump: [['thump'], 0.387], xbow: [['xbow'], 0.229], gun: [['gun1', 'gun2'], 0.32, 0, 0.06], cannon: [['cannon1', 'cannon2'], 0.8, 0, 0.05], bodyfall: [['bodyfall'], 0.553],
     cry: [['cry1', 'cry2', 'cry3'], 0.169, 0, 0.04], bark: [['bark'], 0.143, 'amb'], grunt: [['grunt1', 'grunt2'], 0.126, 'amb'], yelp: [['yelp'], 0.13, 'amb'], chatter: [['chatter'], 0.081, 'amb']
   };
   const SAW_VOL = 0.5;   // zaagslag (sawStroke): iets zachter dan een bijlslag, het klinkt aan één stuk door (tests/zagerij.spec.js)
-  const NORM = {coin2: 1.16, chop1: 0.84, chop3: 1.56, pick1: 0.81, pick2: 1.31};   // varianten even hard (gemeten)
+  const NORM = {coin2: 1.16, chop1: 0.84, chop3: 1.56, pick1: 0.81, pick2: 1.31, nail3: 1.7, nail4: 1.7, nail6: 1.7};   // varianten even hard (gemeten)
   const SONG = { bird: ['robin1', 'robin2'], tit: ['tit1', 'tit2'], blackbird: ['blackbird'], pigeon: ['pigeon'] };
   const SONG_VOL = {bird: 2.66, tit: 1.1, blackbird: 2.82, pigeon: 3.2};   // even hard als de zelfgemaakte zang (gemeten)
   const CHORUS = ['birds1', 'birds2', 'birds3'], LOOPS = ['wind', 'stream', 'waves'], STEPS = ['step1', 'step2', 'step3'];
@@ -411,7 +411,7 @@
         vol = this.distVol(x, z);
         if (vol < 0.04) return;
       }
-      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, gun: 0.05, cannon: 0.15, cry: 1.6, bodyfall: 0.12, fall: 0.4, bark: 1.5, grunt: 1.2, yelp: 3, chatter: 1.2, hop: 0.8 }[name] || 0.03;
+      const minGap = { bow: 0.08, thud2: 0.06, march: 0.6, chop: 0.07, hammer: 0.06, smith: 0.06, pick: 0.07, coin: 0.09, plant: 0.1, arrive: 0.5, clang: 0.05, swish: 0.05, thump: 0.05, shieldhit: 0.05, xbow: 0.08, gun: 0.05, cannon: 0.15, cry: 1.6, bodyfall: 0.12, fall: 0.4, bark: 1.5, grunt: 1.2, yelp: 3, chatter: 1.2, hop: 0.8 }[name] || 0.03;
       if (this.last[name] && now - this.last[name] < minGap) return;
       this.last[name] = now;
       if (name === 'march' && this.recReady('step1')) { [0, 0.16, 0.32].forEach(d => this.rec(STEPS, 0.157 * vol, now + d)); return; }
@@ -423,7 +423,7 @@
         case 'road': this.burst('bandpass', 900, 0.8, 0.07, 0.18 * vol); break;
         case 'chop': this.burst('bandpass', 1100, 2, 0.06, 0.45 * vol); this.tone('triangle', 230, 120, 0.08, 0.3 * vol); break;
         case 'pick': this.tone('triangle', 1600, 1500, 0.07, 0.18 * vol); this.burst('highpass', 3000, 1, 0.04, 0.2 * vol); break;
-        case 'hammer': this.tone('triangle', 950, 900, 0.05, 0.15 * vol); this.tone('sine', 1420, 1400, 0.04, 0.08 * vol); break;
+        case 'hammer': case 'smith': this.tone('triangle', 950, 900, 0.05, 0.15 * vol); this.tone('sine', 1420, 1400, 0.04, 0.08 * vol); break;
         case 'fall': this.fall(now, vol, o); break;                                                                     // omvallende boom (kraken, zwiepen, klap)
         case 'bark': {                                                // ree of hert schrikt: kort, schor 'bôh', soms twee keer
           const p = o && o.big ? 0.8 : 1, m = Math.random() < 0.4 ? 2 : 1;

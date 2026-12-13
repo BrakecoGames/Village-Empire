@@ -409,3 +409,4 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .short .tab { padding: 4px 8px; font-size: 12px; }
 .short #minimap.mob { top: calc(50px + var(--sat)); }
 .short #toasts { top: calc(50px + var(--sat)); }
+.help .credits { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
