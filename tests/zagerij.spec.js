@@ -22,6 +22,7 @@ async function setup(page) {
     document.querySelectorAll('.toast').forEach(t => t.remove());
     // alleen het zaaggeluid op de effectenbus meten
     A.play = () => {};
+    A.hasLoop = () => false;                      // de losse zaagslagen (reserve); de opname zelf: tests/varkens.spec.js
     const an = A.ctx.createAnalyser(); an.fftSize = 1024; A.sfx.connect(an);
     const R = window.__rec = { frames: [], calls: [], cur: null, an };
     const ss = A.sawStroke.bind(A);
@@ -156,7 +157,7 @@ test.describe('zagerij: zager met handzaag en zaaggeluid', () => {
 
     // 4. volume volgt de camera-afstand: dichtbij > ver ingezoomd > buiten beeld (niets)
     const vols = {};
-    for (const [name, dist, dx] of [['dichtbij', 7, 0], ['ver', 30, 0], ['weg', 14, 40]]) {
+    for (const [name, dist, dx] of [['dichtbij', 7, 0], ['ver', 15, 0], ['hoog', 30, 0], ['weg', 14, 40]]) {
       await look(page, dist, dx);
       await page.waitForTimeout(300);
       // buiten beeld wordt er niet geanimeerd (dus ook geen slagen geteld): dan een vaste tijd en de voortgang van de partij
@@ -167,6 +168,7 @@ test.describe('zagerij: zager met handzaag en zaaggeluid', () => {
     expect(vols.dichtbij.v).toBeGreaterThan(vols.ver.v * 1.5);
     expect(vols.dichtbij.rms).toBeGreaterThan(vols.ver.rms * 1.3);
     expect(vols.ver.v).toBeGreaterThan(0);
+    expect(vols.hoog.v).toBe(0);                               // ver uitgezoomd: helemaal niets (NEARBY.sawmill.far)
     expect(vols.weg.progressed).toBe(true);                    // de zagerij werkt intussen gewoon door
     expect(vols.weg.n).toBe(0);                                // maar buiten beeld en ver weg: geen zaaggeluid
     expect(vols.weg.rms).toBeLessThan(vols.dichtbij.rms * 0.1);

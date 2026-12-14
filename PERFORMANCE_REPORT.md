@@ -1,3 +1,10 @@
+# Prestaties v1.21.0: varkens en zagerijen (2026-12-13)
+
+Meting op de computer: 12 varkensboerderijen (72 varkens) en 8 zagerijen tegelijk.
+- Beeld: ongeveer 0,2 ms per frame voor alle varkens, 3 draw calls in totaal.
+- Simulatie: 11-13 µs per tick voor alle boerderijen samen.
+- Geluid: hooguit 2 varkensgeluiden en 3 zagen tegelijk, hoeveel gebouwen er ook staan.
+
 # Prestaties: v1.19.0 tegen de nieuwe versie (2026-12-13)
 
 Meting: groot dorp (160 bewoners, ~100 gebouwen), RTX 3080, Chromium zonder framelimiet, 400 frames per camerastand.

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.21.0 (2026-12-13)
+- Nieuw: de Pig Farm. Dragers brengen graan, de varkens groeien en krijgen biggen, tot 6 in een hok (7 en 8 na een upgrade).
+  Zonder graan staat alles stil. Elk varken loopt echt rond in het hok en wordt zichtbaar groter.
+- Nieuw: de Butcher maakt van elk varken 3 vlees. Vlees telt mee als voedsel. De slager staat buiten bij zijn hakblok.
+- Nieuwe grondstof 'Pigs' in de balk, de opslag en de handel. Beide gebouwen zijn er vanaf de rang Village.
+- Tegenstanders bouwen en gebruiken beide gebouwen ook.
+- Varkens en zagerij hoor je alleen van dichtbij: geleidelijk zachter en ver weg helemaal stil. Hooguit 2 varkensboerderijen
+  en 3 zagerijen tegelijk.
+- Alle waarden staan bij elkaar: `VE.PIGS` in `js/config.js`, de geluidsafstanden in `NEARBY` in `js/audio.js`.
+
 ## v1.20.2 (2026-12-13)
 - Nieuw hamergeluid bij het bouwen en verbeteren: zes losse klappen op hout uit 'Hammer Wood Fast' van YevashenPillay
   (Freesound, CC BY 4.0). De maker staat onder 'How to play' en in public/sfx/BRONNEN.md; die vermelding is verplicht.

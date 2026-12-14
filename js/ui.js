@@ -571,7 +571,13 @@
         if (d.worker) h += '<div class="ip-row"><b>Worker</b> ' + (b.worker ? (b.worker.mode === 'goWork' ? 'on the way' : 'at work') : '<span class="short">waiting for a free settler' + (g.popOf(g.me) >= g.popCap() ? ': build more Cottages' : '') + '</span>') + '</div>';
         if (d.inp) { const R = g.rcp(b); h += '<div class="ip-row"><b>Input</b>'; for (const r in R.inp) h += '<span class="cost">' + VE.icon(r, 15) + (b.input[r] || 0) + '/' + g.cap(b) + '</span>'; h += '</div>'; }
         const outs = Object.keys(b.output).filter(r => b.output[r] > 0);
-        if (d.out || outs.length) {
+        if (d.pigs) {
+          // varkens in het hok: totaal, biggen, klaar voor de slager, en hoe ver de oudste big is
+          const H = b.pigs || [], young = H.filter(p => p.gr < 1), ready = Math.ceil(b.output.pig || 0), n = g.penCount(b), max = g.penMax(b);
+          h += '<div class="ip-row"><b>Pigs</b><span class="cost">' + VE.icon('pig', 15) + n + '/' + max + '</span><span class="dim">' + young.length + ' growing</span></div>';
+          if (ready) h += '<div class="ip-row"><b>Full-grown</b><span class="cost ok">' + VE.icon('pig', 15) + ready + '</span><span class="dim">ready for the Butcher</span></div>';
+          if (young.length) { const pct = Math.round(100 * Math.max(...young.map(p => p.gr))); h += '<div class="bar"><i style="width:' + pct + '%"></i><span>next pig ' + pct + '%</span></div>'; }
+        } else if (d.out || outs.length) {
           // de limiet geldt per product: toon die van het product dat hij nu maakt
           const mo = g.mainOut(b), mn = mo ? (b.output[mo] || 0) : g.outTotal(b), full = mn >= VE.LOCAL_CAP;
           h += '<div class="ip-row"><b>Stock here</b>'; for (const r of outs) h += '<span class="cost">' + VE.icon(r, 15) + b.output[r] + '</span>'; if (!outs.length) h += '<span class="dim">—</span>';
@@ -823,8 +829,9 @@
         '<p>⭐ <b>Upgrades</b> work the same way: the gold is paid at once, carriers bring the materials, then a builder with a hammer upgrades the building behind scaffolding. It keeps working meanwhile and reaches the next level when the work is done.</p>' +
         '<p>📦 <b>Storage</b>: your starting supplies lie next to the Village Hall and are never refilled. Producers keep at most 6 of their goods; when that is full they stop working. Build <b>Storehouses</b> (60 goods each) and tick which goods each one keeps: carriers then bring them over. Without room, goods stay at the producer.</p>' +
         '<p>🛤️ <b>Paths</b> are not built: they wear in by themselves where settlers walk back and forth a lot. A trampled trail turns into a real path, and settlers walk faster on it. Paths that nobody uses grow over again.</p>' +
-        '<p>🔗 <b>Production chains</b>: trees ➜ logs ➜ planks · wheat ➜ flour ➜ bread · grapes ➜ wine · game ➜ meat · ore + coal ➜ metal bars.</p>' +
+        '<p>🔗 <b>Production chains</b>: trees ➜ logs ➜ planks · wheat ➜ flour ➜ bread · grapes ➜ wine · game ➜ meat · wheat ➜ pigs ➜ meat · ore + coal ➜ metal bars.</p>' +
         '<p>🦌 <b>Hunters</b> sneak up on rabbits, roe, deer and wild boar. They always leave enough animals to breed, so game recovers over time.</p>' +
+        '<p>🐖 <b>Pig Farm</b>: carriers bring grain and the pigs grow and have piglets, up to ' + VE.PIGS.max[0] + ' in a pen. Without grain they stop growing. Full-grown pigs go to the <b>Butcher</b>, who turns each one into ' + VE.PIGS.butcher.meat + ' meat.</p>' +
         '<p>⛏️ <b>Mines</b> can only be built on the mountain, above a deposit of their ore: coal, iron, copper or gold. The ore lies underground: while you place a mine, or with <b>🔍 Survey</b> in the Mining tab, coloured stripes show what lies below explored mountains (grey = nothing found). A <b>Smelter</b> turns ore and coal into bars.</p>' +
         '<p>🛡️ <b>Barracks</b>: choose which soldiers to train and how many. Carriers bring a weapon from the Weaponsmith or a Storehouse. A free settler walks over, practises on dummies, targets or the spear post, and becomes a soldier: your population stays the same. Tap a soldier to select it (double-tap: all of that type, ⚔️: all soldiers, shift-drag or <b>Drag to select</b>: a box), then tap the ground to send them there, or choose <b>Patrol</b>.</p>' +
         '<p>👥 <b>Cottages</b> give room for new settlers. They arrive much faster when you have bread, fish or meat.</p>' +

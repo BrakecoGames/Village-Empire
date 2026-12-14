@@ -19,8 +19,9 @@ import bpy  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 import ve_blender as ve  # noqa: E402
 from ve_parts import *  # noqa: E402,F401,F403
-from ve_parts import LEVEL, gverts, new_obj  # noqa: E402
+from ve_parts import LEVEL, M4, gverts, new_obj  # noqa: E402
 import ve_fish  # noqa: E402
+import ve_pig  # noqa: E402
 
 args = ve.parse_args()
 ve.reset_scene()
@@ -51,6 +52,7 @@ PAL = {
     "Pad": (0x8A5A3A, 0.05), "PadL": (0xA8744A, 0.04), "Practice": (0xC89A5E, 0.05), "Tie2": (0xCDB384, 0.03), "Boss": (0xC9A24A, 0.02),
 }
 PAL.update(ve_fish.FISH_PALETTE)
+PAL.update(ve_pig.PIG_PALETTE)
 setup(seed=7301, extra_palette=PAL)
 STONE = (0.09, 0.05, 0.06)
 NODES = []
@@ -149,6 +151,14 @@ def meat():
     cyl(0.012, 0.012, 0.07, 6, "Bone", pos=(-0.07, -0.0, 0.0), rot=(0, 0, math.pi / 2), center=True)
     blob(0.017, "Bone", (-0.105, 0, 0), sub=1)
     finish("meat")
+
+
+def pig():
+    """varken op 70% grootte, kop naar +x, oorsprong in het midden (stapels, de hand van een drager)"""
+    ve_pig.whole()
+    for o in list(LEVEL):
+        o.matrix_world = M4 @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Scale(0.7, 4) @ Matrix.Translation((0, -0.07, 0)) @ M4.transposed() @ o.matrix_world
+    finish("pig")
 
 
 def lumps(mat, mat2, n=4, r=0.03):
@@ -330,7 +340,7 @@ def gunpowder():
     finish("gunpowder")
 
 
-log(); plank(); stone(); flour(); bread(); fish(); grape(); wine(); meat(); coal()
+log(); plank(); stone(); flour(); bread(); fish(); grape(); wine(); meat(); pig(); coal()
 ore("ironore", "RockI", "VeinI"); ore("copperore", "RockC", "VeinC"); ore("goldore", "RockG", "VeinG")
 bar("ironbar", "BarI"); bar("copperbar", "BarC"); bar("goldbar", "BarG")
 sword(); spear(); battleaxe(); dagger(); bow(); crossbow(); gear(); arquebus(); cannon()

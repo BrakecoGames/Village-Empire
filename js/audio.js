@@ -28,6 +28,14 @@
     shieldhit: [['shieldhit'], 0.244], swish: [['swish'], 0.079], thump: [['thump'], 0.387], xbow: [['xbow'], 0.229], gun: [['gun1', 'gun2'], 0.32, 0, 0.06], cannon: [['cannon1', 'cannon2'], 0.8, 0, 0.05], bodyfall: [['bodyfall'], 0.553],
     cry: [['cry1', 'cry2', 'cry3'], 0.169, 0, 0.04], bark: [['bark'], 0.143, 'amb'], grunt: [['grunt1', 'grunt2'], 0.126, 'amb'], yelp: [['yelp'], 0.13, 'amb'], chatter: [['chatter'], 0.081, 'amb']
   };
+  /* Bedrijven die je alleen van dichtbij hoort. De afstand is die van de camera tot het gebouw (in tegels; helemaal
+     ingezoomd is 6,5, bij de start van een spel 19): binnen `near` op volle sterkte, daarna geleidelijk zachter en
+     voorbij `far` helemaal stil. max = hoeveel gebouwen van die soort je tegelijk hoort (de dichtstbijzijnde).
+     file = lus in public/sfx; staat die niet in sfx.json, dan klinkt de reserve (knorretjes, sawStroke). */
+  const NEARBY = {
+    pigfarm: { file: 'pig_farm', near: 8, far: 20, vol: 0.4, max: 2 },
+    sawmill: { file: 'sawmill_saw', near: 8, far: 20, vol: 0.45, max: 3 }
+  };
   const SAW_VOL = 0.5;   // zaagslag (sawStroke): iets zachter dan een bijlslag, het klinkt aan één stuk door (tests/zagerij.spec.js)
   const NORM = {coin2: 1.16, chop1: 0.84, chop3: 1.56, pick1: 0.81, pick2: 1.31, nail3: 1.7, nail4: 1.7, nail6: 1.7};   // varianten even hard (gemeten)
   const SONG = { bird: ['robin1', 'robin2'], tit: ['tit1', 'tit2'], blackbird: ['blackbird'], pigeon: ['pigeon'] };
@@ -43,7 +51,7 @@
     return 'data:audio/wav;base64,' + btoa(bin);
   }
   const A = VE.audio = {
-    ctx: null, sfxOn: true, sfxVol: 1, hostMute: false, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE, REC, REC_ALL,
+    ctx: null, sfxOn: true, sfxVol: 1, hostMute: false, musicOn: true, musicVol: 0.7, bag: [], lastTrack: -1, cur: null, next: null, trackLog: [], notesPlayed: 0, fileTicks: 0, FILES, BATTLE, REC, REC_ALL, NEARBY, held: new Map(),
     battleOn: false, battleUntil: -1, battleT0: -1e9, battleEnd: -1e9, battleLog: [], peaceFadeEnd: 0, battleFadeEnd: 0, lx: 32, lz: 32, ld: 20, last: {}, started: false,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -105,13 +113,17 @@
       if (this.bufs) return;
       this.bufs = {}; this.recMeta = null; this.recPlayed = 0;
       const c = this.ctx, list = REC_ALL.slice();
-      fetch(url('public/sfx/sfx.json')).then(r => r.ok ? r.json() : null).then(m => { this.recMeta = m; }, () => {});
+      fetch(url('public/sfx/sfx.json')).then(r => r.ok ? r.json() : null).then(m => {
+        this.recMeta = m;
+        // lussen van dichtbij: alleen ophalen als ze er zijn (geen 404 zolang een opname nog ontbreekt)
+        if (m) for (const k in NEARBY) if (m[NEARBY[k].file]) { list.push(NEARBY[k].file); next(); }
+      }, () => {});
       const next = () => {
         const n = list.shift(); if (!n) return;
         fetch(url('public/sfx/' + n + '.mp3'))
           .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
           .then(a => new Promise((ok, no) => c.decodeAudioData(a, ok, no)))
-          .then(b => { this.bufs[n] = b; if (LOOPS.includes(n)) this.startLoop(n); }, () => {})
+          .then(b => { this.bufs[n] = b; if (n === NEARBY.sawmill.file) this.sawPeriod = this.strokePeriod(b); if (LOOPS.includes(n)) this.startLoop(n); }, () => {})
           .then(next);
       };
       for (let k = 0; k < 3; k++) next();
@@ -381,14 +393,60 @@
       const d = Math.hypot(x - this.lx, z - this.lz);
       return VE.clamp(1.15 - d / (this.ld * 0.7 + 4), 0, 1) * VE.clamp(1.4 - this.ld / 40, 0.35, 1);
     },
+    /* volume (0..1) van een bedrijf uit NEARBY op (x, z): zie de uitleg daar */
+    nearVol(kind, x, z) {
+      const K = NEARBY[kind], d = Math.hypot(x - this.lx, z - this.lz, this.ld), t = VE.clamp((K.far - d) / (K.far - K.near), 0, 1);
+      return t * t;
+    },
+    hasLoop(kind) { return this.recReady(NEARBY[kind].file); },
+    /* Lus van gebouw `id` laten klinken met volume vol (0..1) en snelheid rate. Elke frame aanroepen zolang hij moet
+       spelen; blijft de aanroep weg (te ver, werk gestopt, gebouw weg, tabblad verborgen), dan dooft hij vanzelf uit. */
+    holdLoop(kind, id, vol, rate) {
+      if (!this.ctx || !this.sfxOn || !(vol > 0)) return;
+      const c = this.ctx, now = c.currentTime, K = NEARBY[kind], key = kind + id, buf = this.bufs && this.bufs[K.file];
+      let v = this.held.get(key);
+      if (!v) { v = { kind: kind, id: id, g: c.createGain(), src: null, next: now + Math.random() * 1.5 }; v.g.gain.value = 0; v.g.connect(this.sfx); this.held.set(key, v); }
+      if (buf && !v.src) {
+        v.src = c.createBufferSource(); v.src.buffer = buf; v.src.loop = true; v.off = Math.random() * buf.duration;   // elk gebouw begint ergens anders
+        v.src.connect(v.g); v.src.start(now, v.off);
+      }
+      v.until = now + 1;       // ruim: bij een trage frame mag de lus niet haperen
+      if (now >= (v.setAt || 0)) {                                              // niet elke frame een nieuwe opdracht aan de mixer
+        v.setAt = now + 0.1; v.vol = vol; v.g.gain.setTargetAtTime(vol * K.vol, now, 0.15);
+        if (v.src && rate) { v.rate = rate; v.src.playbackRate.setTargetAtTime(rate, now, 0.2); }
+      }
+      if (!v.src && kind === 'pigfarm' && now > v.next) {                       // reserve: losse knorretjes
+        const d = this.rec(['grunt1', 'grunt2'], 0.5, now, v.g, 0.14) || this.gruntSynth(v.g); v.next = now + d + 1 + Math.random() * 4;
+      }
+    },
+    gruntSynth(dest) { const t = this.ctx.currentTime; this.tone('sawtooth', 120, 82, 0.16, 0.12, t, dest, 0.02); this.tone('sawtooth', 135, 90, 0.2, 0.1, t + 0.24, dest, 0.02); return 0.5; },
+    heldTick(now) {
+      for (const [k, v] of this.held) {
+        if (now < v.until) continue;
+        v.g.gain.cancelScheduledValues(now); v.g.gain.setTargetAtTime(0, now, 0.1);
+        if (v.src) try { v.src.stop(now + 0.7); } catch (e) { /* al gestopt */ }
+        setTimeout(() => v.g.disconnect(), 900); this.held.delete(k);
+      }
+    },
+    /* tijd tussen twee zaagslagen in een opname (s), uit het ritme van de geluidssterkte; 0 = geen duidelijk ritme.
+       Zo kan de opname even snel zagen als de zager in beeld (js/sawmill-fx.js). */
+    strokePeriod(buf) {
+      const d = buf.getChannelData(0), W = Math.floor(buf.sampleRate / 50), n = Math.min(600, Math.floor(d.length / W)), e = new Float32Array(n);
+      let m = 0; for (let i = 0; i < n; i++) { let s = 0; for (let j = i * W; j < (i + 1) * W; j += 4) s += d[j] * d[j]; e[i] = Math.sqrt(s); m += e[i] / n; }
+      for (let i = 0; i < n; i++) e[i] -= m;
+      const ac = L => { let s = 0; for (let i = 0; i + L < n; i++) s += e[i] * e[i + L]; return s / (n - L); };
+      const z = ac(0); let best = 0, at = 0;
+      for (let L = 18; L <= 75 && L < n / 3; L++) { const v = ac(L); if (v > best * 1.05 && v >= ac(L - 1) && v >= ac(L + 1)) { best = v; at = L; } }   // 0,36..1,5 s
+      return z > 0 && best / z > 0.25 ? at / 50 : 0;
+    },
     /* Eén halve zaagslag van een handzaag (js/sawmill-fx.js), procedureel: ruis door een bandfilter dat met het
        blad meeschuift, geraspt door de tanden (snelle amplitudemodulatie) en met een boogvormige envelop. De duw
        (push) bijt harder en scherper dan de trek. dur = duur van de halve slag (s). Via de effectenbus, dus het
        volume en 'geluid uit' gelden ook hier. 6 nodes, die vanzelf stoppen. Geeft het volume (0 = niet gespeeld). */
     sawStroke(x, z, dur, push) {
       if (!this.ctx || !this.sfxOn || !this.noiseBuf) return 0;
-      const vol = x === undefined ? 1 : this.distVol(x, z);
-      if (vol < 0.04) return 0;
+      const vol = x === undefined ? 1 : this.nearVol('sawmill', x, z);
+      if (vol < 0.02) return 0;
       const c = this.ctx, t = c.currentTime, d = VE.clamp(dur || 0.3, 0.07, 0.7), v = SAW_VOL * (push ? 1 : 0.62) * vol, f = push ? 1 : 0.8;
       const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
       const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.3;
@@ -598,6 +656,7 @@
       const c = this.ctx; if (!c || c.state !== 'running') return;
       if (VE.music) this.musicTick();
       const now = c.currentTime;
+      this.heldTick(now);        // varkens en zagen: uitdoven wat niet meer klinkt
       this.waterTick(now);       // water alleen heel dichtbij
       this.birdTick(now);        // vogelzang per soort
       this.animalTick(now);      // reeën, zwijnen, vos, eekhoorn, konijn in de buurt

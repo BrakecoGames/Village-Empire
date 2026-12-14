@@ -1,3 +1,17 @@
+# PROGRESS: Pig Farm, Butcher en geluid van varkens en zagerij, v1.21.0 (2026-12-13)
+
+Status: gebouwd en getest (TEST_REPORT.md). Niet geüpload. Herstelpunt: tag `herstelpunt-varkens` (v1.20.2).
+1. [x] Simulatie: `VE.PIGS` (alle waarden) en de gebouwen in `js/config.js`, `updatePigs` in `js/sim.js`.
+2. [x] Modellen: `tools/blender/models/{pigs,pigfarm,butcher,items}.py`, varkensonderdelen in `tools/blender/lib/ve_pig.py`.
+3. [x] Varkens in het hok, varkenshoeder, slager: `js/pigfarm-fx.js` (alleen beeld en geluid).
+4. [x] Geluid van dichtbij: `NEARBY` bovenin `js/audio.js` (afstanden, volume, aantal tegelijk).
+5. [x] AI: `js/ai/planner.js`. Uitleg, paneel, icoon: `js/ui.js`, `js/util.js`.
+6. [x] Tests: `tests/varkens.spec.js` (keten, geen graan, opslaan, geluid, drukte, AI).
+7. [ ] **De twee opnames ontbreken nog.** Zet `pig_farm.wav` en `sawmill_saw.wav` in `assets/sounds/` en draai
+   `node tools/sfx-build.mjs pig_farm sawmill_saw`; het spel gebruikt ze dan vanzelf. Tot die tijd: losse knorretjes
+   (grunt1/2) en het bestaande zaaggeluid, met dezelfde afstandsregels. De hele weg is getest met zelfgemaakte ruis.
+   Bronnen: freesound.org/people/tompallant/sounds/257858 en freesound.org/people/Pagey1969/sounds/566037 (beide CC0).
+
 # PROGRESS: grote audit en verbeterronde, v1.20.0 (2026-12-13)
 
 Status: klaar en geüpload op 2026-12-13. Volgende stap: zie TODO.md.

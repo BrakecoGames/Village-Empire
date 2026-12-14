@@ -1,3 +1,23 @@
+# Testrapport v1.21.0: Pig Farm, Butcher en geluid (2026-12-14)
+
+| Reeks (hele suite) | Geslaagd | Mislukt | Overgeslagen |
+|---|---|---|---|
+| Computer | 225 | 5 | 5 |
+| Mobiel, aanraakscherm | 166 | 2 | 67 (vooral alleen voor computer bedoeld) |
+
+De mislukte tests:
+- varkens, hele keten (computer en mobiel): fout in de test. Graan dat een drager al in handen had werd nog bezorgd, waardoor
+  de varkens nog even groeiden. De test wacht dat nu af. Ook ging hij uit van ruim land: met maar 2 akkers (13 graan) komen er
+  5 varkens, met ruim land (70 graan) ongeveer 25.
+- paden (computer): fout in de test; "Entrance is blocked" gaat over water, rots of een gebouw voor de deur, niet over een pad.
+- doorspelen/platform (2x) en kazerne (8x) slaagden daarna bij elke herhaling; spel niet gewijzigd.
+- varkens, geluid (geslaagd in de hele suite, bij herhaling soms mislukt): fout in de test. Een varken dat op een drager wacht staat
+  nog in het hok en hoort dus te klinken; en bij een beeldpauze van meer dan 1 s dooft het geluid kort uit. Daarna 12 van 12 geslaagd.
+- tests/tmp/wdump (computer en mobiel): oud kladbestand buiten git, hoort niet bij de suite.
+
+Na de hele suite zijn alleen testbestanden gewijzigd, geen spelcode. De hele suite is daarna niet opnieuw gedraaid.
+Niet getest: echte telefoon, Firefox, echte CrazyGames/Poki-pagina, de echte varkens- en zaagopname (bestanden ontbreken).
+
 # Testrapport v1.20.0 (2026-12-13)
 
 ## Aanvulling v1.20.1: modellader en lettertypen lokaal

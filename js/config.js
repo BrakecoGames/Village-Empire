@@ -21,6 +21,19 @@
   /* Een uitgeputte mijn (steenkool, ijzer, koper, goud) levert nog een beetje uit dunne adertjes: zoveel keer trager.
      Zo blijft elke opdracht haalbaar, ook als alle aders binnen je grenzen op zijn. */
   VE.THIN_VEIN = 4;
+  /* Varkens en slager (js/sim.js updatePigs, beeld js/pigfarm-fx.js): alle balanswaarden bij elkaar.
+     Tijden in seconden bij een werkplaats van level 1 zonder upgrades; level, Master Craft en tevreden werkers maken
+     het sneller. Keten: 2 graan → 1 varken → 3 vlees. Ter vergelijking: 2 graan → 2 meel → 4 brood. */
+  VE.PIGS = {
+    cost: { plank: 6, stone: 3 },        // bouwkosten Pig Farm (bouwtijd = 1,1 s per stuk materiaal, net als elk gebouw)
+    max: [6, 7, 8],                      // meeste varkens in het hok per level (met de varkens die op een drager wachten)
+    start: 2,                            // jonge, volgroeide varkens waarmee een nieuwe boerderij begint
+    breeders: 2,                         // zoveel volgroeide varkens blijven altijd om mee te fokken
+    breed: 24,                           // elke zoveel seconden een nieuwe big (met graan en plek in het hok)
+    grow: 90,                            // van big tot volgroeid varken
+    grain: 2,                            // graan dat één varken opeet tot het volgroeid is
+    butcher: { cost: { plank: 4, stone: 4 }, time: 12, meat: 3 }   // Butcher: 1 varken → zoveel vlees per `time`
+  };
   VE.RES = {
     log: { name: 'Logs', price: 1 },
     stone: { name: 'Stone', price: 2 },
@@ -32,7 +45,8 @@
     grape: { name: 'Grapes', price: 3 },
     wine: { name: 'Wine', price: 15 },
     // jacht, mijnbouw en metaal. rank: vanaf die rang staat het goed in de grondstoffenbalk (eerder alleen als je het al hebt)
-    meat: { name: 'Meat', price: 6, rank: 1, tip: 'Game from the hunter. Feeds newcomers, just like bread and fish.' },
+    meat: { name: 'Meat', price: 6, rank: 1, tip: 'Game from the hunter, or pork from the butcher. Feeds your settlers, just like bread and fish.' },
+    pig: { name: 'Pigs', price: 10, rank: 1, tip: 'Full-grown pigs from the Pig Farm. The Butcher turns each pig into meat.' },
     coal: { name: 'Coal', price: 4, rank: 2, tip: 'Mined from deposits deep below the mountains. Fuel for the smelter.' },
     ironore: { name: 'Iron Ore', price: 4, rank: 2, tip: 'Rust-red rock from an iron mine. Smelted into iron bars.' },
     copperore: { name: 'Copper Ore', price: 5, rank: 2, tip: 'Green-flecked rock from a copper mine. Smelted into copper bars.' },
@@ -56,7 +70,7 @@
     gunpowder: { name: 'Gunpowder', price: 12, rank: 3, tip: 'Black powder in small kegs from the Gunpowder Workshop. The Weapon Smith needs it for arquebuses and cannons.' }
   };
   VE.RES_ORDER = ['log', 'stone', 'plank', 'grain', 'flour', 'bread', 'fish', 'grape', 'wine',
-    'meat', 'coal', 'ironore', 'copperore', 'goldore', 'ironbar', 'copperbar', 'goldbar',
+    'meat', 'pig', 'coal', 'ironore', 'copperore', 'goldore', 'ironbar', 'copperbar', 'goldbar',
     'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'sulfur', 'gunpowder'];
   VE.WEAPONS = ['sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon'];
   /* voedsel waarmee nieuwe bewoners sneller komen (in deze volgorde gebruikt) */
@@ -155,7 +169,7 @@
     miller: [0xf2efe6, 0xdedad0], baker: [0xf6e2c0, 0xffffff], fisher: [0x3f7fbf, 0x2c4f73],
     vintner: [0x7b3f8f, 0x5a7a2a], merchant: [0xc0392b, 0x2a2a2a], innkeeper: [0x9c4a2b, 0x6b2d1a],
     sawyer: [0xa0703f, 0x5a3a20], guard: [0x4a6fa5, 0x9aa5b1],
-    hunter: [0x4f6b2f, 0x3d5a22], miner: [0x6b5a4a, 0xe0b040], smelter: [0x5a4a42, 0x8a3a2a], blacksmith: [0x4a4a52, 0x2a2a2e],
+    hunter: [0x4f6b2f, 0x3d5a22], swineherd: [0xb5705e, 0x8a6a3a], butcher: [0xf2ece0, 0xb03a30], miner: [0x6b5a4a, 0xe0b040], smelter: [0x5a4a42, 0x8a3a2a], blacksmith: [0x4a4a52, 0x2a2a2e],
     recruit: [0x9a8a6a, 0x6a5a3a]
   };
 
@@ -200,6 +214,11 @@
     // jacht: de jager zoekt wild binnen bereik (js/wildlife.js) en brengt vlees thuis
     hunter: { name: "Hunter's Lodge", icon: '🦌', cat: 'food', rank: 1, cost: { plank: 4, stone: 1 }, worker: 'hunter', gather: 'hunt', radius: 8, out: 'meat', time: 3.6, tool: 'net',
       desc: 'A hunter sneaks up on rabbits, roe, deer and wild boar and brings home meat. Build it near woods and meadows full of game.' },
+    // varkens: 2 graan per varken (updatePigs in js/sim.js); de slager maakt er vlees van
+    pigfarm: { name: 'Pig Farm', icon: '🐖', cat: 'food', rank: 1, size: 2, cost: VE.PIGS.cost, worker: 'swineherd', pigs: true, inp: { grain: VE.PIGS.grain }, out: { pig: 1 }, time: VE.PIGS.breed,
+      desc: 'Breeds pigs in a fenced pen. Pigs need grain: without it they do not grow and no piglets are born. Full-grown pigs go to the Butcher.' },
+    butcher: { name: 'Butcher', icon: '🥩', cat: 'food', rank: 1, cost: VE.PIGS.butcher.cost, worker: 'butcher', inp: { pig: 1 }, out: { meat: VE.PIGS.butcher.meat }, time: VE.PIGS.butcher.time, smoke: true,
+      desc: 'Turns pigs from the Pig Farm into meat (1 pig → ' + VE.PIGS.butcher.meat + ' meat). Meat is food for your settlers.' },
     // mijnen: alleen op een vrije bergtegel met de juiste ertsader binnen bereik (mountain: echte bouwregel in canPlace)
     // steenmijn: hakt bouwsteen uit het gesteente van de berg zelf (geen ader nodig, raakt nooit op). Kost geen steen,
     // zodat je hem altijd kunt bouwen, ook als de rotsblokken op zijn.
@@ -252,7 +271,7 @@
       { id: 'h7', text: 'Build 2 Cottages', type: 'build', b: 'house', n: 2, reward: R(10, { bread: 6 }) },
       { id: 'h8', text: 'Build a Storehouse', type: 'build', b: 'warehouse', n: 1, reward: R(15) }
     ] },
-    { name: 'Village', unlock: ['farm', 'windmill', 'bakery', 'fisher', 'hunter', 'market', 'tower', 'stonemine'], quests: [
+    { name: 'Village', unlock: ['farm', 'windmill', 'bakery', 'fisher', 'hunter', 'pigfarm', 'butcher', 'market', 'tower', 'stonemine'], quests: [
       { id: 'v1', text: 'Build a Grain Farm', type: 'build', b: 'farm', n: 1, reward: R(20) },
       { id: 'v2', text: 'Mill 10 flour', type: 'produce', res: 'flour', n: 10, reward: R(30) },
       { id: 'v3', text: 'Bake 16 bread', type: 'produce', res: 'bread', n: 16, reward: R(40) },

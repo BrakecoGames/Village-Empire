@@ -9,6 +9,8 @@
 - Nieuwe Blender-modellen in deze ronde: geen. De gebouwen, dieren en bewoners zijn op vijf camerastanden bekeken;
   de gevonden beeldfouten zaten in de shaders (paden, water), niet in de modellen.
 - Nieuw bestand: `vendor/three.min.js`, kopie uit Airport Rush. De SHA-512 is gelijk aan die van de officiële r128.
+- v1.21.0: nieuwe Blender-modellen `pigfarm.glb` (1,2 MB, 3 levels), `butcher.glb` (0,7 MB, 3 levels) en `pigs.glb` (23 KB; losse
+  romp, kop en poot), en een varken in `items.glb`. De aantallen in de tabel zijn van vóór v1.21.0.
 - `test_cube.glb` is een testbestand.
 - Sinds v1.20.1 ook lokaal: `vendor/GLTFLoader.js` (three 0.128.0, jsdelivr, 94 KB) en `vendor/fonts/` (Google Fonts: Nunito
   variabel 600-900, 38 KB; Cinzel Decorative 900, 14 KB; alleen Latijns schrift). Licenties: `vendor/LICENSES.txt`.

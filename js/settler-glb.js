@@ -57,10 +57,10 @@
   const HAT = {
     carrier: 'hat_straw', builder: 'hat_hood', woodcutter: 'hat_beanie', forester: 'hat_feather', mason: 'hat_helmet',
     farmer: 'hat_wide', miller: 'hat_floppy', baker: 'hat_toque', fisher: 'hat_souwester', vintner: 'hat_beret',
-    merchant: 'hat_bycocket', innkeeper: 'hat_bandana', sawyer: 'hat_flatcap', guard: 'hat_kettle', hunter: 'hat_feather', miner: 'hat_helmet', smelter: 'hat_bandana', blacksmith: 'hat_bandana',
+    merchant: 'hat_bycocket', innkeeper: 'hat_bandana', sawyer: 'hat_flatcap', guard: 'hat_kettle', hunter: 'hat_feather', swineherd: 'hat_straw', butcher: 'hat_flatcap', miner: 'hat_helmet', smelter: 'hat_bandana', blacksmith: 'hat_bandana',
     recruit: 'hat_beanie', soldier: 'hat_kettle'
   };
-  const APRON = new Set(['baker', 'miller', 'innkeeper', 'sawyer', 'smelter', 'blacksmith']);
+  const APRON = new Set(['baker', 'butcher', 'miller', 'innkeeper', 'sawyer', 'smelter', 'blacksmith']);
   /* Easter eggs: ~13% van de bewoners krijgt er één (vast per bewoner en beroep).
      part: extra deel; hat/beard: vervangt hoed/baard; fx: speciaal effect. roles: alleen voor die beroepen. */
   const EGGS = [
@@ -235,7 +235,7 @@
         this.part[k] = { mesh: mk(A.parts[k].geo, pairs ? cap * 2 : cap, SHADOW.test(k)), node: A.parts[k].node, n: 0 };
       }
       this.tools = {};
-      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net', 'saw']) this.tools[t] = { mesh: mk(VE.toolGeo(t), 100, true), n: 0 };
+      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net', 'saw', 'cleaver']) this.tools[t] = { mesh: mk(VE.toolGeo(t), 100, true), n: 0 };
       this.items = {};
       for (const r of VE.RES_ORDER) this.items[r] = { mesh: mk(VE.itemGeo(r), 140, true), n: 0 };
       // vis in de hand of bij dragers: vier soorten (0 = karper = items.fish)

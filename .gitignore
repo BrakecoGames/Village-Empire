@@ -5,3 +5,5 @@ tests/screenshots/
 __pycache__/
 *.pyc
 Grass and trees system.zip
+# originelen van geluiden: blijven op de pc, het spel gebruikt public/sfx/*.mp3 (tools/sfx-build.mjs)
+assets/sounds/*.wav

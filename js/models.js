@@ -284,6 +284,27 @@
     crate(m, 0.32, -0.25, 0, 0.09);
     if (lvl >= 2) m.ball(0.04, 0xd08b3e, { x: 0.32, y: 0.11, z: -0.25, sx: 1.5, sy: 0.7 });
   };
+  B.pigfarm = function (m) {
+    foundation(m, 1.86, 1.84);
+    house(m, { w: 1.42, d: 0.5, h: 0.32, wall: 0xa8402c, roof: C.roofR, rh: 0.3, x: -0.04, z: -0.55 });
+    door(m, 0.5, -0.295, 0.13, 0.2);
+    m.box(0.24, 0.17, 0.02, 0x1c1410, { x: -0.3, y: 0.05, z: -0.3 });
+    const post = (x, z) => m.box(0.03, 0.17, 0.03, C.wood, { x: x, y: 0.04, z: z });
+    for (let i = 0; i <= 6; i++) post(-0.86 + i * 0.2, 0.86);
+    for (let i = 0; i < 5; i++) { post(-0.86, -0.2 + i * 0.22); post(0.34, -0.2 + i * 0.22); }
+    for (const y of [0.09, 0.155]) { m.box(1.2, 0.016, 0.016, C.woodL, { x: -0.26, y: y, z: 0.86 }); for (const x of [-0.86, 0.34]) m.box(0.016, 0.016, 1.1, C.woodL, { x: x, y: y, z: 0.31 }); }
+    m.box(0.08, 0.05, 0.36, C.wood, { x: 0.25, y: 0.04, z: 0.5 });
+  };
+  B.butcher = function (m, lvl, ex) {
+    foundation(m, 0.84, 0.8);
+    house(m, { w: 0.54, d: 0.34, h: 0.36, wall: C.cream, roof: C.roofR, rh: 0.3, x: -0.04, z: -0.16 });
+    door(m, -0.02, 0.015, 0.115, 0.19);
+    windowAt(m, -0.2, 0.2, 0.015, 'z', true);
+    chimney(m, -0.2, -0.25, 0.4, 0.42); ex.chimneys.push([-0.2, 0.86, -0.25]);
+    for (let i = 0; i < 6; i++) m.box(0.036, 0.014, 0.13, i % 2 ? 0xd8402f : 0xf4ecd8, { x: 0.06 + i * 0.036, y: 0.3, z: 0.07, rx: 0.4 });
+    m.cyl(0.06, 0.066, 0.11, 10, C.wood, { x: 0.33, y: 0.04, z: 0.14 });
+    m.ball(0.026, 0xc8553f, { x: 0.33, y: 0.165, z: 0.14, sy: 0.6 });
+  };
   B.fisher = function (m, lvl, ex) {
     for (const sx of [-0.2, 0.2]) for (const sz of [-0.18, 0.12]) m.box(0.035, 0.2, 0.035, C.woodD, { x: sx - 0.05, y: -0.1, z: sz });
     m.box(0.56, 0.035, 0.46, C.wood, { x: -0.05, y: 0.06, z: -0.03 });
@@ -599,13 +620,13 @@
     woodcutter: [-0.24, 0.06, 0.34], quarry: [0.26, 0.06, 0.27], sawmill: [-0.15, 0.06, 0.34],
     farm: [0.3, 0.06, 0.27], windmill: [0.3, 0.06, 0.27], bakery: [-0.03, 0.06, 0.34],
     fisher: [0.14, 0.095, 0.1], vineyard: [-0.04, 0.06, 0.33], winery: [0.07, 0.06, 0.34],
-    hunter: [0.3, 0.06, 0.3], coalmine: [0.3, 0.06, 0.34], ironmine: [0.3, 0.06, 0.34], coppermine: [0.3, 0.06, 0.34],
+    hunter: [0.3, 0.06, 0.3], butcher: [0.16, 0.06, 0.33], coalmine: [0.3, 0.06, 0.34], ironmine: [0.3, 0.06, 0.34], coppermine: [0.3, 0.06, 0.34],
     goldmine: [0.3, 0.06, 0.34], stonemine: [0.3, 0.06, 0.34], sulfurmine: [0.3, 0.06, 0.34], powdermill: [-0.05, 0.06, 0.36], smelter: [-0.1, 0.06, 0.34], weaponsmith: [0.22, 0.06, 0.4]
   };
   /* Stapels aangeleverde grondstoffen (b.input), op volgorde van VE.RES_ORDER. Blender-markers 'in0', 'in1' …
      gaan voor; dit is de reserve. */
   VE.IN_SPOT = {
-    sawmill: [[0.3, 0.06, 0.36]], windmill: [[-0.3, 0.06, 0.34]], bakery: [[-0.33, 0.06, 0.36]],
+    sawmill: [[0.3, 0.06, 0.36]], windmill: [[-0.3, 0.06, 0.34]], bakery: [[-0.33, 0.06, 0.36]], pigfarm: [[0.72, 0.06, 0.28]], butcher: [[-0.27, 0.06, 0.25]],
     winery: [[-0.3, 0.06, 0.36]], tavern: [[-0.32, 0.06, 0.38], [0.06, 0.06, 0.4]],
     smelter: [[0.17, 0.06, 0.37], [0.37, 0.06, 0.37], [-0.36, 0.06, 0.38]],
     weaponsmith: [[-0.42, 0.06, 0.1], [-0.42, 0.06, 0.34]],
@@ -924,6 +945,9 @@
       m.box(0.004, 0.15, 0.03, 0xa9afb6, { y: 0.015, z: 0.02, j: 0.02 });
       m.box(0.005, 0.15, 0.006, 0x6e747b, { y: 0.015, z: 0.036, j: 0 });
     }
+    else if (kind === 'cleaver') {   // slagersmes: kort heft, breed blad in het slagvlak (y/z), net als de hamer
+      m.box(0.016, 0.06, 0.016, 0x7a4a28, { y: -0.02, j: 0.04 }); m.box(0.005, 0.075, 0.05, 0xc4cbd2, { y: 0.04, z: 0.014, j: 0.02 });
+    }
     else if (kind === 'rod') { m.box(0.01, 0.4, 0.01, 0x9c7a50, { y: -0.03 }); m.box(0.003, 0.25, 0.003, 0xeeeeee, { x: 0.0, y: 0.12, z: 0.03, rx: 0.3 }); }
     return m.build();
   };
@@ -943,6 +967,8 @@
       // vlees: een ham in een doek gebonden (vriendelijk, geen bloed)
       case 'meat': m.ball(0.05, 0xc8553f, { sx: 1.25, sy: 0.85, z: 0.01 }, 1); m.ball(0.03, 0xf2b8a0, { x: 0.035, y: 0.025, z: 0.01, sx: 1.2, sy: 0.5 }, 1);
         m.cyl(0.012, 0.012, 0.07, 6, 0xf3ead6, { x: -0.07, y: -0.035, rz: PI / 2 }); m.ball(0.017, 0xf3ead6, { x: -0.105, y: 0.0 }); break;
+      case 'pig': m.ball(0.045, 0xf0a79c, { sx: 1.4, sy: 0.8, sz: 0.8 }, 1); m.ball(0.03, 0xf0a79c, { x: 0.062, y: 0.008 }, 1); m.cyl(0.013, 0.015, 0.02, 7, 0xe8877f, { x: 0.085, rz: -PI / 2 });
+        for (const a of [-1, 1]) for (const c of [-1, 1]) m.cyl(0.009, 0.008, 0.04, 5, 0xde8a80, { x: a * 0.035, y: -0.05, z: c * 0.018 }); break;
       case 'coal': for (let i = 0; i < 4; i++) m.add(new THREE.DodecahedronGeometry(0.03 + (i % 2) * 0.008, 0), i % 2 ? 0x2b2b30 : 0x3a3a40, { x: (i % 2 - 0.5) * 0.05, y: Math.floor(i / 2) * 0.03 - 0.01, z: (i - 1.5) * 0.012, j: 0.08 }); break;
       case 'ironore': case 'copperore': case 'goldore': {
         const base = res === 'goldore' ? 0x8f8a82 : res === 'copperore' ? 0x8a6a50 : 0x6e5a4c;

@@ -1634,6 +1634,7 @@
       // werker weg (onderweg, aan het eten): de lopende partij wacht en gaat verder als hij terug is (niets kwijt)
       if (!present) { b.status = s ? (s.meal || s.wstate === 'eat' ? 'Worker is having a meal' : 'Worker is on the way') : 'Needs a worker'; return; }
       if (this.tooHungry && this.tooHungry(s)) { b.status = 'Too hungry to work: needs food'; return; }
+      if (d.pigs) { this.updatePigs(b, dt); return; }
       if (d.recipes) this.smithAtOven(b, s, dt);
       const R = this.rcp(b);
       if (!b.working) {
@@ -1651,6 +1652,30 @@
           if (RB.outGold) this.earn(Math.round(RB.outGold * this.tradeMult()), b.cx, b.y + 1.1, b.cz);
         }
       }
+    }
+    /* Varkensboerderij (waarden: VE.PIGS). b.pigs = [{ n: volgnummer, gr: groei 0..1 }] in volgorde van leeftijd,
+       b.fodder = graan in de trog (deel van een stuk), b.breedT = seconden sinds de laatste big.
+       Volgroeide varkens boven het fokpaar gaan naar b.output.pig: ze blijven in het hok staan (en tellen mee voor
+       het maximum) tot een drager ze ophaalt. Zonder graan in de trog staat alles stil. */
+    penMax(b) { return VE.PIGS.max[b.level - 1] || VE.PIGS.max[0]; }
+    penCount(b) { return (b.pigs ? b.pigs.length : 0) + Math.ceil(b.output.pig || 0); }
+    updatePigs(b, dt) {
+      const P = VE.PIGS;
+      if (!b.pigs) { b.pigs = []; b.pigN = 0; b.fodder = 0; b.breedT = 0; for (let i = 0; i < P.start; i++) b.pigs.push({ n: ++b.pigN, gr: 1 }); }
+      const H = b.pigs, max = this.penMax(b);
+      let adults = 0; for (const p of H) if (p.gr >= 1) adults++;
+      if (adults > P.breeders) { H.splice(H.findIndex(p => p.gr >= 1), 1); adults--; this.produce(b, 'pig', 1); }   // de oudste is klaar voor de slager
+      const growing = H.length - adults, room = this.penCount(b) < max;
+      if (!growing && !room) { b.working = false; b.status = 'Pen is full (' + this.penCount(b) + '/' + max + '): pigs are waiting for a Butcher'; return; }
+      if (b.fodder <= 0) {
+        if ((b.input.grain || 0) < 1) { b.working = false; b.status = 'Waiting for grain: hungry pigs do not grow'; return; }
+        b.input.grain--; b.fodder += 1;
+      }
+      b.working = true; b.status = (growing ? 'Raising pigs' : 'Breeding pigs') + ' (' + this.penCount(b) + '/' + max + ' in the pen)';
+      const t = dt * this.craftMult(b);
+      for (const p of H) if (p.gr < 1) p.gr = Math.min(1, p.gr + t / P.grow);
+      b.fodder -= growing * t / P.grow * P.grain;
+      if (room && adults >= 2) { b.breedT += t; if (b.breedT >= P.breed) { b.breedT = 0; H.push({ n: ++b.pigN, gr: 0 }); } }
     }
     /* smelterij: tijdens het smelten staat de smelter buiten bij de ovenmond (hamer, vonken); daarna weer binnen */
     smithAtOven(b, s, dt) {
@@ -1808,6 +1833,7 @@
         id: b.id, t: b.type, o: b.owner || undefined, pr: !b.built && b.prio ? b.prio : undefined, i: b.i, j: b.j, l: b.level, b: b.built ? 1 : 0, u: b.used,
         d: b.built ? {} : Object.assign({}, b.delivered), inp: Object.assign({}, b.input), out: Object.assign({}, b.output), sell: b.sell, keep: b.keep, feed: b.feed === false ? 0 : undefined, ov: b.over === false ? 0 : undefined, rc: b.recipe || undefined,
         st: b.store ? Object.assign({}, b.store) : undefined, ac: b.accept ? VE.RES_ORDER.filter(r => b.accept[r]) : undefined,
+        pg: b.pigs ? [b.pigs.map(p => [p.n, Math.round(p.gr * 1000) / 1000]), Math.round(b.fodder * 1000) / 1000, Math.round(b.breedT * 10) / 10] : undefined,
         up: b.up ? { l: b.up.lvl, c: Object.assign({}, b.up.cost), g: b.up.gold, d: Object.assign({}, b.up.delivered), u: b.up.used } : undefined
       }));
       for (const e of bl) { const b = this.bmap[e.id]; if (b && (b.queue || b.auto) && this.serializeBarracks) this.serializeBarracks(b, e); }
@@ -1872,6 +1898,7 @@
         if (!b.built) { b.delivered = bs.d || {}; b.used = bs.u || 0; b.mesh.scale.y = 0.03 + 0.97 * (b.total ? b.used / b.total : 0); }
         b.input = bs.inp || {}; b.output = bs.out || {}; if (bs.sell) b.sell = bs.sell; if (bs.keep !== undefined) b.keep = bs.keep; if (bs.feed === 0) b.feed = false; if (bs.ov === 0) b.over = false;
         for (const o of [b.input, b.output]) for (const r in o) if (!VE.RES[r]) delete o[r];   // verdwenen goederen (training gear, 1.14.3)
+        if (bs.pg && b.def.pigs) { b.pigs = bs.pg[0].map(p => ({ n: p[0], gr: p[1] })); b.pigN = b.pigs.reduce((m, p) => Math.max(m, p.n), 0); b.fodder = bs.pg[1] || 0; b.breedT = bs.pg[2] || 0; }
         if (bs.rc && b.def.recipes && b.def.recipes[bs.rc]) b.recipe = bs.rc;
         if (b.store && bs.st && (sv.v || 1) >= 2) for (const r in bs.st) if (VE.RES[r] && bs.st[r] > 0) b.store[r] = bs.st[r];
         if (b.accept && !bs.ac) for (const r of VE.RES_ORDER) b.accept[r] = true;      // oude save: alles

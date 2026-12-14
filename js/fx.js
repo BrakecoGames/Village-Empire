@@ -37,7 +37,7 @@
       this.parts = [this.torso, this.head, this.hair, this.hat, this.legL, this.legR, this.armL, this.armR, this.handL, this.handR];
       this.mustache = mk(g.mustache, cap, false); this.beard = mk(g.beard, cap, false); this.feather = mk(g.feather, cap, false);
       this.tools = {};
-      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net', 'saw']) this.tools[t] = mk(VE.toolGeo(t), 80, true);
+      for (const t of ['axe', 'hammer', 'pick', 'spade', 'hoe', 'scythe', 'sickle', 'rod', 'net', 'saw', 'cleaver']) this.tools[t] = mk(VE.toolGeo(t), 80, true);
       this.items = {};
       for (const r of VE.RES_ORDER) this.items[r] = mk(VE.itemGeo(r), 120, true);
       this.roleCol = {};
@@ -186,6 +186,8 @@
     stone: blocks(), grain: stookLayout(), flour: grid(0.115, 0.06, 3),
     bread: heap(0.058, 0.038), fish: heap(0.05, 0.034),
     grape: grid(0.13, 0.03, 2), wine: grid(0.11, 0.055, 2),
+    // varkens staan naast elkaar, kop naar voren (geen stapel)
+    pig: [[-1, -1], [1, -1], [-1, 1], [1, 1]].map((p, i) => ({ x: p[0] * 0.055, y: 0.05, z: p[1] * 0.08, ry: -Math.PI / 2 + (i % 2 ? 0.14 : -0.1) })),
     meat: heap(0.06, 0.04), coal: heap(0.055, 0.04), ironore: heap(0.058, 0.045), copperore: heap(0.058, 0.045), goldore: heap(0.058, 0.045),
     ironbar: bars(), copperbar: bars(), goldbar: bars(),
     // wapens: plat, netjes naast en op elkaar (lengte langs x)
@@ -206,7 +208,7 @@
   // hoogte van één volle stapel: past een goed niet in zijn vakken, dan komt er een tweede laag stapel bovenop
   const LAYER_H = {};
   for (const r in LAYOUT) { let lo = 1, hi = 0; for (const p of LAYOUT[r]) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); } LAYER_H[r] = hi + lo; }
-  const NEAT = new Set(['stone', 'plank', 'log', 'ironbar', 'copperbar', 'goldbar', 'flour', 'wine', 'grape', 'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'gear', 'gunpowder']);   // strak gestapeld: geen schuine stukken
+  const NEAT = new Set(['stone', 'plank', 'log', 'ironbar', 'copperbar', 'goldbar', 'flour', 'wine', 'grape', 'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'gear', 'gunpowder', 'pig']);   // strak gestapeld: geen schuine stukken
 
   // één schaal voor alle goederen in de wereld (stapels én lading van dragers): elk stuk is overal even groot
   const PILE_B = VE.ITEM_SCALE;

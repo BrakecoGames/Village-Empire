@@ -107,6 +107,7 @@
     g.piles = new VE.StockpileRender(g.root);
     g.wr = VE.WildlifeRender ? new VE.WildlifeRender(g.root) : null;      // wilde dieren (Blender of reserve)
     g._saw = VE.SawmillFx ? new VE.SawmillFx(g) : null;                    // zager met handzaag bij de zagerijen (alleen beeld/geluid)
+    g._pigs = VE.PigfarmFx ? new VE.PigfarmFx(g) : null;                  // varkens in het hok, hoeder en slager (alleen beeld/geluid)
     g.started = !!save && !save.fresh;                                     // fresh: nieuw potje met tegenstanders, geen save
     const hq = g.hq;
     if (save && save.cam) { view.cam.tx = save.cam.x; view.cam.tz = save.cam.z; view.cam.tdist = view.cam.dist = save.cam.d || 17; view.cam.tyaw = view.cam.yaw = save.cam.yaw || Math.PI / 4; }
@@ -208,7 +209,9 @@
       VE.alpha = VE.clamp(tickAcc / VE.TICK, 0, 1);
       g.fx.update(dt, VE.uTime.value);
       if (g._saw) g._saw.update(dt);
-      g.sr.render(g._saw && g._saw.puppets.length ? g.settlers.concat(g._saw.puppets) : g.settlers);   // + de zagers (js/sawmill-fx.js)
+      if (g._pigs) g._pigs.update(dt);
+      const pups = (g._saw ? g._saw.puppets : []).concat(g._pigs ? g._pigs.puppets : []);   // zagers, varkenshoeders en slagers
+      g.sr.render(pups.length ? g.settlers.concat(pups) : g.settlers);
       if (g.cannonR) g.cannonR.render(g.settlers);                 // veldkanonnen naast de kanonniers (js/cannon.js)
       g.piles.update(g);
       if (g.wr) g.wr.render(g.wild, camera, dt);

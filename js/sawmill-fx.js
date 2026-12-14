@@ -10,8 +10,9 @@
      (clip 'saw', js/settler-glb.js). Alleen bij zagerijen in beeld en dichtbij (hooguit MAX_PUPPETS).
    - Ritme: de voortgang van de partij (1 stam → 2 planken) bepaalt de slagfase. Per plank STROKES slagen;
      na elke plank wordt de stam korter en groeit het stapeltje. Hogere spelsnelheid = sneller zagen.
-   - Geluid: per halve slag (duw/trek) één zaagslag (VE.audio.sawStroke), op het moment dat de arm die kant
-     op begint te bewegen. Hooguit MAX_VOICES zagerijen tegelijk hoorbaar (de dichtstbijzijnde). */
+   - Geluid: de opname sawmill_saw (lus, VE.audio.holdLoop) in het tempo van de slagen, alleen zolang er gezaagd
+     wordt. Is die opname er niet, dan per halve slag (duw/trek) één zaagslag (VE.audio.sawStroke), op het moment dat
+     de arm die kant op begint te bewegen. Afstanden: NEARBY in js/audio.js. Hooguit MAX_VOICES zagerijen tegelijk hoorbaar (de dichtstbijzijnde). */
 'use strict';
 (function (VE) {
   // plek op het fundament, t.o.v. het midden van het gebouw (y t.o.v. b.y)
@@ -28,7 +29,7 @@
   const WORKER = { x: LOG_X - 0.15, z: CUT_Z + 0.085, rot: Math.PI / 2 };   // kijkt naar +x; rechterhand (-z) bij de snede
   const STACK = { x: 0.27, z: -0.03 };                // stapeltje planken (langs x) voor de zaagbok
   const STROKES = 5;                                  // zaagslagen (heen en weer) per plank
-  const ANIM_DIST = 46, MAX_PUPPETS = 16, MAX_VOICES = 3, DUST_DIST = 24, CAP = 160;
+  const ANIM_DIST = 46, MAX_PUPPETS = 16, MAX_VOICES = VE.audio ? VE.audio.NEARBY.sawmill.max : 3, DUST_DIST = 24, CAP = 160;
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 0.9);
@@ -92,6 +93,13 @@
       return VE.clamp(1 - w / (b.wt0 || 1), 0, 1);
     }
 
+    /* afspeelsnelheid waarmee de opname in het ritme van de arm zaagt; een opname kan per slag of per heen-en-weer
+       pulseren, dus ook het dubbele of halve tempo is goed. Niet verder dan 0,8..1,3: anders klinkt het onecht. */
+    pace(rate, period) {
+      if (!rate || !period) return 1;
+      let r = rate * period; while (r < 0.72) r *= 2; while (r > 1.44) r /= 2;
+      return VE.clamp(r, 0.8, 1.3);
+    }
     update(dt) {
       const g = this.g, cam = VE.view && VE.view.camera, A = VE.audio;
       // echte tijd sinds de vorige frame (dt is afgekapt op 0,05 s): voor het slagtempo en de duur van het geluid
@@ -149,8 +157,8 @@
       const loud = [];
       for (const n of near) {
         const st = n.st;
-        st.vol = st.sawing && A && A.distVol ? A.distVol(st.b.cx + LOG_X, st.b.cz + CUT_Z) : 0;
-        if (st.vol >= 0.04) loud.push(st);
+        st.vol = st.sawing && A && A.nearVol ? A.nearVol('sawmill', st.b.cx + LOG_X, st.b.cz + CUT_Z) : 0;
+        if (st.vol >= 0.02) loud.push(st);
       }
       loud.sort((a, b) => b.vol - a.vol);
       const voices = new Set(loud.slice(0, MAX_VOICES));
@@ -167,6 +175,8 @@
           const du = u - st.u;
           if (du > 0 && du < 2) st.rate = st.rate ? st.rate + (du / rdt - st.rate) * Math.min(1, rdt * 6) : du / rdt;   // slagen per seconde (echte tijd)
           st.u = u;
+          // opname van het zagen: loopt door zolang er gezaagd wordt, even snel als de slagen in beeld
+          if (st.voice && VE.playing && A.hasLoop('sawmill')) A.holdLoop('sawmill', b.id, st.vol, this.pace(st.rate, A.sawPeriod));
           pup.act = 'saw'; pup.tool = 'saw'; pup.ap = u;
           const half = Math.floor(u * 2);
           if (half !== st.half) {
@@ -192,7 +202,7 @@
       this.stats.strokes++;
       st.lastStroke = { push: push, t: VE.uTime.value };
       const dur = VE.clamp(0.5 / Math.max(0.5, st.rate || 1.4), 0.07, 0.6);
-      if (st.voice && A && A.sawStroke) A.sawStroke(b.cx + LOG_X, b.cz + CUT_Z, dur * 0.92, push);
+      if (st.voice && A && A.sawStroke && !A.hasLoop('sawmill')) A.sawStroke(b.cx + LOG_X, b.cz + CUT_Z, dur * 0.92, push);
       if (push && camD2 < DUST_DIST * DUST_DIST && Math.random() < 0.6)
         VE.bus.emit('dust', { x: b.cx + LOG_X + 0.02, y: b.y + FOOT + 0.02, z: b.cz + CUT_Z, n: 1, small: true });
     }

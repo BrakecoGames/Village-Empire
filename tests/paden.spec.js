@@ -54,7 +54,7 @@ test.describe('Paden', () => {
     expect(r.roadsAfter).toBe(r.roadsBefore + 1); // telt mee voor de opdracht
     expect(r.afterDecay).toBe(0);
     // alleen als de helling het toelaat; de reden mag in elk geval niet het pad zijn
-    if (!r.placeOnPath.ok) expect(r.placeOnPath.why).not.toMatch(/road|path|entrance/i);
+    if (!r.placeOnPath.ok) expect(r.placeOnPath.why).not.toMatch(/road|path/i);
     expect(checkErrors(errors, info)).toEqual([]);
   });
 
