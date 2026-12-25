@@ -214,6 +214,7 @@
     _tip = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _fx = new THREE.Vector3(), _fz = new THREE.Vector3(), _fy = new THREE.Vector3();
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.5);   // 2.5: ruim, ook voor speren en schaduwen aan de rand
 
+  const SANTA_RED = new THREE.Color(0xe0242c);
   class SettlerRenderGLB {
     constructor(root, A, cap) {
       // grote wereld: plek voor drie volle dorpen
@@ -518,6 +519,8 @@
         const beard = egg && egg.beard ? egg.beard : fisher ? 'beard_fisher' : look.beard;
         if (beard && !far) this.put('head__' + beard, W[I.head], look.hairC);
         let hat = egg && egg.hat ? egg.hat : fisher ? 'hat_fisher' : (HAT[role] || 'hat_straw');
+        const santa = VE.Xmas && VE.Xmas.on && !fisher && !(egg && egg.hat) && (role === 'carrier' || s.id % 3 === 0);   // kerstmuts
+        if (santa) hat = 'egg_nightcap';
         if (kit) {
           // soldaat: helm of kap in plaats van de hoed, uitrusting over het lijf, schild aan de linkerarm
           this.put('head__' + kit.helm, W[I.head], WHITE);
@@ -525,7 +528,7 @@
           if (kit.armL) this.put('armL__' + kit.armL, W[I.armL], WHITE);
           hat = null;
         } else if (egg && egg.fx === 'tilt') { _rz.makeRotationZ(0.32); _ry.multiplyMatrices(W[I.head], _rz); this.put('head__' + hat, _ry, rc[1]); }
-        else this.put('head__' + hat, W[I.head], hat === 'egg_nightcap' ? SOCK_FUN[1] : rc[1]);
+        else this.put('head__' + hat, W[I.head], santa ? SANTA_RED : hat === 'egg_nightcap' ? SOCK_FUN[1] : rc[1]);
         // ---- visser: hengel (drie delen die doorbuigen), lijn en dobber, tweehandige greep
         let fistL = null, holdFish = false;
         if (fisher && s.tool === 'rod') {

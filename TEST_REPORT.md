@@ -1,3 +1,17 @@
+# Testrapport v1.23.0: kerstversie (2026-12-25)
+
+| Reeks | Geslaagd | Mislukt |
+|---|---|---|
+| Kerst, computer en mobiel (`tests/kerst.spec.js`) | 6 | 0 |
+| game, opslag-instellingen, determinisme, doorgaan, e.a. (computer) | 13 | 0 |
+| touch, mobiel-ui, opslag-instellingen, game (mobiel) | 9 | 0 |
+
+- Rekentijd per beeld in de browser op de computer, normale afstand: 8,1 ms met kerst, 7,7 ms zonder.
+- De versiering verandert de simulatie niet: zelfde uitkomst met en zonder kerst.
+- De hele suite is niet opnieuw gedraaid; in de andere tests staat kerst uit. Die suite draaide eerder vandaag op v1.22.0.
+- Niet getest: echte telefoon (ook niet de snelheid met kerst), Firefox, echte CrazyGames/Poki-pagina.
+- Een keer startte een nieuw spel in een losse proefversie half; daarna bij ruim 60 nieuwe spellen niet meer. Oorzaak onbekend.
+
 # Testrapport v1.22.0: plankentip, niet vastlopen, doorspelen na een nederlaag (2026-12-25)
 
 | Reeks (hele suite) | Geslaagd | Mislukt | Overgeslagen |

@@ -123,6 +123,7 @@
     g.wr = VE.WildlifeRender ? new VE.WildlifeRender(g.root) : null;      // wilde dieren (Blender of reserve)
     g._saw = VE.SawmillFx ? new VE.SawmillFx(g) : null;                    // zager met handzaag bij de zagerijen (alleen beeld/geluid)
     g._pigs = VE.PigfarmFx ? new VE.PigfarmFx(g) : null;                  // varkens in het hok, hoeder en slager (alleen beeld/geluid)
+    g._xmas = VE.Xmas && VE.Xmas.Fx ? new VE.Xmas.Fx(g) : null;            // kerstversie, alleen rond kerst (js/christmas.js)
     g.canContinue = true;                                                  // na een nederlaag kan de speler verder (js/rescue.js)
     g.started = !!save && !save.fresh;                                     // fresh: nieuw potje met tegenstanders, geen save
     const hq = g.hq;
@@ -234,6 +235,7 @@
       if (g.cannonR) g.cannonR.render(g.settlers);                 // veldkanonnen naast de kanonniers (js/cannon.js)
       g.piles.update(g);
       if (g.wr) g.wr.render(g.wild, camera, dt);
+      if (g._xmas) g._xmas.update(dt, camera);
     }
     if (VE.playing) {
       ui.update(dt);

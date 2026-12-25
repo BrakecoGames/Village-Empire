@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.23.0 (2026-12-25)
+- Kerstversie, elk jaar vanzelf van 18 december tot en met 2 januari: sneeuw op de grond, bomen, rotsen en daken, vallende
+  vlokken en sneeuwpoppen. Bekijken buiten die tijd kan met `?xmas=1` achter het adres (`?xmas=0` zet het uit).
+- Kerstbomen in het bos met ballen, slingers, lampjes en een ster; een grote boom met pakjes bij elk dorpshuis.
+- Elk gebouw heeft lampjes en een groene slinger langs het dak; veel dorpelingen dragen een kerstmuts.
+- Herten en reeën hebben een rode neus; alle herten hebben een gewei.
+- 24 cadeautjes liggen verstopt rond je dorp. Tik ze aan voor goud, planken, steen, brood of vis; alle 24 geeft 250 goud extra.
+- De kerstman vliegt af en toe met zijn slee over het dorp en laat een pakje met 30 goud vallen.
+- Waarden: `VE.Xmas.FROM`, `TO` en `GIFT` in `js/christmas.js`.
+
 ## v1.22.0 (2026-12-25)
 - Bijna door de planken heen? Dan staat er een duidelijke tip in beeld met een knop: bouw een Sawmill. Staat die al in
   aanbouw, dan kun je hem met één tik voorrang geven. Zonder stammen en zonder Woodcutter wijst de tip naar de Woodcutter.

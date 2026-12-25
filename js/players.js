@@ -31,10 +31,10 @@
     /* JSON voor saves (en later: de lobby) */
     toJSON() {
       return { id: this.id, name: this.name, color: this.color, team: this.team, kind: this.kind, ai: this.ai, start: this.start,
-        gold: this.gold, rank: this.rank, claimed: this.claimed, stats: this.stats, upg: this.upg, arriveT: this.arriveT, defeated: this.defeated, fallen: this.fallen || undefined, aid: this.aid };
+        gold: this.gold, rank: this.rank, claimed: this.claimed, stats: this.stats, upg: this.upg, arriveT: this.arriveT, defeated: this.defeated, fallen: this.fallen || undefined, aid: this.aid, xmas: this.xmas };
     }
     load(d) {
-      for (const k of ['name', 'color', 'team', 'kind', 'ai', 'start', 'gold', 'rank', 'claimed', 'stats', 'upg', 'arriveT', 'defeated', 'fallen', 'aid']) if (d[k] !== undefined) this[k] = d[k];
+      for (const k of ['name', 'color', 'team', 'kind', 'ai', 'start', 'gold', 'rank', 'claimed', 'stats', 'upg', 'arriveT', 'defeated', 'fallen', 'aid', 'xmas']) if (d[k] !== undefined) this[k] = d[k];
       this.isAI = this.kind === 'ai';
       return this;
     }

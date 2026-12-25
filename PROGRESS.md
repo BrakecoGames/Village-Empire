@@ -1,3 +1,10 @@
+# PROGRESS: kerstversie, v1.23.0 (2026-12-25)
+
+Status: gebouwd en getest (TEST_REPORT.md). Niet geüpload. Herstelpunt: tag `voor-kerst-1.23.0` (v1.22.0).
+1. [x] `js/christmas.js`: periode, versiering, cadeautjes, kerstman, geluid. Aangeroepen vanuit `js/main.js`.
+2. [x] Geopende cadeautjes in de opslag (`xmas` in `js/players.js`); kerstmutsen in `js/settler-glb.js`.
+3. [x] Tests: `tests/kerst.spec.js`. In andere automatische tests staat kerst uit.
+
 # PROGRESS: plankentip, niet vastlopen, doorspelen na een nederlaag, v1.22.0 (2026-12-25)
 
 Herstelpunten: tags `herstelpunt-houthakker` (v1.21.0) en `herstelpunt-doorspelen`.
