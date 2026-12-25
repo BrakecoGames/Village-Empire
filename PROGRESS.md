@@ -1,3 +1,11 @@
+# PROGRESS: plankentip, niet vastlopen, doorspelen na een nederlaag, v1.22.0 (2026-12-25)
+
+Herstelpunten: tags `herstelpunt-houthakker` (v1.21.0) en `herstelpunt-doorspelen`.
+1. [x] Simulatie: `js/rescue.js` (hulp van de buren, vallen en doorspelen), aangeroepen vanuit `js/sim.js` en `js/combat.js`.
+2. [x] Interface: `plankTip`, `tipHud`, `watchAd` en `onGameOver` in `js/ui.js`.
+3. [x] Reclame: `VE.sdk.rewardedAd` in `js/main.js`; nu altijd 3 s wachten. Echte reclame komt op die ene plek.
+4. [x] Tests: `tests/doorgaan.spec.js`. Uitslag: TEST_REPORT.md.
+
 # PROGRESS: Pig Farm, Butcher en geluid van varkens en zagerij, v1.21.0 (2026-12-13)
 
 Status: gebouwd en getest (TEST_REPORT.md). Niet geüpload. Herstelpunt: tag `herstelpunt-varkens` (v1.20.2).

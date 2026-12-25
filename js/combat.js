@@ -367,11 +367,12 @@
     if (s.owner === this.me) emit('toast', { text: '⚔️ A ' + SOL[s.sol.t].name.toLowerCase() + ' has fallen', all: true });
   };
   P.hurtBuilding = function (b, dmg, by) {
-    if (!b.alive) return;
+    if (!b.alive || (b.type === 'hq' && this.players[b.owner].fallen)) return;
     b.hp = this.hpOf(b) - dmg;
     b.hitT = 1;
     if (b.hp > 0) return;
     const owner = b.owner, isHQ = b.type === 'hq';
+    if (isHQ && owner === this.me && this.canContinue && !this.lockstep) { this.fall(b, by); return; }   // doorspelen kan (js/rescue.js)
     if (owner === this.me && !isHQ) emit('toast', { text: '🔥 Your ' + b.def.name + ' was destroyed!', all: true });
     this.as(owner, () => this.destroyBuilding(b));
     if (isHQ) this.defeat(owner, by);

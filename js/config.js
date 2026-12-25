@@ -6,6 +6,21 @@
      Geldt voor elke speler, ook de AI. Gebouwen in aanbouw tellen niet mee. */
   VE.PLANK_MIN = 3;
   VE.PLANK_MIN_NO_WOOD = 6;
+  /* Interface: nog zoveel vrije planken of minder en geen Sawmill: een duidelijke tip in beeld (js/ui.js, plankTip) */
+  VE.PLANK_WARN = 9;
+  /* Hulp van de buren (js/rescue.js): minder dan `min` over en `wait` s lang niets nieuws gemaakt → elke `every` s
+     één stuk erbij. Zo loopt geen enkel dorp vast. Eten: pas als het halve dorp van de honger niet meer werkt. */
+  VE.AID = {
+    plank: { min: 3, wait: 30, every: 5 },
+    stone: { min: 3, wait: 30, every: 5 },
+    food: { wait: 60, every: 25 }
+  };
+  /* Doorspelen na een nederlaag (js/rescue.js). grace: zoveel s vallen de vijanden niet aan (elke volgende keer graceMore
+     erbij, hooguit graceMax keer); retreatR: vijanden binnen zoveel tegels van het dorpshuis trekken zich terug; repair:
+     andere beschadigde gebouwen minstens zo ver hersteld; stock en gold: tot zoveel aangevuld. */
+  VE.CONTINUE = { grace: 300, graceMore: 60, graceMax: 5, retreatR: 30, repair: 0.6, stock: { plank: 12, stone: 12, bread: 12 }, gold: 120 };
+  /* Reclame voor het doorspelen. test: nog geen echte reclame, maar `seconds` s wachten (VE.sdk.rewardedAd, js/main.js) */
+  VE.AD = { test: true, seconds: 3 };
   /* Altijd zoveel dorpelingen vrij als drager: een nieuw gebouw krijgt pas een werker als er daarna nog genoeg
      dragers over zijn. Zonder deze reserve kon een dorp met te veel werkplaatsen volledig stilvallen. */
   VE.MIN_CARRIERS = 2;

@@ -70,6 +70,21 @@
     loadingStop() { this.call(s => s.game.loadingStop()); },
     gameplayStart() { this.call(s => s.game.gameplayStart()); },
     gameplayStop() { this.call(s => s.game.gameplayStop()); },
+    /* Reclame bekijken voor een beloning (doorspelen na een nederlaag). Belofte: true = bekeken, false = mislukt.
+       tick(n): nog n seconden (voor het aftellen). Testversie (VE.AD.test): gewoon wachten. Echte reclame komt op deze
+       ene plek: CrazyGames ad.requestAd('rewarded', …) of Poki rewardedBreak(), met het geluid uit zolang hij speelt. */
+    rewardedAd(tick) {
+      return new Promise(resolve => {
+        const end = performance.now() + VE.AD.seconds * 1000;
+        const step = () => {
+          const left = end - performance.now();
+          if (left <= 0) { if (tick) tick(0); resolve(true); return; }
+          if (tick) tick(Math.ceil(left / 1000));
+          setTimeout(step, 100);
+        };
+        step();
+      });
+    },
     happy() { this.call(s => s.game.happytime()); },
     get(k) {
       let v = null;
@@ -108,6 +123,7 @@
     g.wr = VE.WildlifeRender ? new VE.WildlifeRender(g.root) : null;      // wilde dieren (Blender of reserve)
     g._saw = VE.SawmillFx ? new VE.SawmillFx(g) : null;                    // zager met handzaag bij de zagerijen (alleen beeld/geluid)
     g._pigs = VE.PigfarmFx ? new VE.PigfarmFx(g) : null;                  // varkens in het hok, hoeder en slager (alleen beeld/geluid)
+    g.canContinue = true;                                                  // na een nederlaag kan de speler verder (js/rescue.js)
     g.started = !!save && !save.fresh;                                     // fresh: nieuw potje met tegenstanders, geen save
     const hq = g.hq;
     if (save && save.cam) { view.cam.tx = save.cam.x; view.cam.tz = save.cam.z; view.cam.tdist = view.cam.dist = save.cam.d || 17; view.cam.tyaw = view.cam.yaw = save.cam.yaw || Math.PI / 4; }
@@ -130,6 +146,9 @@
     ui.syncSoundBtn();
     ui.refreshHud(true);
     VE.sdk.gameplayStart();
+    // verder gegaan met een spel waarin het dorpshuis gevallen is: opnieuw de keuze tonen
+    const p = g.players[g.me];
+    if (p.fallen || p.defeated) ui.onGameOver({ victory: false, canContinue: !!p.fallen, game: g });
     if (fresh) {
       view.cam.focus(g.hq.cx, g.hq.cz + 1); view.cam.tdist = 16;
       const war = !!g.skirmish;                    // met tegenstanders: ander doel, andere begroeting

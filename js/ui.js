@@ -211,7 +211,7 @@
       window.addEventListener('keydown', e => {
         if (!VE.playing || e.target.tagName === 'INPUT') return;
         const c = this.view.cam, k = e.key.toLowerCase();
-        if (k === 'escape') { if (!$('modal').classList.contains('hidden')) this.closeModal(); else if (this.tool) this.setTool(null); else if (this.army && this.army.size) this.clearArmy(); else this.select(null); }
+        if (k === 'escape') { if (!$('modal').classList.contains('hidden')) { if (!this.modalLocked) this.closeModal(); } else if (this.tool) this.setTool(null); else if (this.army && this.army.size) this.clearArmy(); else this.select(null); }
         else if (k === 'q') c.rotate(-Math.PI / 4);
         else if (k === 'e') c.rotate(Math.PI / 4);
         else if (k === '+' || k === '=') c.zoom(0.85);
@@ -406,7 +406,8 @@
       });
       $('questPanel').addEventListener('click', e => this.onAct(e));
       $('infoPanel').addEventListener('click', e => this.onAct(e));
-      $('modal').addEventListener('click', e => { if (e.target.id === 'modal') this.closeModal(); else this.onAct(e); });
+      $('modal').addEventListener('click', e => { if (e.target.id === 'modal') { if (!this.modalLocked) this.closeModal(); } else this.onAct(e); });
+      $('tipBar').addEventListener('click', e => this.onAct(e));
       $('infoPanel').addEventListener('change', e => this.onAct(e));
     }
     syncSoundBtn() { $('btnSound').textContent = (VE.audio.sfxOn || VE.audio.musicOn) ? '🔊' : '🔇'; }
@@ -443,7 +444,11 @@
         case 'buyUpg': g.issue({ type: 'buyUpgrade', upgradeId: arg }, r => { if (r.ok) { VE.audio.play('coin'); this.toast('🔨 Upgrade purchased!'); VE.save(); } this.openUpgrades(); }); break;
         case 'trade': g.issue({ type: 'trade', res: arg, n: +el.dataset.n }, r => { VE.audio.play(r.ok ? 'coin' : 'error'); if (!r.ok) this.toast(r.why); this.openTrade(); }); break;
         case 'closeModal': this.closeModal(); break;
-        case 'endToMenu': this.closeModal(); this._over = false; if (VE.endToMenu) VE.endToMenu(); break;
+        case 'endToMenu': if (this._adOn) break; this.closeModal(); this._over = false; if (g.isFallen && g.isFallen()) VE.toMenu(); else if (VE.endToMenu) VE.endToMenu(); break;   // gevallen: het spel blijft bewaard
+        case 'watchAd': this.watchAd(); break;
+        case 'tipBuild': this.tipBuild(arg); break;
+        case 'tipPrio': g.issue({ type: 'setPriority', buildingId: +arg, on: true }, r => { if (r.ok) { this.toast('◆ Priority on: carriers and builders come here first'); VE.save(); } this.tipT = 0; }); break;
+        case 'tipClose': this._tipOff = g.time + 90; this.tipT = 0; $('tipBar').classList.add('hidden'); break;
         case 'save': VE.save(); this.toast('💾 Game saved'); this.closeModal(); break;
         case 'music': VE.audio.setMusic(!VE.audio.musicOn); VE.saveSettings(); this.syncSoundBtn(); this.openMenu(); break;
         case 'sfx': VE.audio.setSfx(!VE.audio.sfxOn); VE.saveSettings(); this.syncSoundBtn(); this.openMenu(); break;
@@ -681,8 +686,8 @@
     }
 
     /* ---------- modals ---------- */
-    openModal(html) { this._foodOpen = false; $('modalBox').innerHTML = (/trow|prow|class="help"/.test(html) ? '<button class="x modal-x" data-act="closeModal" aria-label="Close">✕</button>' : '') + html; $('modalBox').scrollTop = 0; $('modal').classList.remove('hidden'); VE.audio.play('open'); }
-    closeModal() { $('modal').classList.add('hidden'); this._foodOpen = false; }
+    openModal(html) { if (this.modalLocked) return; this._foodOpen = false; $('modalBox').innerHTML = (/trow|prow|class="help"/.test(html) ? '<button class="x modal-x" data-act="closeModal" aria-label="Close">✕</button>' : '') + html; $('modalBox').scrollTop = 0; $('modal').classList.remove('hidden'); VE.audio.play('open'); }
+    closeModal() { this.modalLocked = false; $('modal').classList.add('hidden'); this._foodOpen = false; }
     openUpgrades() {
       const g = this.game;
       let h = '<h2>🔨 Village Upgrades</h2>';
@@ -769,11 +774,73 @@
       this._over = true;
       const me = g.players[g.me], win = !!e.victory;
       const lines = g.players.filter(p => p.kind !== 'open').map(p => '<div class="ip-row"><b style="color:#' + p.color.toString(16).padStart(6, '0') + '">' + p.name + (p.isAI ? ' (' + VE.AI_LEVELS[p.ai.level].name + ')' : '') + '</b> ' +
-        (p.defeated ? 'Defeated' : 'Standing') + ' · ' + (p.stats.built ? Object.values(p.stats.built).reduce((a, b) => a + b, 0) : 0) + ' buildings · lost ' + (p.stats.lost || 0) + ' soldiers</div>').join('');
+        (p.defeated ? 'Defeated' : p.fallen ? 'Fallen' : 'Standing') + ' · ' + (p.stats.built ? Object.values(p.stats.built).reduce((a, b) => a + b, 0) : 0) + ' buildings · lost ' + (p.stats.lost || 0) + ' soldiers</div>').join('');
       this.openModal('<div class="celebrate">' + (win ? '🏆' : '🏳️') + '</div><h2>' + (win ? 'Victory!' : 'Defeat') + '</h2>' +
-        '<p>' + (win ? 'Every rival has fallen. The island is yours, ' + me.name + '!' : 'Your Village Hall has fallen.') + '</p>' + lines +
-        '<div class="mbtns"><button class="btn good" data-act="endToMenu">Back to menu</button></div>');
+        '<p>' + (win ? 'Every rival has fallen. The island is yours, ' + me.name + '!' : 'Your Village Hall has fallen.' + (e.canContinue ? ' But your people do not give up!' : '')) + '</p>' + lines +
+        (e.canContinue ? '<p class="dim">Watch a short ad to rebuild your Village Hall. You keep your whole village, and the enemy retreats for ' + Math.round(g.graceTime(me) / 60) + ' minutes.</p>' +
+          '<div class="mbtns col"><button class="btn good" data-act="watchAd">📺 Watch a short ad and keep playing</button><button class="btn" data-act="endToMenu">Back to menu</button></div>'
+          : '<div class="mbtns"><button class="btn good" data-act="endToMenu">Back to menu</button></div>'));
+      this.modalLocked = !win;                                          // nederlaag: niet per ongeluk weg te tikken
+      if (e.canContinue) { VE.sdk.gameplayStop(); if (VE.audio.setBattle) VE.audio.setBattle(false); setTimeout(() => VE.save(), 0); }   // na de tick opslaan
       VE.audio.play(win ? 'fanfare' : 'error');
+    }
+    /* reclame bekijken en daarna verder met hetzelfde dorp (js/rescue.js) */
+    watchAd() {
+      const g = this.game; if (this._adOn || !g.isFallen()) return;
+      this._adOn = true;
+      $('modalBox').innerHTML = '<div class="adbox"><div class="celebrate">📺</div><h2>Ad break</h2><p>Your game continues in</p><div id="adCount">' + VE.AD.seconds + '</div></div>';
+      VE.sdk.rewardedAd(n => { const c = $('adCount'); if (c && c.textContent !== String(n)) c.textContent = n; }).then(ok => {
+        this._adOn = false; this._over = false; this.closeModal();
+        if (g !== this.game) return;
+        if (!ok) { this.onGameOver({ victory: false, canContinue: true, game: g }); return; }
+        g.issue({ type: 'continueGame' }, r => {
+          if (!r.ok) return;
+          const hq = g.hq; this.view.cam.focus(hq.cx, hq.cz + 1);
+          VE.bus.emit('dust', { x: hq.cx, y: hq.y + 1.2, z: hq.cz, n: 24 });
+          VE.audio.play('fanfare');
+          this.toast('🏰 Your Village Hall stands again! The enemy retreats.');
+          setTimeout(() => this.toast('⚔️ Train soldiers and build Watchtowers before they return.'), 2800);
+          this.refreshHud(true); VE.sdk.gameplayStart(); VE.save();
+        });
+      });
+    }
+
+    /* ---------- tip: de laatste planken ---------- */
+    /* Wat moet de speler nu doen om planken te houden? null = niets aan de hand */
+    plankTip() {
+      const g = this.game, me = g.me;
+      let free = g.stock.plank, saw = null, wood = false;
+      for (const b of g.buildings) {
+        if (!b.alive || b.owner !== me) continue;
+        if (b.type === 'sawmill' && (!saw || b.built)) saw = b;
+        if (b.type === 'woodcutter') wood = true;
+        const S = g.site(b);                                             // planken die al voor een bouwplaats bestemd zijn
+        if (S) { const c = g.siteCost(S, b).plank || 0; free -= Math.max(0, c - (S.delivered.plank || 0) - (S.incoming.plank || 0)); }
+      }
+      if (free > VE.PLANK_WARN) return null;
+      if (!saw) return { id: 'saw', icon: '🪚', text: '<b>These are your last planks!</b> Build a Sawmill now: it turns logs into new planks.', act: 'tipBuild', arg: 'sawmill', btn: 'Build Sawmill' };
+      if (!saw.built) return saw.prio ? null : { id: 'prio', icon: '🪚', text: '<b>Almost out of planks!</b> Finish your Sawmill first.', act: 'tipPrio', arg: saw.id, btn: 'Build it first' };
+      if (!wood && g.stock.log <= 2) return { id: 'wood', icon: '🪓', text: '<b>Your Sawmill has no logs!</b> Build a Woodcutter close to the trees.', act: 'tipBuild', arg: 'woodcutter', btn: 'Build Woodcutter' };
+      return null;
+    }
+    tipBuild(type) {
+      this.cat = VE.DEFS[type].cat; this.renderBuildBar();
+      if (this.tool !== type) this.setTool(type);
+      this.showInfoDef(type); this.tipHud();
+    }
+    tipHud() {
+      const g = this.game, el = $('tipBar'); if (!el || !g) return;
+      const t = VE.playing && !g.isFallen() && !this.tool ? this.plankTip() : null;
+      if (t && t.id !== this._tipId) this._tipOff = 0;                    // andere tip: weer tonen
+      if (t) this._tipId = t.id;
+      const show = !!t && !(g.time < (this._tipOff || 0));
+      if (show && this._tipHtml !== t.id + t.arg) {
+        this._tipHtml = t.id + t.arg;
+        el.innerHTML = '<span class="tip-ico">' + t.icon + '</span><span class="tip-txt">' + t.text + '</span><button class="btn small good" data-act="' + t.act + '" data-arg="' + t.arg + '">' + t.btn + '</button><button class="x" data-act="tipClose" aria-label="Close">✕</button>';
+      }
+      if (el.classList.contains('hidden') === show) { el.classList.toggle('hidden', !show); if (show) VE.audio.play('open'); }
+      $('toasts').classList.toggle('below', show);
+      document.querySelectorAll('.card').forEach(c => c.classList.toggle('hint', !!t && t.act === 'tipBuild' && c.dataset.b === t.arg));
     }
     openMenu() {
       const a = VE.audio;
@@ -875,6 +942,7 @@
         if (this.lastSig.barStruct !== g.rank + '|' + this.cat || !$('cards').firstChild) this.renderBuildBar();
         else this.updateBuildBar();
       }
+      this.tipHud();
       this.renderQuests(force);
       if (this.army && this.army.size && this.renderArmy) this.renderArmy(force);
       else if (this.sel) this.renderInfo(force);

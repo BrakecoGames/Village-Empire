@@ -2,6 +2,7 @@
 
 ## Nu
 - [ ] `pig_farm.wav` en `sawmill_saw.wav` in `assets/sounds/` zetten en `node tools/sfx-build.mjs pig_farm sawmill_saw` draaien.
+- [ ] Echte reclame na een nederlaag: `VE.sdk.rewardedAd` in `js/main.js` (CrazyGames en Poki); nu 3 s wachten (`VE.AD.test`).
 
 ## Later
 - [ ] Poki: de koppeling is alleen met een nagemaakte SDK getest. Testen in Poki Inspector; reclamepauzes zijn niet ingebouwd.

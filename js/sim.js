@@ -855,7 +855,7 @@
     }
     /* dragers en werkers verdelen: per speler, alleen met de eigen dorpelingen en gebouwen */
     dispatch() {
-      for (const p of this.players) { if (!p.active) continue; this.cur = p.id; this.plankNet(); this.dispatchFor(); }
+      for (const p of this.players) { if (!p.active) continue; this.cur = p.id; this.plankNet(); if (this.aidTick) this.aidTick(0.25); this.dispatchFor(); }
       this.cur = this.me;
     }
     /* vangnet: zonder voltooide Sawmill nooit minder dan VE.PLANK_MIN planken (zonder Woodcutter én Sawmill:
@@ -1712,6 +1712,7 @@
     /* één vaste simulatietick: eerst de commando's van die tick (js/commands.js), dan de simulatie */
     tick() {
       if (this.runCommands) this.runCommands();
+      if (this.isFallen && this.isFallen()) return;                     // dorpshuis gevallen: alles staat stil (js/rescue.js)
       this.inTick = true;
       try { this.update(VE.TICK); } finally { this.inTick = false; }
       this.tickN = (this.tickN || 0) + 1;

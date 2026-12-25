@@ -1,3 +1,23 @@
+# Testrapport v1.22.0: plankentip, niet vastlopen, doorspelen na een nederlaag (2026-12-25)
+
+| Reeks (hele suite) | Geslaagd | Mislukt | Overgeslagen |
+|---|---|---|---|
+| Computer | 225 | 10 | 5 |
+| Mobiel, aanraakscherm (in delen gedraaid) | 154 | 1 | 67 (vooral alleen voor computer bedoeld) |
+
+De mislukte tests, daarna los herhaald:
+- ai, opslaan midden in een potje (computer): de vergelijking hing af van de volgorde van velden, niet van de inhoud. De controlesom
+  (`stateHash`, alleen gebruikt door tests) sorteert de veldnamen nu. Daarna geslaagd.
+- gevecht met 300 soldaten (computer en mobiel), prestaties eiland, vuurwapens, zagerij (3x) en zwavel (computer): slaagden bij
+  herhaling. De computer was tijdens de hele suite zwaar belast. Vergelijking met v1.21.0, om en om op een rustige computer
+  (simulatie + tekenen per beeld, mobiel, 300 soldaten): v1.21.0 7,0 en 6,7 ms; v1.22.0 6,5 en 4,9 ms. Niet trager.
+- eiland, mist (computer): mislukt soms op 'vulkaantop boven de mist', afhankelijk van de willekeurige wereld. Ook v1.21.0 heeft dit
+  (1 van 3 mislukt); v1.22.0 los: 3 van 4 geslaagd. Nog niet opgelost.
+- tests/tmp/wdump (computer): oud kladbestand buiten git, hoort niet bij de suite.
+
+De mobiele reeks is een keer afgebroken en in delen afgemaakt; nagekeken dat elke test minstens een keer gedraaid is.
+Niet getest: echte telefoon, Firefox, echte CrazyGames/Poki-pagina, een echte reclame (nu 3 seconden wachten).
+
 # Testrapport v1.21.0: Pig Farm, Butcher en geluid (2026-12-14)
 
 | Reeks (hele suite) | Geslaagd | Mislukt | Overgeslagen |

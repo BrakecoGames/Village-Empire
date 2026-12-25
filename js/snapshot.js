@@ -35,7 +35,7 @@
   function unb64(s) { const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
 
   /* ---------- schrijven ---------- */
-  function encode(root, strict) {
+  function encode(root, strict, sorted) {
     const st = statics(), count = new Map();
     // ronde 1: tellen hoe vaak elk object voorkomt (alleen gedeelde objecten krijgen een id)
     (function walk(v) {
@@ -66,7 +66,7 @@
         return shared ? { $i: id, $a: a } : a;
       }
       const o = shared ? { $i: id } : {};
-      for (const k in v) {
+      for (const k of sorted ? Object.keys(v).sort() : Object.keys(v)) {
         if (SKIP.has(k) || k[0] === '_') continue;
         const r = out(v[k], path + '.' + k);
         if (r !== undefined) o[k] = r;
@@ -114,7 +114,7 @@
   const P = VE.Game.prototype;
   const WORLD_ARRAYS = ['H', 'type', 'bld', 'road', 'wear', 'soft', 'owned', 'door', 'explored'];
   /* de hele simulatiestatus als JSON (strict: een functie in de toestand geeft een fout) */
-  P.snapshot = function (strict) {
+  P.snapshot = function (strict, sorted) {
     const w = this.world, n = this.nature, wl = this.wild;
     const root = {
       core: { time: this.time, tickN: this.tickN || 0, rng: this.rng.s, speed: this.speed, bid: this.bid, sid: this.sid, me: this.me,
@@ -131,10 +131,11 @@
     };
     for (const k of WORLD_ARRAYS) root.world[k] = w[k];
     const L = this.landmarks || [];
-    return { snap: 2, n: VE.N, g: w.gen || 1, seed: this.seed, state: encode(root, strict),
+    return { snap: 2, n: VE.N, g: w.gen || 1, seed: this.seed, state: encode(root, strict, sorted),
       disc: L.filter(x => x.found).map(x => x.id), lmk: { t: this.lmT || 0, seen: L.filter(x => x.seen).map(x => x.id) } };
   };
-  P.stateHash = function () { return hash(this.snapshot().state); };
+  /* velden op naam gesorteerd: na laden kan een veld op een andere plek in het object staan, met dezelfde inhoud */
+  P.stateHash = function () { return hash(this.snapshot(false, true).state); };
 
   /* terugzetten (vanuit Game.init): de wereld komt uit de seed, daarna gaat de hele toestand eroverheen */
   P.restoreSnapshot = function (snap) {

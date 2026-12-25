@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.22.0 (2026-12-25)
+- Bijna door de planken heen? Dan staat er een duidelijke tip in beeld met een knop: bouw een Sawmill. Staat die al in
+  aanbouw, dan kun je hem met één tik voorrang geven. Zonder stammen en zonder Woodcutter wijst de tip naar de Woodcutter.
+- Niemand loopt meer vast. Is er bijna geen plank of steen meer en wordt er niets nieuws gemaakt, dan brengen de buren
+  langzaam wat (tot 3). Ligt het dorp stil van de honger, dan delen ze wat brood. Dit geldt ook voor de tegenstanders.
+- Na een nederlaag kun je verder met hetzelfde dorp, zo vaak je wilt: 'Watch a short ad and keep playing'. In deze
+  testversie is dat 3 seconden wachten. Het dorpshuis staat er dan weer, de vijand trekt zich terug en valt 5 minuten niet
+  aan (elke volgende keer 1 minuut langer, hooguit 10).
+- 'Back to menu' na een nederlaag gooit het dorp niet meer weg; met Continue kies je later alsnog.
+- De houthakker hakt twee keer zo lang tot de boom valt, en even lang tot de stronk in stukken is.
+- Waarden: `VE.PLANK_WARN`, `VE.AID`, `VE.CONTINUE` en `VE.AD` in `js/config.js`.
+
 ## v1.21.0 (2026-12-13)
 - Nieuw: de Pig Farm. Dragers brengen graan, de varkens groeien en krijgen biggen, tot 6 in een hok (7 en 8 na een upgrade).
   Zonder graan staat alles stil. Elk varken loopt echt rond in het hok en wordt zichtbaar groter.

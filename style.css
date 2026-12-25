@@ -410,3 +410,17 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .short #minimap.mob { top: calc(50px + var(--sat)); }
 .short #toasts { top: calc(50px + var(--sat)); }
 .help .credits { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+
+/* ---------- tip in beeld (laatste planken) en reclame ---------- */
+#tipBar { position: absolute; z-index: 6; top: calc(70px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(620px, calc(100% - 140px)); width: max-content; padding: 8px 10px 8px 14px; background: #fff1cf; color: #4a2d16; border: 2px solid #d8902f; border-radius: 16px; box-shadow: var(--shadow); font-size: 14px; animation: tin .3s ease-out; pointer-events: auto; }
+#tipBar.hidden { display: none; }
+#tipBar .tip-ico { font-size: 26px; }
+#tipBar .btn { flex: none; white-space: nowrap; }
+#tipBar .x { flex: none; width: 28px; height: 28px; }
+#toasts.below { top: calc(140px + var(--sat)); }
+.card.hint { animation: cardHint 1s infinite; }
+@keyframes cardHint { 50% { box-shadow: 0 0 0 4px #ffb52e; } }
+.mbtns.col { flex-direction: column; align-items: center; }
+#adCount { font-size: 64px; font-weight: 900; line-height: 1.1; color: var(--wood2); }
+@media (max-width: 760px) { #tipBar { left: 8px; right: calc(56px + var(--sar)); transform: none; width: auto; max-width: none; top: calc(96px + var(--sat)); font-size: 12.5px; gap: 7px; padding: 6px 8px; flex-wrap: wrap; } #tipBar .tip-txt { flex: 1 1 60%; } #tipBar .x { margin-left: auto; } #toasts.below { top: calc(196px + var(--sat)); } }
+.short #tipBar { top: calc(50px + var(--sat)); flex-wrap: nowrap; } .short #toasts.below { top: calc(108px + var(--sat)); }
