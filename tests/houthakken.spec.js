@@ -44,13 +44,14 @@ test.describe('Houthakken', () => {
       const b = T.placeRich();
       const phases = [];
       const note = p => { if (phases[phases.length - 1] !== p) phases.push(p); };
+      let chopT = 0, buckT = 0; const gm = g.gatherMult(b);
       let fallSeq = [], tree = null, landedAt = null, maxFall = 0, deadWhileFalling = false, logsSeen = 0, carrySeen = 0, produceAtHome = 0, produceAway = 0;
       const prod0 = g.produce.bind(g);
       g.produce = (bb, res, n) => { if (bb === b && res === 'log') { const s = b.worker; if (s && Math.hypot(s.x - b.dx, s.z - b.dz) < 0.4) produceAtHome += n; else produceAway += n; } return prod0(bb, res, n); };
       for (let t = 0; t < 200; t += 0.05) {
         g.arriveT = 1e9; g.update(0.05);
         const s = b.worker, L = b.lumber;
-        if (s && s.act === 'chop' && !L) note('omhakken');
+        if (s && s.act === 'chop' && !L) { note('omhakken'); chopT += 0.05; } else if (s && s.act === 'chop') buckT += 0.05;
         if (L && L.tree && !L.tree.dead && L.tree.falling) {
           tree = L.tree;
           if (!tree.landed) { note('omvallen'); fallSeq.push(tree.fall); }
@@ -66,11 +67,14 @@ test.describe('Houthakken', () => {
       // vloeiend: de valhoek neemt steeds toe met kleine stapjes (geen sprong), en wordt nooit groter dan de landingshoek
       let jumps = 0, back = 0;
       for (let i = 1; i < fallSeq.length; i++) { const dlt = fallSeq[i] - fallSeq[i - 1]; if (dlt > 0.25) jumps++; if (dlt < -0.08) back++; }
-      return { phases, steps: fallSeq.length, landedAt, maxFall, jumps, back, deadWhileFalling, logsSeen, carrySeen, produceAtHome, produceAway,
+      return { chopT: chopT * gm, buckT: buckT * gm, phases, steps: fallSeq.length, landedAt, maxFall, jumps, back, deadWhileFalling, logsSeen, carrySeen, produceAtHome, produceAway,
         out: b.output.log || 0, felled: g.stats.felled || 0, logsLeft: (g.nature.logs || []).length, treeDead: tree && tree.dead };
     });
     console.log('cyclus:', JSON.stringify(r));
     expect(r.phases.slice(0, 6)).toEqual(['omhakken', 'omvallen', 'ligt', 'in stukken', 'dragen', 'op de stapel']);
+    // even lang hakken tot hij valt als aan de liggende stam: 6,4 s (bij normale werksnelheid)
+    expect(Math.abs(r.chopT - 6.4)).toBeLessThan(0.5);
+    expect(Math.abs(r.buckT - 6.4)).toBeLessThan(0.5);
     expect(r.steps, 'omvallen duurt een paar tellen').toBeGreaterThan(15);
     expect(r.jumps).toBe(0);
     expect(r.landedAt).toBeGreaterThan(0.85);

@@ -1404,7 +1404,7 @@
       const c = [t.x + dir[0] * len * f, t.z + dir[1] * len * f], sx = c[0] + side[0] * 0.2, sz = c[1] + side[1] * 0.2;
       const tk = this.tileOf(sx, sz);
       b.status = 'Cutting the tree into logs';
-      const ok = this.goAct(s, b, tk, sx, sz, c, 'chop', 1.3 / gm, then);
+      const ok = this.goAct(s, b, tk, sx, sz, c, 'chop', b.def.buck / 2 / gm, then);
       if (!ok) { // onbereikbaar: de stammen toch opleveren (niets kwijt), het hout ligt dan bij de hut
         if (L.tree && !L.tree.dead) this.nature.removeTree(L.tree);
         if (L.long) this.nature.removeLog(L.long);
@@ -1423,7 +1423,7 @@
       const C = L.cutFrom, gm = this.gatherMult(b), dir = C.fallDir || [0, 1], len = C.trunkLen || 0.5, side = [dir[1], -dir[0]];
       const c = [C.x + dir[0] * len * 0.5, C.z + dir[1] * len * 0.5], sx = c[0] + side[0] * 0.2, sz = c[1] + side[1] * 0.2;
       b.status = 'Cutting the tree into logs';
-      const ok = this.goAct(s, b, this.tileOf(sx, sz), sx, sz, c, 'chop', 1.3 / gm, K('buckMid', b));
+      const ok = this.goAct(s, b, this.tileOf(sx, sz), sx, sz, c, 'chop', b.def.buck / 2 / gm, K('buckMid', b));
       if (!ok) { if (L.long) this.nature.removeLog(L.long); L.long = null; b.lumber = null; this.goHome(s, b, 'log', K('produce', b, 'log', 2)); }
     }
     k_buckMid(s, b) {

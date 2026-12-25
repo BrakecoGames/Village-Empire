@@ -181,7 +181,7 @@
       desc: 'The goods your settlers brought along, stacked on the ground. Builders and workshops take from it, but nothing is ever added: once it is used up, it is gone.' },
     house: { name: 'Cottage', icon: '🏡', cat: 'basic', rank: 0, cost: { plank: 4, stone: 2 }, housing: 5, levelHousing: 3,
       desc: 'A cosy home for 5 settlers. New settlers arrive faster when there is bread or fish in storage.' },
-    woodcutter: { name: 'Woodcutter', icon: '🪓', cat: 'basic', rank: 0, cost: { plank: 3 }, worker: 'woodcutter', gather: 'tree', radius: 6, out: 'log', time: 3.2, tool: 'axe',
+    woodcutter: { name: 'Woodcutter', icon: '🪓', cat: 'basic', rank: 0, cost: { plank: 3 }, worker: 'woodcutter', gather: 'tree', radius: 6, out: 'log', time: 6.4, buck: 6.4, tool: 'axe',   // time = hakken tot de boom valt, buck = de liggende stam in stukken (twee sneden), in s
       desc: 'Fells mature trees nearby and brings back logs.' },
     forester: { name: 'Forester', icon: '🌲', cat: 'basic', rank: 0, cost: { plank: 3 }, worker: 'forester', gather: 'plant', radius: 5, time: 2.4, tool: 'spade',
       desc: 'Plants young trees so your woodcutters never run out.' },
