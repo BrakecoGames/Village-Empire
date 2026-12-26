@@ -50,6 +50,9 @@
     arquebus: { f: 0.3, s: 1.1, xbow: true }, cannon: { none: true } };   // het kanon staat naast de kanonnier (js/cannon.js)
   // werkclip die (nog) niet in settler.glb zit: een clip die erop lijkt
   const ACT_ALIAS = { hunt: 'sow' };
+  /* In 'Pickaxing' van KayKit draait het lijf zelf opzij: de punt komt 49° naast de kijkrichting neer. Zoveel draait het
+     figuur terug, zodat het houweel de steen raakt waar de bewoner naar kijkt. */
+  const PICK_YAW = 0.86;
   const BLEND = 0.18;                 // overvloeitijd tussen clips (s)
   const CORPSE_T = 5.5;               // zo lang blijft een gevallen soldaat liggen (s), de laatste 1.2 s zakt hij weg
   const LOD_FAR = 24;                 // verder dan dit (camera-afstand): geen easter eggs, halve animatie-update
@@ -544,7 +547,9 @@ mat4 veSkin(){ float w = aBone.z / 255.; mat4 m = veBone(aBone.x); return w > .9
         if (s.h) { (s._base || (s._base = new Float32Array(N * 7))).set(s._pose); s._hb = true; this.handPose(s); } else s._hb = false;                       // oppakken en neerleggen (js/handling-fx.js)
         // ---- wereldmatrices van de rig-nodes
         let lean = 0; if (s.act === 'sow') lean = 0.12;
-        _q.setFromAxisAngle(UP, VE.irot(s));
+        const py = s.act === 'pick' ? PICK_YAW : 0;
+        if (s._py === undefined) s._py = py; else s._py += VE.clamp(py - s._py, -fdt * PICK_YAW / BLEND, fdt * PICK_YAW / BLEND);
+        _q.setFromAxisAngle(UP, VE.irot(s) + s._py);
         const sink = s._dead !== undefined ? Math.max(0, s._dead - (CORPSE_T - 1.2)) * 0.22 : 0;
         _m.compose(_p.set(VE.ipos(s, 'x'), VE.ipos(s, 'y') - sink, VE.ipos(s, 'z')), _q, _s.set(S * look.sx, S * look.sy, S * look.sx));
         if (lean) { _l.makeRotationX(lean); _m.multiply(_l); }

@@ -1222,6 +1222,7 @@
               if (q < sd) { sd = q; sp = [ri + 0.5 + dd[0] * 0.46, rj + 0.5 + dd[1] * 0.46]; }
             } }
           const ok = this.goAct(s, b, r.k, sp[0], sp[1], [r.x, r.z], 'pick', d.time / gm, K('mined', b, r));
+          if (ok) this.standAtRock(s, r);
           if (!ok) { r.reserved = false; r.nr = this.time + 60; s.resv = null; s.hidden = true; s.wstate = 'inside'; s.wt = 0.5; b.status = 'Looking for another boulder'; }
         } else if (d.gather === 'field') {
           b.fields = b.fields.filter(f => !f.dead);
@@ -1307,12 +1308,25 @@
       if (this.plantTile(k, true)) { this.nature.addTree(i, j, w.mount[k] > 0.15 ? 1 : (this.rand() < 0.25 ? 2 : 0), 0.04, this.rand); w.clearDeco(k); sfx('plant', i, j); }
       this.goHome(s, b, null);
     }
+    /* de stenen liggen niet midden op hun tegel (js/rocks.js): het laatste punt van de route wordt een plek naast de
+       hoofdsteen, aan de kant waar hij aankomt, met zijn gezicht ernaartoe. De route zelf blijft gelijk. */
+    standAtRock(s, r) {
+      const p = s.path, n = p.length, w = this.world, ri = r.k % N, rj = (r.k / N) | 0;
+      let ek = n > 1 ? this.tileOf(p[n - 2][0], p[n - 2][1]) : this.tileOf(s.x, s.z);
+      if (Math.abs(ek % N - ri) + Math.abs(((ek / N) | 0) - rj) !== 1) {        // schuin aangekomen: de vrije zijkant die daar het dichtst bij is
+        let bd = 1e9; const ei = ek % N, ej = (ek / N) | 0;
+        for (const dd of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = ri + dd[0], c = rj + dd[1], q = VE.M.sq(a - ei) + VE.M.sq(c - ej); if (w.inb(a, c) && w.walkable(c * N + a) && q < bd) { bd = q; ek = c * N + a; } }
+      }
+      const at = VE.rockStand(w, r, ek);
+      p[n - 1] = [at[0], at[1]]; s.cb.a[3] = [at[2], at[3]];
+    }
     k_mined(s, b, r) {
       const w = this.world;
       s.resv = null; r.reserved = false;
       if (r.dead) { this.goHome(s, b, null); return; }
+      const c = VE.rockMid(w, r);
       this.nature.mineRock(r);
-      emit('dust', { x: r.x, y: w.heightAt(r.x, r.z) + 0.2, z: r.z, n: 5, stone: true });
+      emit('dust', { x: c[0], y: w.heightAt(c[0], c[1]) + 0.2, z: c[1], n: 5, stone: true });
       this.grab(s, b, 'stone', 1, K('produce', b, 'stone', 1));
     }
     /* akker geschoffeld: een nieuwe akker ligt er nu; zaaien */

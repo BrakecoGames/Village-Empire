@@ -1,132 +1,209 @@
-"""Village Empire — winbare steenafzettingen voor de groeve (Quarry).
+"""Village Empire — winbare steenafzettingen voor de groeve (Quarry), uit de rotsen van KayKit.
 
-Uitvoer: public/models/deposits.glb met de nodes
-    deposit_<v>_<s>    v = 1..5 steensoort, s = 0..2 stadium (0 = vol, 1 = deels gewonnen, 2 = bijna op)
-    deposit_rubble     wat overblijft als de afzetting op is: een paar steenschilfers (alleen decoratie)
+Bron: 'KayKit : Forest Nature Pack 1.0 FREE' van Kay Lousberg (CC0), als zip in
+'03. Bronmateriaal/Natuur/KayKit Forest/' (niet in git; zie vendor/LICENSES.txt voor de downloadpagina).
 
-Steensoorten (subtiele verschillen in soort en kleur, zelfde stijl als de rotsblokken in crags.py):
-    1 graniet (grijs, iets roze, korstmos)   2 zandsteen (warm, gelaagd)   3 kalksteen (licht, wat mos)
-    4 leisteen (blauwgrijs, dunne lagen)    5 basalt (donker)
+Uitvoer: public/models/deposits.glb met losse stenen. De game (js/rocks.js) maakt er per tegel een groep van:
+    deposit_b1 … b3   grote ronde keien (Rock_3_G, H, K), met een klein vers breukvlak
+    deposit_h1 … h3   dezelfde keien, half gewonnen: twee grote, lichte hakvlakken
+    deposit_a1, a2    gelaagde, hoekige brokken (Rock_1_D, G) voor leisteen en basalt
+    deposit_g1, g2    dezelfde brokken, half gewonnen
+    deposit_m1, m2    middelgrote en kleine stenen aan de voet (Rock_3_A, C), licht van gewicht
+    deposit_rubble    steenschilfers: wat overblijft als de afzetting op is
 
-Herkenbaar als grondstof: een grote rotsformatie met vers gewonnen, lichte zaagvlakken en een paar ruw
-behakte blokken aan de voet. Per stadium verdwijnen eerst de kleinere stenen, en wordt de hoofdrots lager
-en smaller met meer zaagvlakken. De game (js/rocks.js) kiest het stadium bij de resterende hoeveelheid en laat
-de afzetting daarnaast nog iets krimpen per gewonnen steen.
-
-Elk los deel reikt tot DEPTH onder het maaiveld (gecontroleerd bij het bouwen): de game laat het model zo ver
-zakken dat de voet ook op een helling overal in de grond zit. Voetafdruk binnen ~0,34 tegel van het midden, zodat
-de steenhouwer op de rand van de tegel (0,46 van het midden) er niet in staat.
+Maat: elke losse steen is gemiddeld 1 breed (de game schaalt naar de echte maat) en loopt door tot DEPTH onder het
+maaiveld, vlak afgesneden: op een helling zakt hij in de grond zonder zwevende rand. De onderkant zelf (nooit te
+zien) is weggelaten. De kleuren zijn neutraal grijs; de game kleurt per steensoort (graniet, zandsteen, kalksteen,
+leisteen, basalt), zodat één vorm alle soorten kan zijn.
 Bouwen: npm run models -- deposits
 """
+import glob
 import math
 import os
 import random
 import sys
+import tempfile
+import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import bmesh  # noqa: E402
+import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 import ve_blender as ve  # noqa: E402
 import ve_rocks as vr  # noqa: E402
-from ve_rocks import Style, hewn_block, stone  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.environ.get("VE_KAYKIT_FOREST") or os.path.normpath(
+    os.path.join(HERE, "..", "..", "..", "..", "03. Bronmateriaal", "Natuur", "KayKit Forest"))
+DEPTH = 0.36
 
 args = ve.parse_args()
 ve.reset_scene()
 vr.palette({
-    # graniet
-    "Gra": (0x9A948E, 0.05), "GraL": (0xAEA8A0, 0.05), "GraD": (0x7E7873, 0.05), "GraP": (0xA0928C, 0.05), "GraC": (0xC4BEB4, 0.04),
-    # zandsteen
-    "San": (0xB39C7A, 0.05), "SanL": (0xC6B08C, 0.05), "SanD": (0x97805F, 0.05), "SanR": (0xA48B70, 0.05), "SanC": (0xD0BF9C, 0.04),
-    # kalksteen
-    "Lim": (0xBDB8A8, 0.05), "LimL": (0xCFCABA, 0.05), "LimD": (0x9E998B, 0.05), "LimW": (0xB3A994, 0.05), "LimC": (0xD8D4C6, 0.04),
-    # leisteen
-    "Sla": (0x7A818A, 0.05), "SlaL": (0x8F969E, 0.05), "SlaD": (0x626972, 0.05), "SlaG": (0x77807A, 0.05), "SlaC": (0xA0A7AD, 0.04),
-    # basalt
-    "Bas": (0x6F6C67, 0.05), "BasL": (0x85817B, 0.05), "BasD": (0x58554F, 0.05), "BasW": (0x77695C, 0.05), "BasC": (0x95918A, 0.04),
-    "Moss": (0x6F8F3A, 0.07), "MossL": (0x88A64A, 0.07), "Lichen": (0xB4B285, 0.04),
-    "RockFoot": (0x6E6B5E, 0.05), "Crack": (0x4E4B47, 0.03),
+    "Foot": (0x857F76, 0.03), "Low": (0xA8A39B, 0.03), "Mid": (0xBFBBB4, 0.03), "High": (0xD2CEC8, 0.03),
+    "Warm": (0xC4B9AA, 0.03), "Cut": (0xF6F2EA, 0.02),
 })
 
-TYPES = {
-    1: Style(base=("Gra", "GraL", "GraD"), warm="GraP", moss=0.06, lichen="Lichen", lichen_p=0.04, cut="GraC"),
-    2: Style(base=("San", "SanL", "SanD"), warm="SanR", moss=0.05, layers=48.0, cut="SanC"),
-    3: Style(base=("Lim", "LimL", "LimD"), warm="LimW", moss=0.12, cut="LimC"),
-    4: Style(base=("Sla", "SlaL", "SlaD"), warm="SlaG", moss=0.08, layers=80.0, cut="SlaC"),
-    5: Style(base=("BasL", "Bas", "BasD"), warm="BasW", moss=0.05, lichen="Lichen", lichen_p=0.05, cut="BasC"),
-}
-# vorm per soort: (breedte, diepte, hoogte) van de hoofdrots, en hoe hoekig (aantal punten, afschuining)
-SHAPE = {1: (0.25, 0.22, 0.27, 11, 0.24), 2: (0.27, 0.21, 0.23, 10, 0.22), 3: (0.25, 0.23, 0.25, 11, 0.26),
-         4: (0.26, 0.2, 0.25, 10, 0.2), 5: (0.23, 0.22, 0.29, 10, 0.22)}
-DEPTH = 0.15
-SEED = [0]
+
+def unpack(names):
+    zips = glob.glob(os.path.join(SRC, "*.zip"))
+    if not zips:
+        raise SystemExit(f"KayKit Forest ontbreekt in {SRC} (zie vendor/LICENSES.txt voor de downloadpagina)")
+    d = tempfile.mkdtemp(prefix="ve_forest_")
+    want = {f"{n}_Color1{e}" for n in names for e in (".gltf", ".bin")} | {"forest_texture.png"}
+    with zipfile.ZipFile(zips[0]) as z:
+        for n in z.namelist():
+            b = os.path.basename(n)
+            if "/gltf/" in n and b in want:
+                with open(os.path.join(d, b), "wb") as f:
+                    f.write(z.read(n))
+    return d
 
 
-def st(bm, R, c, s, style, **kw):
-    SEED[0] += 1
-    kw.setdefault("rot", (R.uniform(-0.08, 0.08), R.uniform(-0.08, 0.08), R.uniform(0, 6.28)))
-    stone(bm, c, s, R, style, depth=DEPTH, seed=SEED[0], **kw)
+BIG = ["Rock_3_G", "Rock_3_H", "Rock_3_K"]
+ANG = ["Rock_1_D", "Rock_1_G"]
+MID = ["Rock_3_A", "Rock_3_C"]
+DIR = unpack(BIG + ANG + MID)
 
 
-def block(bm, R, c, s, yaw, style):
-    """ruw behakt blok aan de voet (lichte zaagvlakken): het teken dat hier steen gewonnen wordt"""
-    hewn_block(bm, c, (s * 1.5, s * 1.15, s * 0.95), yaw, R, style, depth=DEPTH, tilt=R.uniform(-0.12, 0.12))
-
-
-def deposit(v, stage):
-    def fn(bm):
-        R = random.Random(500 + v * 17)                  # zelfde reeks voor elk stadium: zelfde rots, steeds kleiner
-        style = TYPES[v]
-        w, d, h, n, bev = SHAPE[v]
-        a1, a2, a3 = R.uniform(0, 6.28), 0.0, 0.0
-        a2 = a1 + R.uniform(1.9, 2.6)
-        a3 = a1 - R.uniform(1.9, 2.5)
-        yaw = R.uniform(0, 6.28)
-        # hoofdrots: per stadium lager en smaller, met zaagvlakken waar steen gewonnen is
-        k = (1.0, 0.82, 0.62)[stage]
-        cuts = []
-        if stage >= 1:
-            cuts.append(((0, 0, h * (1.2 if stage == 1 else 0.85)), (0.25 * math.cos(a1 + 1), 0.25 * math.sin(a1 + 1), 1.0), 255))
-            cuts.append(((math.cos(a2) * w * 0.55 * k, math.sin(a2) * w * 0.55 * k, 0), (math.cos(a2), math.sin(a2), 0.15), 255))
-        if stage >= 2:
-            cuts.append(((math.cos(a3) * w * 0.5 * k, math.sin(a3) * w * 0.5 * k, 0), (math.cos(a3), math.sin(a3), 0.1), 255))
-        rs = random.Random(900 + v)
-        st(bm, rs, (0, 0, h * 0.62 * k), (w * (0.92 + 0.08 * k), d * (0.92 + 0.08 * k), h * 1.15 * k), style, n=n, bevel=bev,
-           rot=(0.04, -0.03, yaw), cracks=1 if stage < 2 else 0, cuts=cuts)
-        # tweede rots (stadium 0 en 1)
-        if stage <= 1:
-            st(bm, random.Random(910 + v), (math.cos(a1) * 0.19, math.sin(a1) * 0.19, 0.06), (0.13, 0.12, 0.16 if stage == 0 else 0.12),
-               style, n=9, bevel=0.24, cracks=0)
-        # derde, kleinere rots (alleen vol)
-        if stage == 0:
-            st(bm, random.Random(920 + v), (math.cos(a2) * 0.22, math.sin(a2) * 0.22, 0.02), (0.1, 0.09, 0.1), style, n=8, bevel=0.25)
-        # ruw behakte blokken aan de voet: het teken dat hier steen gewonnen wordt
-        rb = random.Random(930 + v)
-        block(bm, rb, (math.cos(a3) * 0.24, math.sin(a3) * 0.24), 0.075, a3 + 0.4, style)
-        if stage >= 1:
-            block(bm, rb, (math.cos(a3 + 0.75) * 0.25, math.sin(a3 + 0.75) * 0.25), 0.06, a3 + 1.1, style)
-    return fn
-
-
-def rubble(bm):
-    # steenschilfers en een behakt blokje: wat overblijft van een uitgeputte afzetting
-    R = random.Random(77)
-    style = TYPES[1]
-    for k in range(5):
-        a = k * 1.05 + R.uniform(-0.3, 0.3)
-        r = R.uniform(0.06, 0.24)
-        s = R.uniform(0.035, 0.06)
-        st(bm, R, (math.cos(a) * r, math.sin(a) * r, 0.0), (s, s * 0.8, s * 0.45), TYPES[1 + k % 5], n=7, bevel=0.25, wobble=0.02)
-    block(bm, R, (0.05, -0.12), 0.05, 0.3, style)
-
-
-def model(name, fn, budget):
-    vr.ensure_order_reset()
+def load(name, ratio=1.0):
+    """KayKit-rots → bmesh met gedeelde hoekpunten (de bron splitst ze per normaal), eventueel lichter gemaakt."""
+    old = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(DIR, name + "_Color1.gltf"))
+    new = [o for o in bpy.data.objects if o not in old]
+    o = next(x for x in new if x.type == "MESH")
     bm = bmesh.new()
-    fn(bm)
+    bm.from_mesh(o.data)
+    bm.transform(o.matrix_world)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3)
+    if ratio < 1:
+        me = bpy.data.meshes.new("dec")
+        bm.to_mesh(me)
+        t = bpy.data.objects.new("dec", me)
+        bpy.context.collection.objects.link(t)
+        t.modifiers.new("d", "DECIMATE").ratio = ratio
+        ev = t.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        bm.free()
+        bm = bmesh.new()
+        bm.from_mesh(ev.to_mesh())
+        bpy.data.objects.remove(t)
+    for x in new:
+        bpy.data.objects.remove(x)
+    for f in bm.faces:
+        f.material_index = 0
+    return bm
+
+
+def shape(bm, height, ground, tilt=(0.0, 0.0), flat=0.0):
+    """maat 1 breed, `height` hoog boven de grond, `ground` = deel dat in de grond zit"""
+    bm.transform(Matrix.Rotation(tilt[0], 4, "X") @ Matrix.Rotation(tilt[1], 4, "Y"))
+    lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
+    w = (hi.x - lo.x + hi.y - lo.y) / 2
+    # breedste punt vlak boven de grond: een kei die half in de aarde ligt, niet een ei op zijn punt
+    zg = lo.z + (hi.z - lo.z) * ground
+    c = (lo + hi) / 2
+    for v in bm.verts:
+        v.co = Vector(((v.co.x - c.x) / w, (v.co.y - c.y) / w, (v.co.z - zg) / (hi.z - zg) * height))
+
+
+def cut(bm, co, no):
+    """vlakke snede met een licht, vers vlak; de kant waar `no` heen wijst verdwijnt"""
+    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector(co),
+                               plane_no=Vector(no).normalized(), clear_outer=True)
+    ed = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+    if ed:
+        for f in bmesh.ops.edgeloop_fill(bm, edges=ed).get("faces", []):
+            f.material_index = 9
+
+
+def ground_and_paint(bm, seed):
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    for v in bm.verts:                                       # voet: recht de grond in
+        if v.co.z < 0.0:
+            v.co.z = -DEPTH
+    zmin = min(v.co.z for v in bm.verts)
+    if zmin > -DEPTH + 1e-4:
+        for v in bm.verts:
+            if v.co.z < zmin + 0.02:
+                v.co.z = -DEPTH
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z < -DEPTH + 1e-4 for v in f.verts)], context="FACES")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    top = max(v.co.z for v in bm.verts)
+    # naar buiten gericht (de onderkant is open, dus zelf controleren)
+    s = sum((f.calc_center_median() - Vector((0, 0, top * 0.3))).dot(f.normal) * f.calc_area() for f in bm.faces)
+    if s < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.normal_update()
+    R = random.Random(seed)
+    names = []
+    for f in bm.faces:
+        h, nz = f.calc_center_median().z / top, f.normal.z
+        if f.material_index == 9:
+            names.append("Cut")
+        elif h < 0.06 and nz < 0.6:
+            names.append("Foot")
+        elif nz > 0.72:
+            names.append("High")
+        elif h < 0.34 or nz < 0.0:
+            names.append("Low")
+        else:
+            names.append("Warm" if R.random() < 0.18 else "Mid")
+    vr._apply_names(bm, names)
+
+
+def model(name, bm, seed, budget):
+    vr.ensure_order_reset()
+    ground_and_paint(bm, seed)
     return vr.finish(name, bm, DEPTH, budget)
 
 
-for v in range(1, 6):
-    for s in range(3):
-        model("deposit_%d_%d" % (v, s), deposit(v, s), budget=380)
-model("deposit_rubble", rubble, budget=340)
-ve.export_glb(args.out, budget=12000, normals=False)
+# grote keien: (hoogte, deel in de grond, richting van het hakwerk)
+P_BIG = [(0.60, 0.42, 0.5), (0.68, 0.38, 2.3), (0.50, 0.42, 5.4)]
+for n, (src, (h, g, a)) in enumerate(zip(BIG, P_BIG), 1):
+    ca, sa = math.cos(a), math.sin(a)
+    bm = load(src)
+    shape(bm, h, g)
+    cut(bm, (ca * 0.33, sa * 0.33, h * 0.62), (ca, sa, 0.75))                          # klein vers breukvlak: hier valt steen te winnen
+    model(f"deposit_b{n}", bm, n, 190)
+    bm = load(src)
+    shape(bm, h, g)
+    cut(bm, (ca * 0.22, sa * 0.22, 0), (ca, sa, 0.10))                                 # kant weggehakt
+    cut(bm, (0, 0, h * 0.74), (-sa * 0.32 - ca * 0.15, ca * 0.32 - sa * 0.15, 1.0))    # bovenkant eraf
+    model(f"deposit_h{n}", bm, n, 190)
+P_ANG = [(0.72, 0.22, 1.1, (0.13, -0.08)), (0.66, 0.3, 4.2, (-0.10, 0.15))]
+for n, (src, (h, g, a, t)) in enumerate(zip(ANG, P_ANG), 1):
+    ca, sa = math.cos(a), math.sin(a)
+    bm = load(src)
+    shape(bm, h, g, t)
+    cut(bm, (ca * 0.3, sa * 0.3, h * 0.66), (ca, sa, 0.8))
+    model(f"deposit_a{n}", bm, 20 + n, 150)
+    bm = load(src)
+    shape(bm, h, g, t)
+    cut(bm, (ca * 0.22, sa * 0.22, 0), (ca, sa, 0.08))
+    cut(bm, (0, 0, h * 0.72), (-sa * 0.3, ca * 0.3, 1.0))
+    model(f"deposit_g{n}", bm, 20 + n, 150)
+for n, (src, h, g) in enumerate(zip(MID, (0.54, 0.62), (0.42, 0.4)), 1):
+    bm = load(src, 0.62)
+    shape(bm, h, g)
+    model(f"deposit_m{n}", bm, 40 + n, 60)
+
+# puin: schilfers en brokjes, in echte maat (tegels)
+R = random.Random(77)
+allb = bmesh.new()
+for k in range(6):
+    b = load(MID[k % 2], 0.4)
+    shape(b, 0.5, 0.35)
+    if k % 3 == 1:
+        cut(b, (0, 0, 0.24), (0.3, 0.2, 1))
+    a, r, s = k * 1.05 + R.uniform(-0.35, 0.35), R.uniform(0.05, 0.24), R.uniform(0.07, 0.13)
+    b.transform(Matrix.Translation((math.cos(a) * r, math.sin(a) * r, 0)) @ Matrix.Rotation(R.uniform(0, 6.28), 4, "Z") @ Matrix.Diagonal((s, s * 0.8, s * 0.7, 1)))
+    me = bpy.data.meshes.new("t")
+    b.to_mesh(me)
+    b.free()
+    allb.from_mesh(me)
+    bpy.data.meshes.remove(me)
+DEPTH = 0.12
+model("deposit_rubble", allb, 77, 220)
+ve.export_glb(args.out, budget=3200, normals=False)
