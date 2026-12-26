@@ -140,13 +140,13 @@
     let pick;
     if (w.volc && w.volc[k]) pick = [5, 5, 5, 1, 5];
     else if (w.type[k] === 2 || (w.mount && w.mount[k] > 0.35)) pick = [4, 1, 4, 5, 1];
-    else if (w.type[k] === 3) pick = [2, 3, 2, 3, 1];
+    else if (w.type[k] === 3) pick = [2, 2, 3, 2, 2];
     else pick = [1, 3, 2, 1, 4];
     const reg = hash((i / 7) | 0, (j / 7) | 0, seed), own = hash(i, j, seed ^ 0x5bd1e995);
     return own % 100 < 18 ? pick[(own >>> 8) % 5] : pick[reg % 5];
   }
   // kleur per soort, gedeeld door het neutrale grijs van het model (docs/STIJLGIDS.md: natuursteen)
-  const COLOR = [null, 0x99938b, 0xb1986f, 0xaca695, 0x828993, 0x74706a].map(h => h && [((h >> 16) & 255) / 191, ((h >> 8) & 255) / 187, (h & 255) / 180]);
+  const COLOR = [null, 0x99938b, 0xb1986f, 0xaca695, 0x828993, 0x57534f].map(h => h && [((h >> 16) & 255) / 191, ((h >> 8) & 255) / 187, (h & 255) / 180]);
 
   /* ---------- waar ligt wat (puur: tegel + seed + w.rock; geen model nodig, dus overal gelijk) ---------- */
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];

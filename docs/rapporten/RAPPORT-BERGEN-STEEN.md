@@ -107,3 +107,50 @@ niet op rots kunnen.
   - De wereldtest verwachtte een kraterrand boven 6. De vulkaan is bewust lager; de grens is nu 4,5.
 - **Na die aanpassingen:** wereld, bergen, wildlife en natuur opnieuw gedraaid, 29 geslaagd en 0 mislukt.
   De volledige suite is daarna niet opnieuw gedraaid.
+
+## 7. Winbare stenen van KayKit, in natuurlijke groepen (december 2026, na v1.24.0)
+Git-checkpoint vóór dit werk: tag `checkpoint-voor-kaykit-rotsen` (commit `93b2b56`).
+
+- **Bron:** KayKit Forest Nature Pack 1.0, gratis versie (Kay Lousberg, CC0; licentie in de download gecontroleerd).
+  De gratis versie heeft 43 rotsen (17 + 8 + 18). Gebruikt: Rock_1_D, 1_G, 3_A, 3_C, 3_G, 3_H en 3_K. Origineel en
+  `License.txt` staan in `03. Bronmateriaal/Natuur/KayKit Forest`, niet in git. Zie ook `vendor/LICENSES.txt`.
+- **Modellen:** `npm run models -- deposits` maakt 13 vormen in één bestand van 64 kB (was 171 kB).
+- **Groepen (`js/rocks.js`, `layout()`):** elke tegel heeft een hoofdsteen, een paar kleine stenen aan de voet en soms een
+  steen op de grens met een buurtegel die ook steen heeft. Hoe meer buren, hoe groter de hoofdsteen; de grootste liggen dus
+  meestal in het midden. Alles volgt uit tegel, wereld-seed en `w.rock`: geen `Math.random`, geen trekking uit `rand`.
+- **Alleen het uiterlijk is anders:** hoeveelheid steen, tegels, bomen, terrein en de stand van het toeval zijn in drie werelden
+  (7932, 15851, 47527) bit voor bit gelijk aan v1.24.0. De save heeft geen nieuwe velden.
+- **Hakken:** acht zichtbare stappen: eerst verdwijnen de kleine stenen, vanaf 5 toont de hoofdsteen hakvlakken, vanaf 3 ligt
+  er puin, en dat blijft liggen. De steenhouwer staat naast de hoofdsteen (`VE.rockStand`). Gemeten op 157 plekken: nooit in
+  een steen, nooit op een bezette tegel; het houweel komt 0,36 voor hem neer en de steen begint op ongeveer 0,25.
+- **Gevonden tijdens het testen:** een boom krijgt bij het laden een ander plekje binnen zijn tegel. Een steentje vlak bij een
+  boom kon daardoor na laden verdwijnen. De stenen letten nu op de tegel van de boom, niet op zijn precieze plek.
+- **Streken:** donker basalt bij de vulkaan, warme zandsteen aan de kust, leisteen en graniet in de bergen. Winbare stenen zijn
+  kaal; decoratieve rotsen (`js/crags.js`) hebben mos.
+
+### Prestaties (3 werelden, start en berg, drie afstanden)
+| | Draw calls voor → na | Driehoeken in beeld voor → na | Alleen de winbare stenen |
+| --- | --- | --- | --- |
+| Desktop, wereld 7932, start, speelafstand | 128 → 134 | 544.225 → 536.367 | 13.596 → 9.667 |
+| Desktop, wereld 15851, start, uitgezoomd | 146 → 150 | 1.251.912 → 1.230.816 | 33.080 → 22.533 |
+| Mobiel, wereld 7932, start, speelafstand | 95 → 99 | 258.669 → 255.007 | 5.832 → 4.001 |
+| Mobiel, wereld 15851, berg, uitgezoomd | 98 → 104 | 367.364 → 354.762 | 17.352 → 11.051 |
+
+Over alle 36 metingen: 2 tot 11 draw calls meer (er zijn meer vormen) en 21 tot 43 % minder driehoeken voor de stenen. Het totaal
+aantal driehoeken in beeld verschilt 4 % minder tot 4 % meer.
+
+### Tests
+- Nieuw in `rotsen.spec.js`: groepen (plek, maat en vorm variëren, grootste in het midden, niets over een gebouw of pad, geen
+  trekking uit het toeval), de plek en de slag van de steenhouwer, en de terugval als het model niet laadt. De test voor
+  opslaan en laden vergelijkt nu vorm, plek, maat en draaiing van elke steen.
+- Geslaagd op de definitieve code, desktop en mobiel: `rotsen`, `determinisme` (ook Safari/WebKit), `opslag`, `natuur`.
+  `natuur › prestaties` faalde één keer op een tijdmeting terwijl een tweede testproces liep; los gedraaid 0,97 ms (grens 25).
+- Kort ervoor geslaagd, vóór de laatste correcties: `kerst`, `opslag-instellingen`, `doorgaan`.
+- Geslaagd op desktop, ook definitieve code: `oppakken`, `paden`, `piles`, `fundament`, `wereld`, `upgrades`, `verbeteringen`,
+  `doorspelen`.
+- De volledige suite is niet gedraaid.
+
+### Voorstel (niet uitgevoerd): decoratieve rotsen gelijktrekken
+De decoratieve rotsen van `js/crags.js` zijn eivormig, met fel mos en getekende scheuren. Naast de hoekige KayKit-stenen vallen
+ze van dichtbij op. Voorstel: `crag_rock_a … h` opnieuw maken uit dezelfde KayKit-rotsen, donkerder en met gedempt mos, zodat
+je ziet wat je kunt hakken. Plaatsing en aantallen blijven dan gelijk.
