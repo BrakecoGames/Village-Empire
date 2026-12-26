@@ -167,7 +167,7 @@ test('stapel al leeg voordat het neergelegde stuk getekend is: geen fout, plek v
   const bad = await page.evaluate(() => {
     const VE = window.VE, g = VE.game, bad = [], m = new THREE.Matrix4(), m0 = new THREE.Matrix4(); let n = 0;
     for (const t of ['farm', 'sawmill', 'windmill', 'bakery']) { const b = T.place(g, t); if (!b) continue;
-      for (const io of ['out', 'in']) for (const r of ['grain', 'flour', 'bread', 'planks', 'logs']) for (const q of [-1, NaN]) {
+      for (const io of ['out', 'in']) for (const r of ['grain', 'flour', 'bread', 'plank', 'log']) for (const q of [-1, NaN]) {
         const a = g.piles.pose(b, io, r, null, q, m); if (!a) continue; g.piles.pose(b, io, r, null, 0, m0); n++;
         if (!m.elements.every(Number.isFinite) || m.elements.some((v, i) => Math.abs(v - m0.elements[i]) > 1e-6)) bad.push([t, io, r, q]); } }
     return { bad, n }; });

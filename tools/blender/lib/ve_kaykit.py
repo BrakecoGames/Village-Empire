@@ -346,9 +346,11 @@ def finish(ps, name):
         high = max(0.0, min(1.0, rel.y / L * 1.6))            # boven de schouder: om het grote hoofd heen
         if name not in ("cheer", "wave"):
             rel.x = (1 if s == "R" else -1) * max(abs(rel.x) * (1 - 0.55 * up * (1 - high)), 0.095 * high)
-        rel = rel.normalized() * L * (0.9 - 0.06 * min(1.0, up))
+        rel = rel.normalized() * L * (0.7 if s == "R" and name in ("fish_strike", "fish_reel") else 0.9 - 0.06 * min(1.0, up))   # aanslaan: hengel dicht bij het lijf, anders haalt links hem niet
         arm_ik(ps, s, S + R["torso"] @ rel)
         R2, P2 = ps.world()
+        if name.startswith("fish_") and s == "R":             # hengel omhoog: naar buiten hellen, langs de capuchon
+            tools[s] = Matrix.Rotation(-0.6 * high, 3, "Z") @ tools[s]
         ps.set_world(h, tools[s], R2)
     if name in GRIP:
         R2, P2 = ps.world()

@@ -412,9 +412,9 @@ clip("fish_wait", 96, [  # rustig vasthouden, ademen, af en toe een klein rukje 
 ])
 clip("fish_cast", 48, [  # uitwerpen: hengel over de schouder naar achteren, vloeiend naar voren, uitzwaaien
     (0.0, dict(FW)),
-    (0.3, {"armR": k(rx=-2.0, rz=0.32), "tool": k(rx=-0.5), "torso": k(rx=-0.1, ry=-0.35), "head": k(rx=0.0, ry=0.2),
+    (0.3, {"armR": k(rx=-2.0, rz=0.32), "tool": k(rx=-0.35), "torso": k(rx=-0.1, ry=-0.12), "head": k(rx=0.0, ry=0.1),
            "legR": k(rx=-0.05, rz=0.04), "legL": k(rx=0.25, rz=-0.04), "hips": k(dy=-0.002), "armL": k(rx=-0.5, rz=-0.15)}),
-    (0.42, {"armR": k(rx=-2.05, rz=0.32), "tool": k(rx=-0.55)}),
+    (0.42, {"armR": k(rx=-2.05, rz=0.32), "tool": k(rx=-0.4)}),
     (0.58, {"armR": k(rx=-1.25, rz=0.18), "tool": k(rx=1.3), "torso": k(rx=0.18, ry=-0.02), "head": k(rx=0.12, ry=0.05),
             "legR": k(rx=-0.28, rz=0.04), "legL": k(rx=0.1, rz=-0.04), "hips": k(dy=-0.006), "armL": k(rx=-0.8, rz=-0.1)}),
     (0.72, {"armR": k(rx=-0.83, ry=-0.7, rz=0.0), "tool": k(rx=1.2), "torso": k(rx=0.1, ry=0.2)}),
@@ -434,9 +434,9 @@ clip("fish_reel", 24, [   # binnenhalen: kleine pompbewegingen met de gebogen he
 ])
 clip("fish_land", 24, [   # landen: hengel bijna rechtop, de vis zwaait naar binnen, de linkerhand pakt hem
     (0.0, dict(FS, armR=k(rx=-1.45, ry=-0.72, rz=0.0), tool=k(rx=0.42))),
-    (0.4, {"armR": k(rx=-2.1, rz=0.25), "tool": k(rx=0.12), "torso": k(rx=-0.04, ry=0.18), "head": k(rx=0.24, ry=0.3),
+    (0.4, {"armR": k(rx=-2.1, rz=0.25), "tool": k(rx=0.12), "torso": k(rx=-0.04, ry=0.1), "head": k(rx=0.24, ry=0.3),
            "armL": k(rx=-1.25, rz=0.2), "legR": k(rx=-0.12, rz=0.04), "legL": k(rx=0.1, rz=-0.04), "hips": k(dy=-0.003)}),
-    (1.0, {"armR": k(rx=-2.0, rz=0.25), "tool": k(rx=0.18), "torso": k(rx=0.02, ry=0.24), "head": k(rx=0.2, ry=0.34),
+    (1.0, {"armR": k(rx=-2.0, rz=0.25), "tool": k(rx=0.18), "torso": k(rx=0.02, ry=0.12), "head": k(rx=0.2, ry=0.34),
            "armL": k(rx=-0.95, rz=0.12), "hips": k(dy=-0.002)}),
 ])
 RODW = dict(armR=k(rx=-0.42, rz=0.2), tool=k(rx=0.62))      # hengel schuin omhoog naast het lijf

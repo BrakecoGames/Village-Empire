@@ -421,12 +421,18 @@ mat4 veSkin(){ float w = aBone.z / 255.; mat4 m = veBone(aBone.x); return w > .9
       _q.set(P[l + 3], P[l + 4], P[l + 5], P[l + 6]).slerp(_qb, w);
       _l.compose(_p.set(P[l] * k, P[l + 1] * k, P[l + 2] * k), _q, _one); W[L.lo].multiplyMatrices(W[L.up], _l);
       _l.compose(_p.set(P[e] * k, P[e + 1] * k, P[e + 2] * k), _q.set(P[e + 3], P[e + 4], P[e + 5], P[e + 6]), _one); W[L.end].multiplyMatrices(W[L.lo], _l);
+      return D / (L.la + L.lb);                                                              // nodige rek: boven max raakt de hand het doel niet
     }
     /* linkerhand aan de hengel (rod = rechterhand, hengel langs y) of naar de vis (target, wereld) */
     ikArmL(s, W, I, target, rod) {
+      const L = this.A.limbs.armL, u = L.up * 7, P = s._pose, R = (L.la + L.lb) * 1.05;
       _inv.copy(W[I.torso]).invert();
-      if (rod) _r0.set(0, 0.075, 0).applyMatrix4(rod); else _r0.copy(target);
-      _r0.applyMatrix4(_inv); this.ik(s, 'armL', _r0, 1, 1.12);
+      for (let y = 0.075; y > 0.02; y -= 0.0125) {                                           // zo ver boven de rechterhand als de arm reikt
+        if (rod) _r0.set(0, y, 0).applyMatrix4(rod); else _r0.copy(target);
+        _r0.applyMatrix4(_inv);
+        if (!rod || Math.hypot(_r0.x - P[u], _r0.y - P[u + 1], _r0.z - P[u + 2]) < R) break;
+      }
+      s._ikS = this.ik(s, 'armL', _r0, 1, 1.12);
     }
 
     sample(name, t, out) {

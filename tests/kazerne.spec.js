@@ -241,14 +241,15 @@ test.describe('Kazerne en soldaten', () => {
     for (const k in r.best) expect(r.best[k].length).toBeLessThan(6);
     expect(new Set(Object.values(r.best).flat()).size).toBeGreaterThanOrEqual(4);          // de sterke punten zijn verdeeld
     expect(r.bow).toBe('bow');
-    // het renderen: elk type zijn eigen helm en wapen in de hand
+    // het renderen: elk type zijn eigen hoofddeksel of koker en wapen in de hand
     const rend = await page.evaluate(() => {
       const VE = window.VE, g = VE.game, sr = g.sr;
       sr.render(g.settlers);
       const n = k => (sr.part[k] ? sr.part[k].mesh.count : -1);
+      const f = k => ['', '_lo'].reduce((a, e) => a + (sr.fig && sr.fig[k + e] ? sr.fig[k + e].mesh.count : 0), 0);   // vol en licht figuur samen
       const w = k => (sr.weapons && sr.weapons[k] ? sr.weapons[k].mesh.count : -1);
-      return { glb: VE.settlerSource, helms: ['helm_nasal', 'hood_archer', 'helm_plume', 'hood_rogue', 'helm_fur', 'helm_brim'].map(h => n('head__' + h)),
-        shields: [n('armL__shield_round'), n('armL__shield_kite')], weapons: VE.WEAPONS.map(w) };
+      return { glb: VE.settlerSource, helms: ['helmet', 'visor', 'bearhat', 'mask', 'quiver'].map(f),
+        shields: [n('toolL__shield_round'), n('toolL__shield_kite')], weapons: VE.WEAPONS.map(w) };
     });
     console.log('render', JSON.stringify(rend));
     if (rend.glb === 'glb') {

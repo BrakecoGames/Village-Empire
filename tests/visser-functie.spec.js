@@ -56,8 +56,8 @@ test.describe('visser functioneel', () => {
         expect(Math.abs(f.bob[1] - f.water), `fase ${f.ph}: dobber op het wateroppervlak`).toBeLessThan(0.01);
         expect(f.ground, 'water diep genoeg').toBeLessThan(-0.05);
       }
-      // de linkerhand pakt de hengel (arm hooguit iets opgerekt)
-      if (f.ph === 'wait' || f.ph === 'reel') expect(f.ikS, `fase ${f.ph}: linkerhand aan de hengel`).toBeLessThan(1.4);
+      // de linkerhand raakt de hengel echt (de arm rekt hooguit 12%)
+      if (f.ph === 'wait' || f.ph === 'reel') expect(f.ikS, `fase ${f.ph}: linkerhand aan de hengel`).toBeLessThan(1.12);
     }
     checkErrors(errors);
   });
