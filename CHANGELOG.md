@@ -1,6 +1,10 @@
 # Changelog
 
 ## v1.24.0 (2026-12-26)
+- Soldaten kunnen zelf verkennen. Met + en − in het soldatenpaneel of de Barracks kies je hoeveel; de knop Scout stuurt de gekozen
+  soldaten. Elke verkenner zoekt een eigen richting, vecht als hij een vijand tegenkomt en mijdt vijandelijk gebied. Is alles
+  bekend wat te voet bereikbaar is, dan loopt hij terug naar zijn plek. Een ander bevel stopt het verkennen.
+- In het bouwmenu staat op elke kaart een cijfer: hoeveel van dat gebouw je hebt staan. Een bouwplaats telt pas mee als hij af is.
 - Bewoners pakken goederen zichtbaar op en leggen ze zichtbaar neer: omdraaien, door de knieën, vastpakken, optillen en dan
   pas lopen. Het goed blijft op zijn plek tot de handen het raken en ligt daarna waar het is neergezet. Dit geldt voor alle
   goederen, dragers, bouwers en vakmensen. Een stam of steen (0,6 s) gaat langzamer dan een brood of vis (0,45 s).
@@ -8,7 +12,7 @@
   metaal zijn origineel, de stof (cape, sjaal of kleding) heeft de kleur van het beroep. Bij tegenstanders de spelerskleur.
 - Soldaten hebben een nieuwe uitrusting: ridderhelm, vizier, berenmuts, masker, pijlenkoker en schilden in hun eigen kleur.
 - Lopen, hakken, houwen, hameren, spitten, zwaaien en juichen komen uit de KayKit-animaties; de rest is opnieuw afgesteld.
-- Alle 27 easter eggs, de kerstmutsen, het gereedschap en de visser met hengel zijn er nog. De spade zit nu goed om in de hand.
+- Alle 27 easter eggs, de kerstmutsen (nieuw model, past op elk hoofd), het gereedschap en de visser met hengel zijn er nog. De spade zit nu goed om in de hand.
 - Dragers lopen iets sneller, zodat het dorp bijna evenveel maakt als eerst (gemeten: ongeveer 2% minder vervoer).
 - Bij een lege stapel kon het tekenen van een voorwerp een fout geven; dat is hersteld.
 - Waarden: `VE.HAND` in `js/handling.js`, figuur per beroep in `FIG` en `KIT` in `js/settler-glb.js`.

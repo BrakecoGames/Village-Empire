@@ -66,6 +66,7 @@ async function perf(page) {
 
 test.describe('camera', () => {
   test('links en rechts slepen verplaatsen, middelste knop draait, klikken selecteert en bouwt', async ({ page }, info) => {
+    test.setTimeout(240_000);
     test.skip(info.project.name !== 'desktop', 'muis: desktop');
     const errors = trackErrors(page);
     await openGame(page);

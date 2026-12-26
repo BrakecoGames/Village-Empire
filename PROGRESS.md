@@ -5,6 +5,8 @@ Status: gebouwd, uitslag van de tests in TEST_REPORT.md. Niet geüpload. Herstel
 2. [x] Model: `tools/blender/lib/ve_kaykit.py`, `ve_rig.py`, `models/settler.py`, `models/combat.py`.
 3. [x] Tekenen: `js/settler-glb.js` (buigen in de shader, botmatrices in een textuur; vraagt WebGL2, anders de oude reservebewoners).
 4. [x] Tests: `tests/oppakken.spec.js`.
+5. [x] Verkennen: `js/scout.js`, commando `scoutUnits`, knoppen in `js/army-ui.js`. Tests: `tests/verkennen.spec.js`.
+6. [x] Aantal per gebouw: `buildCounts` in `js/ui.js`.
 
 # PROGRESS: kerstversie, v1.23.0 (2026-12-25)
 

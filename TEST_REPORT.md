@@ -1,3 +1,23 @@
+# Testrapport v1.24.0: oppakken, KayKit-bewoners, verkennen, aantal per gebouw (2026-12-26)
+
+De hele suite is voor de upload niet afgemaakt: op verzoek eerder geüpload.
+
+| Reeks | Geslaagd | Mislukt | Daarna los herhaald |
+|---|---|---|---|
+| Computer, ruim de helft van de suite (124 van 237 uitgevoerd) | 120 | 4 | alle 4 geslaagd |
+| Mobiel: touch, game, mobiel-ui, kazerne, oppakken, fundament, opslag-instellingen | 22 | 1 | geslaagd (2x) |
+| Verkennen en bouwmenu (`tests/verkennen.spec.js`), computer en mobiel | 10 | 0 | |
+| Determinisme, computer en Safari-motor | 6 | 0 | |
+
+De mislukte tests:
+- eiland en valgeluid (computer): los geslaagd. Oorzaak niet vastgesteld; de computer was zwaar belast.
+- gevecht met 300 soldaten (computer): los geslaagd. Rekentijd simulatie + tekenen 3,2 + 4,0 ms; v1.23.0 3,1 + 3,7 ms.
+- camera met de muis (computer): tijdslimiet van 90 s te krap. Duurt 2,0 minuten, ook op v1.23.0. Limiet is nu 240 s.
+- kazerne (mobiel): dubbeltik van de test niet herkend; los twee keer geslaagd.
+- zagerij, 3 tests over geluidssterkte (computer): mislukken eerder vandaag, op v1.23.0 net zo. Niet door deze versie.
+
+Niet getest: echte telefoon, Firefox, echte CrazyGames/Poki-pagina.
+
 # Testrapport v1.23.0: kerstversie (2026-12-25)
 
 | Reeks | Geslaagd | Mislukt |
