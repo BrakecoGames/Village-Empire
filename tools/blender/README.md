@@ -117,6 +117,11 @@ en `.../KayKit Character Animations/pack.zip` (CC0, gratis te downloaden bij kay
   ellebogen, knieën en voeten op de grond (`finish`).
 - Stof die de beroepskleur krijgt staat per figuur in `ve_kaykit.py`. Gemeten paslengte: regel `VE-STRIDE` in de uitvoer.
 
+## Winbare stenen (`models/deposits.py` → `public/models/deposits.glb`)
+`npm run models -- deposits`. Nodig: `03. Bronmateriaal/Natuur/KayKit Forest/KayKit_Forest_Nature_Pack_1.0_FREE.zip` (CC0, gratis bij
+kaylousberg.itch.io/kaykit-forest). 13 losse vormen van 1 breed; `js/rocks.js` maakt er per tegel een groep van en kleurt per
+steensoort. Verander je een hakrichting in `P_BIG` of `P_ANG`, pas dan ook `CUTDIR` in `js/rocks.js` aan.
+
 ## Wilde dieren (`models/animals.py` → `public/models/animals.glb`)
 
 Zeven soorten (konijn, ree, hert, wild zwijn, vos, eekhoorn, zangvogel), opgebouwd zoals de bewoners:
@@ -159,7 +164,7 @@ terrein liggen, ook op een helling.
 
 - `crags.glb`: `crag_rock_a … _h` (acht losse rotsblokken), `crag_pebble_1 … _3` (kiezels) en de formaties
   `crag_tor`, `crag_outcrop`, `crag_ridge`, `crag_scree`, `crag_cliff`. Game: `js/crags.js`.
-- `deposits.glb`: `deposit_<soort>_<stadium>` (5 steensoorten × 3 stadia) en `deposit_rubble`. Game: `js/rocks.js`.
+- `deposits.glb`: zie Winbare stenen hierboven (KayKit). Game: `js/rocks.js`.
 - Beide exporteren **zonder normalen** (`ve.export_glb(..., normals=False)`): hoekpunten worden gedeeld en het
   bestand is ruim drie keer kleiner. De game rekent per driehoek een vlakke normaal uit (`VE.bakeGlbNode`).
 - Bouwen: `npm run models -- crags deposits`.

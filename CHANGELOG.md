@@ -1,5 +1,14 @@
 # Changelog
 
+## Nog niet gepubliceerd (na v1.24.0)
+- De winbare stenen zijn vervangen door de rotsen uit KayKit Forest Nature Pack (Kay Lousberg, CC0). Ze staan niet meer één
+  per tegel op een rij, maar in natuurlijke groepen: grote en kleine door elkaar, sommige tegen elkaar aan, de grootste
+  meestal in het midden. Oude saves krijgen ze vanzelf.
+- Bij elke gewonnen steen slinkt de groep: eerst verdwijnen de kleine stenen, dan krijgt de grote lichte hakvlakken, en aan
+  het eind blijft er puin over.
+- De steenhouwer staat naast de steen, kijkt ernaar en raakt hem met zijn houweel.
+- De kaart, de hoeveelheid steen en de startplekken zijn gelijk gebleven.
+
 ## v1.24.0 (2026-12-26)
 - Soldaten kunnen zelf verkennen. Met + en − in het soldatenpaneel of de Barracks kies je hoeveel; de knop Scout stuurt de gekozen
   soldaten. Elke verkenner zoekt een eigen richting, vecht als hij een vijand tegenkomt en mijdt vijandelijk gebied. Is alles

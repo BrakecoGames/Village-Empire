@@ -247,10 +247,11 @@ test.describe('Rotsen en steenafzettingen', () => {
     });
     // waar komt de punt van het houweel neer, gezien vanuit de kijkrichting? (in beeld, anders wordt hij niet getekend)
     await look(page, await page.evaluate(() => { const s = window.VE.game.settlers[0]; window.VE.game.speed = 0; s.hidden = false; return [s.x, s.z]; }), 5, 0.7, 0.7);
-    r.tip = await page.evaluate(() => {
+    r.tip = await page.evaluate(async () => {
       const VE = window.VE, g = VE.game, V = (x, y, z) => new THREE.Vector3(x, y, z), s = g.settlers[0], P = g.sr.tools && g.sr.tools.pick.mesh;
         Object.assign(s, { hidden: false, mode: 'work', role: 'mason', tool: 'pick', act: 'pick', moving: false, path: null, carry: null, rot: 0, pr: 0, h: null, ap: 6 });
-        for (let q = 0; q < 4; q++) g.sr.render([s], 0.5);
+        // de overgang naar de hakbeweging loopt in echte tijd: even blijven tekenen (pr = vorige kijkrichting, ook 0)
+        for (let q = 0; q < 6; q++) { g.sr.render([s], 0.5); await new Promise(f => setTimeout(f, 60)); }
         const m = new THREE.Matrix4(), A = P.geometry.attributes.position; let tip = null;
         P.getMatrixAt(0, m); for (let q = 0; q < A.count; q++) { const v = V(A.getX(q), A.getY(q), A.getZ(q)).applyMatrix4(m), d = Math.hypot(v.x - VE.ipos(s, 'x'), v.z - VE.ipos(s, 'z')); if (!tip || d > tip[0]) tip = [d, Math.atan2(v.x - VE.ipos(s, 'x'), v.z - VE.ipos(s, 'z'))]; }
         return tip;
@@ -259,7 +260,7 @@ test.describe('Rotsen en steenafzettingen', () => {
     expect(r.n).toBeGreaterThan(80);
     expect(r.inside).toBe(0); expect(r.blocked).toBe(0);
     expect(r.far / r.n).toBeLessThan(0.03);                                          // alleen op heel steile hellingen
-    expect(Math.abs(r.tip[1])).toBeLessThan(0.2);                                    // recht vooruit (was 0,86 rad opzij)
+    expect(Math.abs(r.tip[1])).toBeLessThan(0.2);                                    // recht vooruit, naar de steen
     expect(r.tip[0]).toBeGreaterThan(0.3);
     expect(errs(errors)).toEqual([]);
   });

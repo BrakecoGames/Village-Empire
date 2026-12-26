@@ -35,3 +35,11 @@ The font files are unmodified copies from Google Fonts and carry the same copyri
   Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
   Free for personal and commercial use, attribution not required. Changes: lighter versions, own skeleton of 17 nodes,
   profession colours on cloth, own work, carry, fishing and combat animations (tools/blender/lib/ve_kaykit.py).
+
+../public/models/deposits.glb (stone deposits)
+  Based on "KayKit : Forest Nature Pack 1.0 (FREE)", by Kay Lousberg, www.kaylousberg.com
+  https://kaylousberg.itch.io/kaykit-forest
+  Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
+  Free for personal, educational and commercial use, attribution not required (License.txt in the download).
+  Used: Rock_1_D, Rock_1_G, Rock_3_A, Rock_3_C, Rock_3_G, Rock_3_H, Rock_3_K. Changes: reshaped, partly simplified, set into
+  the ground, quarried versions with cut faces, own colours (tools/blender/models/deposits.py).

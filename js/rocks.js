@@ -245,7 +245,8 @@
     for (let q = 0; q < 8; q++) {
       const a = i + NB[q][0], b = j + NB[q][1];
       if (mask & (1 << q)) { const dx = Math.max(a - p.x, 0, p.x - a - 1), dz = Math.max(b - p.z, 0, p.z - b - 1); if (dx * dx + dz * dz < r * r) return false; }
-      if (mask & (256 << q)) { const T = w.tree[b * N + a]; if (T && VE.M.sq(T.x - p.x) + VE.M.sq(T.z - p.z) < VE.M.sq(r + 0.1)) return false; }
+      // boom: het midden van zijn tegel, niet T.x/T.z (een boom krijgt na het laden een ander plekje binnen zijn tegel)
+      if (mask & (256 << q) && VE.M.sq(a + 0.5 - p.x) + VE.M.sq(b + 0.5 - p.z) < VE.M.sq(r + 0.2)) return false;
     }
     return true;
   }
