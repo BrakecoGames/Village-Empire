@@ -1,11 +1,13 @@
 # Testrapport v1.24.0: oppakken, KayKit-bewoners, verkennen, aantal per gebouw (2026-12-26)
 
-De hele suite is voor de upload niet afgemaakt: op verzoek eerder geüpload.
+De hele suite was bij de upload niet af (op verzoek eerder geüpload) en is daarna afgemaakt.
 
 | Reeks | Geslaagd | Mislukt | Daarna los herhaald |
 |---|---|---|---|
 | Computer, ruim de helft van de suite (124 van 237 uitgevoerd) | 120 | 4 | alle 4 geslaagd |
-| Mobiel: touch, game, mobiel-ui, kazerne, oppakken, fundament, opslag-instellingen | 22 | 1 | geslaagd (2x) |
+| Computer, de rest (na de upload) | 106 | 4 | muziek geslaagd (2x), kazerne 2 van 3, zagerij (2) niet herhaald |
+| Mobiel, hele suite (na de upload) | 165 | 5 | alle 5 geslaagd (2x of vaker) |
+| Mobiel vooraf: touch, game, mobiel-ui, kazerne, oppakken, fundament, opslag-instellingen | 22 | 1 | geslaagd (2x) |
 | Verkennen en bouwmenu (`tests/verkennen.spec.js`), computer en mobiel | 10 | 0 | |
 | Determinisme, computer en Safari-motor | 6 | 0 | |
 
@@ -14,7 +16,18 @@ De mislukte tests:
 - gevecht met 300 soldaten (computer): los geslaagd. Rekentijd simulatie + tekenen 3,2 + 4,0 ms; v1.23.0 3,1 + 3,7 ms.
 - camera met de muis (computer): tijdslimiet van 90 s te krap. Duurt 2,0 minuten, ook op v1.23.0. Limiet is nu 240 s.
 - kazerne (mobiel): dubbeltik van de test niet herkend; los twee keer geslaagd.
-- zagerij, 3 tests over geluidssterkte (computer): mislukken eerder vandaag, op v1.23.0 net zo. Niet door deze versie.
+- zagerij, 3 tests over geluidssterkte (computer): mislukten eerder vandaag, op v1.23.0 net zo. Niet door deze versie. In de volledige
+  ronde mislukten er 2 (0,00197 en 0,00180, grens 0,002).
+
+Na de upload:
+- kazerne, dubbeltik (computer en mobiel): 1 in plaats van 2 soldaten gekozen in de drukke ronde; los niet meer gezien.
+- kazerne, patrouille (computer, 1 van 3 en 1 van 10 los): fout in de test. De tik viel op een gebouw en het spel koos dat gebouw. De test
+  zoekt nu een plek zonder gebouw ervoor. Daarna 16 van 16 geslaagd (computer en mobiel).
+- muziek, volume (computer en mobiel): tijdslimiet van 90 s gehaald door de drukte; los 1,1 tot 1,3 minuten.
+- gevecht en vuurwapens (mobiel): los twee keer geslaagd.
+- eiland, "baai te voet bereikbaar" (mobiel, eerder computer): echte fout, hangt af van het willekeurige eiland. Op 40 eilanden was bij 12
+  minstens een van de drie havenplekken onbereikbaar; de plek van de eerste start bij 2. De wereldmaker is niet veranderd sinds v1.23.0.
+  Geen gevolg voor de speler: havenplekken worden nog nergens gebruikt. Niet opgelost; nodig voor er havens komen.
 
 Niet getest: echte telefoon, Firefox, echte CrazyGames/Poki-pagina.
 

@@ -144,11 +144,12 @@ test.describe('Kazerne en soldaten', () => {
     // doel op de grond (een beloopbare tegel een stukje verderop)
     const tgt = await page.evaluate(() => {
       const VE = window.VE, g = VE.game, s = g.soldiers()[0], w = g.world, N = VE.N;
-      for (let r = 2; r < 6; r++) for (let a = 0; a < 12; a++) {
+      for (let r = 2; r < 9; r++) for (let a = 0; a < 12; a++) {
         const x = s.x + Math.cos(a) * r * 0.5, z = s.z + Math.sin(a) * r * 0.5 + 0.3, k = Math.floor(z) * N + Math.floor(x);
         if (!w.walkable(k) || w.door[k]) continue;
         const p = window.T.ground(x, z), el = document.elementFromPoint(p.x, p.y);
         if (el !== VE.view.renderer.domElement) continue;
+        const hit = VE.ui.pick(p.x, p.y); if (!hit || hit.b) continue;                       // een gebouw ervoor: dan kiest een tik dat gebouw
         if (g.soldierAt(x, z, 0.5)) continue;
         return { x, z, sx: p.x, sy: p.y };
       }
@@ -170,10 +171,11 @@ test.describe('Kazerne en soldaten', () => {
     await page.locator('#infoPanel [data-act="armyMode"][data-arg="patrol"]').click();
     const tgt2 = await page.evaluate(t => {
       const VE = window.VE, g = VE.game, w = g.world, N = VE.N;
-      for (const dx of [1.5, -1.5, 1.2, -1.2, 1.8, -1.8]) for (const dz of [0, -0.6, 0.6, -1.2]) {
+      for (const dx of [1.5, -1.5, 1.2, -1.2, 1.8, -1.8, 1, -1, 2.2, -2.2]) for (const dz of [0, -0.6, 0.6, -1.2, 1.2, -1.8, 1.8, -2.4, 2.4]) {
         const x = t.x + dx, z = t.z + dz, k = Math.floor(z) * N + Math.floor(x);
         if (!w.walkable(k) || w.door[k] || g.soldierAt(x, z, 0.5)) continue;
         const p = window.T.ground(x, z);
+        const hit = VE.ui.pick(p.x, p.y); if (!hit || hit.b) continue;                       // een gebouw ervoor: dan kiest een tik dat gebouw
         if (document.elementFromPoint(p.x, p.y) === VE.view.renderer.domElement) return { sx: p.x, sy: p.y };
       }
       return null;
