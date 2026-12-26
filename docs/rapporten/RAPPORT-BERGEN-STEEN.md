@@ -108,7 +108,7 @@ niet op rots kunnen.
 - **Na die aanpassingen:** wereld, bergen, wildlife en natuur opnieuw gedraaid, 29 geslaagd en 0 mislukt.
   De volledige suite is daarna niet opnieuw gedraaid.
 
-## 7. Winbare stenen van KayKit, in natuurlijke groepen (december 2026, na v1.24.0)
+## 7. Winbare stenen van KayKit, in natuurlijke groepen (v1.25.0, december 2026)
 Git-checkpoint vóór dit werk: tag `checkpoint-voor-kaykit-rotsen` (commit `93b2b56`).
 
 - **Bron:** KayKit Forest Nature Pack 1.0, gratis versie (Kay Lousberg, CC0; licentie in de download gecontroleerd).
@@ -145,7 +145,7 @@ aantal driehoeken in beeld verschilt 4 % minder tot 4 % meer.
   opslaan en laden vergelijkt nu vorm, plek, maat en draaiing van elke steen.
 - Geslaagd op de definitieve code, desktop en mobiel: `rotsen`, `determinisme` (ook Safari/WebKit), `opslag`, `natuur`.
   `natuur › prestaties` faalde één keer op een tijdmeting terwijl een tweede testproces liep; los gedraaid 0,97 ms (grens 25).
-- Kort ervoor geslaagd, vóór de laatste correcties: `kerst`, `opslag-instellingen`, `doorgaan`.
+- Vlak voor publicatie geslaagd op desktop en mobiel: `version`, `kerst`, `opslag-instellingen`, `doorgaan`.
 - Geslaagd op desktop, ook definitieve code: `oppakken`, `paden`, `piles`, `fundament`, `wereld`, `upgrades`, `verbeteringen`,
   `doorspelen`.
 - De volledige suite is niet gedraaid.

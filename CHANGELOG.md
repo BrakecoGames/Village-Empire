@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet gepubliceerd (na v1.24.0)
+## v1.25.0 (2026-12-26)
 - De winbare stenen zijn vervangen door de rotsen uit KayKit Forest Nature Pack (Kay Lousberg, CC0). Ze staan niet meer één
   per tegel op een rij, maar in natuurlijke groepen: grote en kleine door elkaar, sommige tegen elkaar aan, de grootste
   meestal in het midden. Oude saves krijgen ze vanzelf.
