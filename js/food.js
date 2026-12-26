@@ -115,7 +115,7 @@
     if (s.mode === 'build' && s.work && s.work.builder === s) s.work.builder = null;
     if (s.task) this.failTask(s);
     if (s.entry && this.releaseTrainee) this.releaseTrainee(s);
-    if (s.carry) { this.addGoods(s.carry, 1, s.x, s.z); s.carry = null; }
+    this.emptyHands(s);
     this.settlers = this.settlers.filter(x => x !== s);
     this.stats.left = (this.stats.left || 0) + 1;
     if (s.owner === this.me) emit('toast', { text: '😞 A hungry settler left your village. Make more bread, fish or meat!' });
@@ -136,10 +136,11 @@
     const r = this.pickFood(s); if (!r) return false;
     const src = this.sourceFor(r, s.x, s.z, true); if (!src) return false;
     src.outRes[r] = (src.outRes[r] || 0) + 1; this.sd = true;
+    this.emptyHands(s);
     s.meal = { r: r, src: src, back: back || null, st: 'go', t: 0 };
     if (back) { s.wstate = 'eat'; s.hidden = false; s.x = back.dx; s.z = back.dz; }
     else s.mode = 'eat';
-    s.act = null; s.carry = null;
+    s.act = null;
     if (!this.walkToB(s, src, VE.K('atFood'))) {
       // niet te bereiken: alles terug zoals het was (de aanroeper beslist wat hij verder doet)
       src.unreach = this.time + 6; this.dropMeal(s);

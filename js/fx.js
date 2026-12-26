@@ -214,20 +214,6 @@
   const PILE_B = VE.ITEM_SCALE;
   const INST = 1400;                      // max. items per goed in de hele wereld
 
-  /* vakken toewijzen per opslag: elk goed houdt zijn vak(ken) zolang het er ligt (stapels springen niet) */
-  function allocSlots(b, nSlots, counts) {
-    const A = b._slots || (b._slots = {}), used = new Set();
-    const need = r => counts[r] > 0 ? Math.ceil(counts[r] / LAYOUT[r].length) : 0;
-    for (const r in A) {
-      A[r] = A[r].filter(i => i < nSlots).slice(0, need(r));
-      if (!A[r].length) delete A[r]; else for (const i of A[r]) used.add(i);
-    }
-    const free = () => { for (let i = 0; i < nSlots; i++) if (!used.has(i)) { used.add(i); return i; } return -1; };
-    for (const r of VE.RES_ORDER) if (need(r) && !A[r]) { const i = free(); if (i < 0) break; A[r] = [i]; }      // eerst elk goed één vak
-    for (const r of VE.RES_ORDER) while (A[r] && A[r].length < need(r)) { const i = free(); if (i < 0) break; A[r].push(i); }
-    return A;
-  }
-
   /* wapenrek: RACK_N gleuven naast elkaar; zwaarden en dolken met de punt omlaag, de rest met de kop omhoog,
      licht achterover tegen de bovenste regel. Items liggen in hun model plat met de lengte langs x (punt +x). */
   const RACK_N = 6, RACK_SP = 0.05, RACK_LEAN = 0.16;
@@ -254,6 +240,10 @@
     if (rot) { _rq.setFromAxisAngle(_RY, rot); _q.premultiply(_rq); }
   }
 
+  function sitePos(b, i, up) {
+    if (up) return [b.size > 1 ? -0.78 + i * 0.36 : (i % 2 ? 0.34 : -0.34), b.size / 2 + 0.17 + (b.size > 1 ? 0 : Math.floor(i / 2) * 0.2)];
+    return [(i % 2 ? 1 : -1) * (b.size > 1 ? 0.88 : 0.27), b.size > 1 ? 0.5 : 0.47];
+  }
   class StockpileRender {
     constructor(root) {
       const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 5, specular: 0x111111 });
@@ -284,6 +274,63 @@
       const md = VE.buildModel(b.type, b.level);
       return (md.slots && md.slots.length ? md.slots : (VE.STORE_SLOTS && VE.STORE_SLOTS[b.type] && VE.STORE_SLOTS[b.type][b.level - 1])) || [];
     }
+    /* stuk q van een stapel op (ox, oy, oz) van gebouw b: matrix in _m */
+    place(r, b, ox, oy, oz, q, seed) {
+      const lay = LAYOUT[r], L = lay.length, sc = PILE_B;
+      oy += Math.floor(q / L) * LAYER_H[r] * sc; q %= L;
+      const p = lay[q], jit = NEAT.has(r) ? 0 : ((q * 37 + seed * 13) % 7 - 3) * 0.012;
+      pileRot(p, jit);
+      // het vak draait mee met het gebouw (alle gebouwen staan recht, deur naar +z)
+      _m.compose(_p.set(b.cx + ox + p.x * sc, b.y + oy + p.y * sc, b.cz + oz + p.z * sc), _q, _s.set(sc, sc, sc));
+      return _m;
+    }
+    /* vissoort van stuk q; een neergelegde vis houdt de soort die de drager in handen had (b._fsp) */
+    kind(b, seed, q) { const o = b._fsp && b._fsp[seed + ':' + q]; return o !== undefined ? o : (q * 7 + seed * 3 + (q >> 2)) % 4; }
+    /* waar het stuk ligt dat iemand oppakt of neerzet (js/handling-fx.js): zelfde regels als update() */
+    at(b, io, r, up, q) {
+      const S = up || (!b.built ? b : null), L = LAYOUT[r].length;
+      if (S) {
+        const i = Object.keys(S.cost || b.def.cost || {}).indexOf(r), o = sitePos(b, i, !!up);
+        return { o: [o[0], 0.02, o[1]], q: Math.min(q, L * 2 - 1), seed: b.id * 7 };
+      }
+      if (b.store) {
+        const sl = this.slotsOf(b), A = b.vak || {}, a = A[r] || [], n = a.length, c = Math.floor(q / L);
+        if (!sl.length) return null;
+        if (!n || c >= n) { const i = VE.vakAt(b, r, q); if (i >= 0 && a.indexOf(i) < 0) return { o: sl[i], q: q % L, seed: b.id + n }; }
+        if (!n) return null;
+        return { o: sl[a[c % n]], q: q % L + Math.min(2, Math.floor(c / n)) * L, seed: b.id + c % n };
+      }
+      const md = VE.buildModel(b.type, b.level), weapon = VE.RES[r].weapon === true;
+      if (io === 'in') {
+        const racks = b.def.barracks ? (md.racks || VE.RACKS_SPOT[b.type]) : null;
+        if (racks && weapon) { let k = q; for (const w of VE.WEAPONS) { if (w === r) break; k += b.input[w] || 0; } const rk = racks[Math.floor(k / RACK_N)]; return rk ? { rack: rk, k: k % RACK_N } : null; }
+        const spots = md.inp && md.inp.length ? md.inp : VE.IN_SPOT[b.type]; if (!spots || b.def.market) return null;
+        const i = VE.RES_ORDER.filter(x => (b.input[x] > 0 || x === r) && !(racks && VE.RES[x].weapon === true)).indexOf(r);
+        return spots[i] ? { o: spots[i], q: Math.min(q, L * 2 - 1), seed: b.id * 3 } : null;
+      }
+      const spot = md.pile || VE.PILE_SPOT[b.type], rack = md.rack || VE.RACK_SPOT[b.type];
+      if (rack && weapon) { let k = q; for (const w of VE.WEAPONS) { if (w === r) break; k += b.output[w] || 0; } return { rack: rack, k: Math.min(k, RACK_N - 1) }; }
+      if (!spot) return null;
+      const i = VE.RES_ORDER.filter(x => (b.output[x] > 0 || x === r) && !(rack && VE.RES[x].weapon === true)).indexOf(r);
+      return { o: [spot[0] + SIDE[Math.min(i, SIDE.length - 1)], spot[1], spot[2]], q: Math.min(q, L - 1), seed: b.id };
+    }
+    pose(b, io, r, up, q, out) {
+      const a = this.at(b, io, r, up, q); if (!a) return false;
+      if (a.rack) { rackPose(r, a.k, a.rack); out.compose(_rw.set(b.cx + a.rack[0] + _rp.x, b.y + a.rack[1] + _rp.y, b.cz + a.rack[2] + _rp.z), _q, _s.set(PILE_B, PILE_B, PILE_B)); }
+      else out.copy(this.place(r, b, a.o[0], a.o[1], a.o[2], a.q, a.seed));
+      return true;
+    }
+    /* hoeveel stuks er nu op die stapel getekend worden */
+    amount(b, io, r, up) {
+      const S = up || (!b.built ? b : null);
+      if (S) { let u = S.used || 0; for (const k of Object.keys(S.cost || b.def.cost || {})) { const del = S.delivered[k] || 0, take = Math.min(del, u); if (k === r) return del - take; u -= take; } return 0; }
+      return (b.store ? b.store : io === 'in' ? b.input : b.output)[r] || 0;
+    }
+    species(b, q, io, up) { const a = this.at(b, io, 'fish', up, q); return a ? this.kind(b, a.seed, a.q) : 0; }
+    setSpecies(b, q, sp, io, up) {
+      const a = this.at(b, io, 'fish', up, q); if (!a || sp === undefined) return;
+      const o = b._fsp || (b._fsp = {}), key = a.seed + ':' + a.q; if (o[key] !== sp) { o[key] = sp; this.sig = ''; }
+    }
     update(game) {
       // itemmodellen uit Blender later binnen: geometrie verwisselen
       if ((VE.itemGeoVer || 0) !== this.gv) {
@@ -296,10 +343,11 @@
       for (const b of game.buildings) {
         if (!b.alive || !b.built || !b.store || !(b.def.pile || b.def.depot)) continue;
         let any = false; for (const r in b.store) if (b.store[r] > 0) { any = true; sig += b.id + r + b.store[r] + ','; }
-        if (!any) { b._slots = null; continue; }
+        if (!any) continue;
         const slots = this.slotsOf(b);
         if (!slots.length) continue;
-        stores.push({ b: b, slots: slots, A: allocSlots(b, slots.length, b.store), sc: PILE_B });
+        stores.push({ b: b, slots: slots, A: b.vak || VE.syncVak(b) || {}, sc: PILE_B });
+        const A = b.vak; for (const r in A) sig += A[r].join('.') + '/';
         sig += b.level + ':' + b.y.toFixed(2) + (slots.g ? 'g' : '') + slots.length + ';';
       }
       // productiebedrijven: elk stuk in de uitvoervoorraad (b.output) is één item op de stapel
@@ -359,25 +407,17 @@
         let n = 0;
         const put = (b, ox, oy, oz, sc, q, seed) => {
           if (n >= INST) return;
-          const sp = FX ? (q * 7 + seed * 3 + (q >> 2)) % 4 : 0;
-          oy += Math.floor(q / L) * LAYER_H[r] * sc; q %= L;
-          const p = lay[q], jit = neat ? 0 : ((q * 37 + seed * 13) % 7 - 3) * 0.012;
-          pileRot(p, jit);
-          // het vak draait mee met het gebouw (alle gebouwen staan recht, deur naar +z)
-          _m.compose(_p.set(b.cx + ox + p.x * sc, b.y + oy + p.y * sc, b.cz + oz + p.z * sc), _q, _s.set(sc, sc, sc));
+          const sp = FX ? this.kind(b, seed, q) : 0;
+          this.place(r, b, ox, oy, oz, q, seed);
           if (sp) FX[sp].mesh.setMatrixAt(FX[sp].n++, _m);
           else mesh.setMatrixAt(n++, _m);
         };
         for (const st of stores) {
           const S = st.A[r]; if (!S) continue;
-          // gelijk verdeeld over de vakken van dit goed; meer dan één stapel per vak: hoger stapelen (max. 3 lagen)
-          let left = st.b.store[r] || 0;
-          const per = Math.min(L * 3, Math.ceil(left / S.length));
-          for (let k = 0; k < S.length && left > 0; k++) {
-            const sl = st.slots[S[k]], amt = Math.min(per, left);
-            for (let q = 0; q < amt; q++) put(st.b, sl[0], sl[1], sl[2], st.sc, q, st.b.id + k);
-            left -= amt;
-          }
+          // vak voor vak gevuld; past het er niet in, dan een laag stapel erbovenop (max. 3 lagen). Zelfde volgorde als
+          // VE.vakAt (js/handling.js): daar zet de drager het volgende stuk neer
+          const amt = Math.min(L * 3 * S.length, st.b.store[r] || 0);
+          for (let q = 0; q < amt; q++) { const c = Math.floor(q / L), k = c % S.length, sl = st.slots[S[k]]; put(st.b, sl[0], sl[1], sl[2], st.sc, q % L + Math.floor(c / S.length) * L, st.b.id + k); }
         }
         const weapon = VE.RES[r].weapon === true;
         for (const pr of prod) {
@@ -418,9 +458,7 @@
           // vaste kant per materiaal (volgorde in de kosten), links en rechts van de ingang;
           // bij een upgrade vóór het bestaande gebouw, op de stoep (de deur staat bij grote gebouwen rechts)
           const b = st.b, idx = st.keys.indexOf(r);
-          let x, z;
-          if (st.up) { x = b.size > 1 ? -0.78 + idx * 0.36 : (idx % 2 ? 0.34 : -0.34); z = b.size / 2 + 0.17 + (b.size > 1 ? 0 : Math.floor(idx / 2) * 0.2); }
-          else { x = (idx % 2 ? 1 : -1) * (b.size > 1 ? 0.88 : 0.27); z = b.size > 1 ? 0.5 : 0.47; }
+          const [x, z] = sitePos(b, idx, st.up);
           for (let q = 0; q < amt; q++) put(b, x, 0.02, z, PILE_B, q, b.id * 7);
         }
         mesh.count = n; VE.upInst(mesh, n);

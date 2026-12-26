@@ -162,7 +162,7 @@
     return false;
   }
   P.assignTrainee = function (s, b, e) {
-    e.s = s; e.st = 'walk'; s.entry = e; s.work = b; s.mode = 'train'; s.role = 'recruit'; s.tool = null; s.act = null; s.carry = null;
+    e.s = s; e.st = 'walk'; s.entry = e; s.work = b; s.mode = 'train'; s.role = 'recruit'; s.tool = null; s.act = null; this.emptyHands(s); s.mode = 'train';
     const ok = this.walkToB(s, b, VE.K('enterYard'));
     if (!ok) { this.releaseTrainee(s); b.unreach = this.time + 6; }
   };
@@ -241,6 +241,7 @@
   };
   P.makeSoldier = function (s, t) {
     const S = SOL[t];
+    this.emptyHands(s);                                                // wat hij droeg gaat naar een opslag
     s.mode = 'soldier'; s.role = 'soldier'; s.weapon = S.weapon; s.spd = S.speed; s.act = null; s.tool = null; s.carry = null; s.hidden = false;
     s.sol = { t: t, hp: S.hp, ord: 'hold', h: [s.x, s.z], pts: null, pi: 0, wait: 0, face: s.rot };
     return s;

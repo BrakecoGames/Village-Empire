@@ -620,8 +620,8 @@
     woodcutter: [-0.24, 0.06, 0.34], quarry: [0.26, 0.06, 0.27], sawmill: [-0.15, 0.06, 0.34],
     farm: [0.3, 0.06, 0.27], windmill: [0.3, 0.06, 0.27], bakery: [-0.03, 0.06, 0.34],
     fisher: [0.14, 0.095, 0.1], vineyard: [-0.04, 0.06, 0.33], winery: [0.07, 0.06, 0.34],
-    hunter: [0.3, 0.06, 0.3], butcher: [0.16, 0.06, 0.33], coalmine: [0.3, 0.06, 0.34], ironmine: [0.3, 0.06, 0.34], coppermine: [0.3, 0.06, 0.34],
-    goldmine: [0.3, 0.06, 0.34], stonemine: [0.3, 0.06, 0.34], sulfurmine: [0.3, 0.06, 0.34], powdermill: [-0.05, 0.06, 0.36], smelter: [-0.1, 0.06, 0.34], weaponsmith: [0.22, 0.06, 0.4]
+    hunter: [0.3, 0.06, 0.3], butcher: [0.16, 0.06, 0.33], coalmine: [0.27, 0.06, 0.27], ironmine: [0.27, 0.06, 0.27], coppermine: [0.27, 0.06, 0.27],
+    goldmine: [0.27, 0.06, 0.27], stonemine: [0.3, 0.06, 0.22], sulfurmine: [0.2, 0.06, 0.3], powdermill: [0, 0.06, 0.42], smelter: [-0.1, 0.06, 0.34], weaponsmith: [0.45, 0.04, 0.42]
   };
   /* Stapels aangeleverde grondstoffen (b.input), op volgorde van VE.RES_ORDER. Blender-markers 'in0', 'in1' …
      gaan voor; dit is de reserve. */
@@ -629,12 +629,12 @@
     sawmill: [[0.3, 0.06, 0.36]], windmill: [[-0.3, 0.06, 0.34]], bakery: [[-0.33, 0.06, 0.36]], pigfarm: [[0.72, 0.06, 0.28]], butcher: [[-0.27, 0.06, 0.25]],
     winery: [[-0.3, 0.06, 0.36]], tavern: [[-0.32, 0.06, 0.38], [0.06, 0.06, 0.4]],
     smelter: [[0.17, 0.06, 0.37], [0.37, 0.06, 0.37], [-0.36, 0.06, 0.38]],
-    weaponsmith: [[-0.42, 0.06, 0.1], [-0.42, 0.06, 0.34]],
+    weaponsmith: [[-0.4, 0.054, 0.1], [0.3, 0.054, 0.4]],
     barracks: [[0.66, 0.072, -0.2]],
-    powdermill: [[0.42, 0.06, 0.4], [0.42, 0.06, 0.2], [-0.42, 0.06, 0.12]]
+    powdermill: [[0.42, 0.06, 0.4], [0.42, 0.06, 0.3], [-0.42, 0.06, 0.06]]
   };
   /* wapenrek: [x, y (voetplank), z, draaiing]; Blender-marker 'rack' gaat voor */
-  VE.RACK_SPOT = { weaponsmith: [0.2, 0.07, 0.36, 0] };
+  VE.RACK_SPOT = { weaponsmith: [-0.24, 0.064, 0.3, 0] };
   /* kazerne: twee wapenrekken (Blender-markers rack0, rack1 gaan voor) */
   VE.RACKS_SPOT = { barracks: [[-0.6, 0.064, -0.27, 0], [-0.18, 0.064, -0.27, 0]] };
   /* oefenplekken per level: [x, y, z, kijkrichting, soort] met .t = pop/schijf (Blender: st<i>_<soort>, tg<i>) */

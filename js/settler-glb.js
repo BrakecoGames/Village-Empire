@@ -261,7 +261,7 @@
       this.world = []; for (let i = 0; i < N; i++) this.world.push(new THREE.Matrix4());
       this.frame = 0; this.quality = 1; this.ft = 16; this.lastT = 0; this.slowT = 0; this.fastT = 0;
       this.stats = { settlers: 0, instances: 0, drawn: 0 };
-      this.corpses = [];
+      this.corpses = []; this.ghosts = [];
     }
     /* een gevallen soldaat (uit combatTick → killSoldier): een kopie die alleen nog in beeld is */
     addCorpse(s) {
@@ -425,6 +425,15 @@
       }
     }
 
+    /* de vangst in de linkerhand van de visser (matrix in _mt) */
+    fishPose(s, W, I, look, T) {
+      _fx.set(0, 0, 1).transformDirection(W[I.torso]); _fy.set(0, 1, 0).transformDirection(W[I.torso]);
+      _fz.crossVectors(_fx, _fy).normalize(); _fy.crossVectors(_fz, _fx).normalize();
+      _mt.makeBasis(_fx, _fy, _fz); _l.makeRotationY(-0.5); _mt.multiply(_l); _l.makeRotationZ(-0.35 + Math.sin(T * 9 + s.id) * 0.06); _mt.multiply(_l);
+      const sc = VE.ITEM_SCALE * 0.85 * S * look.sx; _mt.scale(_sv.set(sc, sc, sc));
+      _mt.setPosition(_sv.setFromMatrixPosition(W[I.toolL]));
+    }
+
     put(key, M, col) {
       const p = this.part[key]; if (!p) return;
       if (p.n >= p.mesh.instanceMatrix.count) return;
@@ -476,10 +485,10 @@
         if (!s._pose) { s._pose = new Float32Array(N * 7); s._from = new Float32Array(N * 7); s._blend = 0; s._clip = null; }
         const pick = this.choose(s, T);
         if (pick[0] !== s._clip) {
-          if (s._clip) { s._from.set(s._pose); s._blend = BLEND; }
+          if (s._clip) { s._from.set(s._hb ? s._base : s._pose); s._blend = BLEND; }
           s._clip = pick[0];
         }
-        const skip = far && this.quality < 1 && ((this.frame + s.id) & 1) && !s._blend;   // verre bewoners: halve update
+        const skip = far && this.quality < 1 && ((this.frame + s.id) & 1) && !s._blend && !s.h;   // verre bewoners: halve update
         if (!skip) {
           this.sample(pick[0], pick[1], s._pose);
           if (s._blend > 0) {
@@ -493,6 +502,7 @@
             s._blend = Math.max(0, s._blend - fdt);          // in echte tijd, ook bij lage framerate
           }
         }
+        if (s.h) { (s._base || (s._base = new Float32Array(N * 7))).set(s._pose); s._hb = true; this.handPose(s); } else s._hb = false;                       // oppakken en neerleggen (js/handling-fx.js)
         // ---- wereldmatrices van de rig-nodes
         let lean = 0; if (s.act === 'sow') lean = 0.12;
         _q.setFromAxisAngle(UP, VE.irot(s));
@@ -545,6 +555,9 @@
           else if (s.carry === 'fish') holdFish = true;
           else if (!s.moving && !(ph && ph.ph === 'cast' && ph.k > 0.12 && ph.k < 0.8)) fistL = this.ikArmL(s, W, I, null, W[I.tool]);
         }
+        const inHand = s.carry || (s.h && s.h.r), rodFish = holdFish || (fisher && s.tool === 'rod' && inHand === 'fish');
+        if (inHand && !rodFish) this.handItem(s, null);
+        else if (rodFish && s.h) { this.fishPose(s, W, I, look, T); if (this.handItem(s, _mt.clone())) holdFish = true; }
         for (const side of ['R', 'L']) {
           if (fisher) {
             this.put('armR__sleeve_rolled', W[I['arm' + side]], rc[0]);
@@ -580,22 +593,19 @@
           this.putWeapon(s.weapon, HOLD[s.weapon] && HOLD[s.weapon].left ? left : W[I.tool]);
           if (s.weapon === 'dagger') this.putWeapon('dagger', left);
         }
-        if (s.carry && this.items[s.carry]) {
+        if (s.carry && rodFish && !s.h) {
           let it = this.items[s.carry];
           if (s.carry === 'fish') it = this.fishSp[s._fsp !== undefined ? s._fsp : hash(s.id, 5) % 4];
           if (holdFish && I.toolL !== undefined) {
             // de vangst in de linkerhand: kop iets omlaag, langs de kijkrichting, naar buiten gedraaid
             if (it.n < it.mesh.instanceMatrix.count) {
-              _fx.set(0, 0, 1).transformDirection(W[I.torso]); _fy.set(0, 1, 0).transformDirection(W[I.torso]);
-              _fz.crossVectors(_fx, _fy).normalize(); _fy.crossVectors(_fz, _fx).normalize();
-              _mt.makeBasis(_fx, _fy, _fz); _l.makeRotationY(-0.5); _mt.multiply(_l); _l.makeRotationZ(-0.35 + Math.sin(T * 9 + s.id) * 0.06); _mt.multiply(_l);
-              const sc = VE.ITEM_SCALE * 0.85 * S * look.sx; _mt.scale(_sv.set(sc, sc, sc));
-              _mt.setPosition(_sv.setFromMatrixPosition(W[I.toolL]));
+              this.fishPose(s, W, I, look, T);
               it.mesh.setMatrixAt(it.n++, _mt);
             }
-          } else if (it.n < it.mesh.instanceMatrix.count) { _l.makeRotationY(0.08); _l.scale(_sv.set(VE.ITEM_SCALE, VE.ITEM_SCALE, VE.ITEM_SCALE)); _ry.multiplyMatrices(W[I.carry], _l); it.mesh.setMatrixAt(it.n++, _ry); }
+          }
         }
       }
+      this.drawGhosts(fdt);
       let inst = 0, drawn = 0;
       const fin = o => { const m = o.mesh; m.count = o.n; m.visible = o.n > 0; inst += o.n; if (o.n) { drawn++; VE.upInst(m, o.n); } };
       for (const k in this.part) fin(this.part[k]);

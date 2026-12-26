@@ -724,10 +724,12 @@
       return s;
     }
     walkTo(s, tk, cb, fx, fz) {
-      const sk = this.tileOf(s.x, s.z);
+      const out = s.out;                                 // staat op het erf van een gebouw: eerst terug naar de deur
+      const sk = out ? s.outK : this.tileOf(s.x, s.z);
       const path = this.pf.find(sk, tk);
       if (!path) return false;
-      const pts = [];
+      const pts = out ? out.slice() : [];
+      s.out = null;
       for (let n = 1; n < path.length; n++) {
         const k = path[n], i = k % N, j = (k / N) | 0, last = n === path.length - 1;
         if (last && fx !== undefined) pts.push([fx, fz]);
@@ -776,22 +778,12 @@
       s.mode = 'carry'; s.task = { res: res, src: src, dst: dst, picked: false, up: up || null }; s.tool = null; s.act = null;
       src.outRes[res] = (src.outRes[res] || 0) + 1; this.sd = true;
       const I = (up || dst).incoming; I[res] = (I[res] || 0) + 1;
-      if (!this.walkToB(s, src, K('pickup'))) this.failTask(s, true);
+      if (!this.walkToHand(s, src, 'out', res, null, K('pickup'))) this.failTask(s, true);
     }
-    pickup(s) {
-      const t = s.task; if (!t) return;
-      if (!t.src.alive) { this.failTask(s); return; }
-      const h = this.held(t.src);
-      t.src.outRes[t.res]--; this.sd = true;
-      if (!(h[t.res] > 0)) { this.failTask(s); return; }
-      h[t.res]--;
-      t.picked = true; s.carry = t.res;
-      if (t.src.def.pile) this.checkPiles();
-      if (!t.dst.alive) { this.redirect(s); return; }
-      if (!this.walkToB(s, t.dst, K('deliver'))) this.redirect(s);
-    }
+    // pickup(), deliver() en het oppakken en neerleggen zelf: js/handling.js
     /* bestemming weg of onbereikbaar: naar een Storehouse dat het aanneemt, anders terug naar de bron */
     redirect(s) {
+      this.clearHand(s);
       const t = s.task, I0 = (t.up || t.dst).incoming;
       if (t.dst.alive && I0[t.res]) I0[t.res]--;
       let st = this.depotFor(t.res, s.x, s.z, t.dst), back = false;
@@ -799,33 +791,19 @@
       t.up = null;
       if (st) {
         t.dst = st; t.back = back; st.incoming[t.res] = (st.incoming[t.res] || 0) + 1;
-        if (this.walkToB(s, st, K('deliver'))) return;
+        if (this.walkToHand(s, st, this.putIo(t), t.res, null, K('deliver'))) return;
         st.incoming[t.res]--;
       }
       this.dropCarry(s);
     }
     /* noodgeval (nergens heen te lopen): het goed gaat naar een opslag, het verdwijnt nooit */
     dropCarry(s) {
+      this.clearHand(s);
       if (s.carry) this.addGoods(s.carry, 1, s.x, s.z);
       s.carry = null; s.task = null; s.mode = 'idle'; s.path = null; s.cb = null;
     }
-    deliver(s) {
-      const t = s.task; if (!t) return;
-      const d = t.dst;
-      if (!d.alive) { this.redirect(s); return; }
-      if (t.up && d.up !== t.up) { this.redirect(s); return; }       // upgrade intussen klaar of afgebroken
-      const I = (t.up || d).incoming;
-      if (I[t.res]) I[t.res]--;
-      this.sd = true;
-      if (t.up) t.up.delivered[t.res] = (t.up.delivered[t.res] || 0) + 1;
-      else if (!d.built) d.delivered[t.res] = (d.delivered[t.res] || 0) + 1;
-      else if (d.store) d.store[t.res] = (d.store[t.res] || 0) + 1;
-      else if (t.back) d.output[t.res] = (d.output[t.res] || 0) + 1;
-      else if (d.def.recipes && !this.rcp(d).inp[t.res]) d.output[t.res] = (d.output[t.res] || 0) + 1;
-      else d.input[t.res] = (d.input[t.res] || 0) + 1;
-      s.carry = null; s.task = null; s.mode = 'idle'; s.wt = 0.2;
-    }
     failTask(s, early) {
+      this.clearHand(s);
       const t = s.task;
       if (t) {
         if (!t.picked) {
@@ -1124,8 +1102,9 @@
         if (f.mow || f.state === 'cut') { f.mow = 0; if (f.state === 'cut') f.state = 'grown'; if (!f.dead && this.nature.setFieldM) this.nature.setFieldM(f); }
       }
       s.mowField = null;
-      if (s.carry && b) this.addGoods(s.carry, 1, s.x, s.z);
-      s.carry = null; s.mode = 'idle'; s.role = 'carrier'; s.tool = null; s.act = null; s.work = null; s.hidden = false; s.path = null; s.cb = null; s.wstate = null; s.wt = 0.5;
+      this.clearHand(s);
+      if (s.carry) this.addGoods(s.carry, s.cn || 1, s.x, s.z);
+      s.carry = null; s.cn = 0; s.out = null; s.mode = 'idle'; s.role = 'carrier'; s.tool = null; s.act = null; s.work = null; s.hidden = false; s.path = null; s.cb = null; s.wstate = null; s.wt = 0.5;
       if (b) { s.x = b.dx; s.z = b.dz + 0.1; }
     }
     goAct(s, b, tk, fx, fz, face, act, time, done) {
@@ -1139,15 +1118,7 @@
       if (face) s.rot = VE.M.atan2(face[0] - s.x, face[1] - s.z);
       s.onAct = done;
     }
-    goHome(s, b, carry, done) {
-      s.carry = carry; s.wstate = 'walk'; s.act = null;
-      if (!this.walkToB(s, b, K('home', b, carry, done || null))) this.k_home(s, b, carry, done || null);
-    }
-    k_home(s, b, carry, done) {
-      if (!b.alive || b.worker !== s) { if (carry) { this.addGoods(carry, 1, s.x, s.z); s.carry = null; } this.freeWorker(s); return; }
-      s.carry = null; s.hidden = true; s.wstate = 'inside'; s.wt = 1.0; s.x = b.dx; s.z = b.dz;
-      if (done) this.runK(s, done);
-    }
+    // goHome() en k_home(): js/handling.js
     produce(b, res, n) {
       b.output[res] = (b.output[res] || 0) + n; this.sd = true;
       this.stats.produced[res] = (this.stats.produced[res] || 0) + n;
@@ -1339,7 +1310,7 @@
       if (r.dead) { this.goHome(s, b, null); return; }
       this.nature.mineRock(r);
       emit('dust', { x: r.x, y: w.heightAt(r.x, r.z) + 0.2, z: r.z, n: 5, stone: true });
-      this.goHome(s, b, 'stone', K('produce', b, 'stone', 1));
+      this.grab(s, b, 'stone', 1, K('produce', b, 'stone', 1));
     }
     /* akker geschoffeld: een nieuwe akker ligt er nu; zaaien */
     k_hoed(s, b, f, k, act, grain) {
@@ -1366,7 +1337,7 @@
       if (act === 'harvest') {
         if (f.dead) { this.goHome(s, b, null); return; }
         f.state = 'empty'; f.growth = 0; this.nature.setFieldM(f);
-        this.goHome(s, b, res, K('produce', b, res, 1));
+        this.grab(s, b, res, 1, K('produce', b, res, 1));
       } else {
         if (f && !f.dead) { f.state = 'growing'; f.growth = 0; this.nature.setFieldM(f); }
         else if (!f && this.freeTile(k)) { const nf = this.nature.addField(i, j, d.fieldKind, b); if (nf) b.fields.push(nf); }
@@ -1380,7 +1351,7 @@
     k_bound(s, b, f) {
       s.resv = null; f.reserved = false;
       if (!f.dead) { f.state = 'empty'; f.growth = 0; this.nature.setFieldM(f); }
-      this.goHome(s, b, b.def.out, K('produce', b, b.def.out, 1));
+      this.grab(s, b, b.def.out, 1, K('produce', b, b.def.out, 1));
     }
     k_fished(s, b, fx, fz, wx, wz, hit) {
       // de plons en de vis aan de lijn tekent js/fishing.js; zonder die weergave een plons bij de oever
@@ -1410,7 +1381,7 @@
         if (L.long) this.nature.removeLog(L.long);
         for (const p of L.pieces) this.nature.removeLog(p);
         b.lumber = null; s.resv = null;
-        this.goHome(s, b, 'log', K('produce', b, 'log', 2));
+        this.goHome(s, b, 'log', K('produce', b, 'log', 2), 2);
       }
     }
     k_buckCrown(s, b) {
@@ -1424,7 +1395,7 @@
       const c = [C.x + dir[0] * len * 0.5, C.z + dir[1] * len * 0.5], sx = c[0] + side[0] * 0.2, sz = c[1] + side[1] * 0.2;
       b.status = 'Cutting the tree into logs';
       const ok = this.goAct(s, b, this.tileOf(sx, sz), sx, sz, c, 'chop', b.def.buck / 2 / gm, K('buckMid', b));
-      if (!ok) { if (L.long) this.nature.removeLog(L.long); L.long = null; b.lumber = null; this.goHome(s, b, 'log', K('produce', b, 'log', 2)); }
+      if (!ok) { if (L.long) this.nature.removeLog(L.long); L.long = null; b.lumber = null; this.goHome(s, b, 'log', K('produce', b, 'log', 2), 2); }
     }
     k_buckMid(s, b) {
       const L = b.lumber; if (!L || !L.long) { this.goHome(s, b, null); return; }
@@ -1438,13 +1409,19 @@
       const p = L.pieces[0], side = [p.dir[1], -p.dir[0]];
       const sx = p.x + side[0] * 0.16, sz = p.z + side[1] * 0.16;
       b.status = 'Carrying logs home';
-      const ok = this.goAct(s, b, this.tileOf(sx, sz), sx, sz, [p.x, p.z], 'sow', 0.55, K('pickLog', b));   // bukken en optillen
-      if (!ok) this.k_pickLog(s, b);
+      const ok = this.goAct(s, b, this.tileOf(sx, sz), sx, sz, [p.x, p.z], null, 0, K('pickLog', b));
+      if (!ok) { this.k_gripLog(s, b); this.goHome(s, b, 'log', K('produce', b, 'log', 1)); }
     }
+    /* naast de stam: door de knieën en optillen (js/handling.js); de stam ligt er tot de handen hem pakken */
     k_pickLog(s, b) {
+      const L = b.lumber, p = L && L.pieces[0];
+      if (!p) { this.goHome(s, b, null); return; }
+      s.tool = null; s.wstate = 'walk';
+      this.startHand(s, 'up', 'log', p, { log: p, on: K('gripLog', b), then: K('carryHome', b, 'log', K('produce', b, 'log', 1)) });
+    }
+    k_gripLog(s, b) {
       const L = b.lumber;
       if (L && L.pieces.length) { this.nature.removeLog(L.pieces[0]); L.pieces.shift(); if (!L.pieces.length) b.lumber = null; }
-      this.goHome(s, b, 'log', K('produce', b, 'log', 1));
     }
     /* weggevallen werk van een houthakker (sloop, werker weg): liggende boom en stammen opruimen, hout niet kwijt */
     dropLumber(b) {
@@ -1507,7 +1484,7 @@
       if (dep.amount <= 0) { b.working = false; this.goHome(s, b, null); return; }
       VE.Mining.take(w, dep);
       emit('dust', { x: dep.x, y: w.heightAt(dep.x, dep.z) + 0.12, z: dep.z, n: 4, color: 0xf2d73a });
-      this.goHome(s, b, d.out, K('produce', b, d.out, 1, true));
+      this.grab(s, b, d.out, 1, K('produce', b, d.out, 1, true));
     }
     /* jager: sluipt naar een dier, gooit een net; lukt het, dan brengt hij het vlees thuis */
     thinkHunt(s, b, d) {
@@ -1548,7 +1525,8 @@
       if (this.rand() < SP.catch * (1 + 0.1 * (b.level - 1))) {
         wl.caught(a);
         sfx('plant', a.x, a.z);
-        this.goHome(s, b, 'meat', K('produce', b, 'meat', SP.meat));
+        s.weapon = null;
+        this.grabFar(s, b, 'meat', SP.meat, K('produce', b, 'meat', SP.meat), a.x, a.z);
       } else {
         wl.scare(a, s.x, s.z);
         b.status = 'The ' + SP.name.toLowerCase() + ' escaped the net';
@@ -1726,14 +1704,17 @@
       for (const s of this.settlers) {
         this.cur = s.owner;
         if (s.path) this.moveSettler(s, dt); else s.moving = false;
-        if (s.mode === 'work') this.updateWorker(s, dt);
+        if (s.h) this.updateHand(s, dt);                               // oppakken of neerleggen gaat voor (js/handling.js)
+        else if (s.mode === 'work') this.updateWorker(s, dt);
         else if (s.mode === 'build') this.updateBuilder(s, dt);
         else if (s.mode === 'train') this.updateTrainee(s, dt);
         else if (s.mode === 'soldier') this.updateSoldier(s, dt);
         else if (s.mode === 'idle' || s.mode === 'wander') this.updateIdle(s, dt);
         else if (s.mode === 'eat') this.updateMeal(s, dt);
         s.y = w.heightAt(s.x, s.z);
+        if (s.h || s.out || s.carry) s.y += this.handFloor(s);
       }
+      this.syncVaks();
       if (this.hungerTick) this.hungerTick(dt);                         // honger en tevredenheid (js/food.js)
       if (this.combatTick) this.combatTick(dt);                         // gevechten, torens, verslagen (js/combat.js)
       for (const b of this.buildings) { this.cur = b.owner; this.updateBuilding(b, dt); }
@@ -1858,8 +1839,9 @@
       const inHand = {};
       for (const s of this.settlers) {
         const b = s.work;
-        if (s.mode !== 'work' || !s.carry || !b || !b.alive || !byId[b.id] || (s.task && s.task.picked)) continue;
-        byId[b.id].out[s.carry] = (byId[b.id].out[s.carry] || 0) + 1; inHand[s.carry] = (inHand[s.carry] || 0) + 1;
+        const q = s.mode === 'work' && this.handGood(s);
+        if (!q || !b || !b.alive || !byId[b.id] || (s.task && s.task.picked)) continue;
+        byId[b.id].out[q[0]] = (byId[b.id].out[q[0]] || 0) + q[1]; inHand[q[0]] = (inHand[q[0]] || 0) + q[1];
       }
       const stock = Object.assign({}, this.stock);
       for (const b of this.buildings) { const L = b.alive && b.lumber; if (L) stock.log = (stock.log || 0) + (L.tree && !L.tree.dead ? 2 : 0) + (L.long ? 2 : 0) + (L.pieces ? L.pieces.length : 0); }
