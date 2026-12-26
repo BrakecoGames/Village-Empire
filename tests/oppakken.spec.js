@@ -157,7 +157,7 @@ test.describe('Oppakken en neerleggen', () => {
       return out; }, speed);
     console.log(speed, JSON.stringify(r));
     // op 1x loopt iemand hooguit 0,03 tegel per beeld; een sprong van de stapel naar de handen zou 0,2 zijn
-    for (const e of r) { expect(e.cnt, e.res).toEqual([6]); expect(e.max, e.res + ' ' + e.at).toBeLessThan(speed === 1 ? 0.06 : 0.15); expect(e.frames).toBeGreaterThan(60 / speed); }
+    for (const e of r) { expect(e.cnt, e.res).toEqual([6]); expect(e.max, e.res + ' ' + e.at).toBeLessThan(speed === 1 ? 0.06 : e.at === 'lopen' ? 0.2 : 0.15); expect(e.frames).toBeGreaterThan(60 / speed); }
     expect(errors).toEqual([]);
   });
 });

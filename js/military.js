@@ -263,6 +263,7 @@
       } else if (o.face !== undefined) s.rot = turn(s.rot, o.face, dt);
       return;
     }
+    if (o.ord === 'scout') { this.updateScout(s, dt); return; }          // zelf het onbekende in (js/scout.js)
     // wachten: stilstaan op de wachtplek, in de looprichting (of rustig rondkijken)
     if (o.face !== undefined) s.rot = turn(s.rot, o.face, dt);
   };
@@ -271,6 +272,7 @@
     const o = s.sol; if (!o) return;
     o.face = s.rot;
     if (o.ord === 'patrol') o.wait = 1.6 + this.rand() * 1.6;
+    else if (o.ord === 'scout') o.wait = 0.3 + this.rand() * 0.5;       // even rondkijken
     else o.h = [s.x, s.z];
   };
 
@@ -473,7 +475,7 @@
     const r2 = v => Math.round(v * 100) / 100, ang = a => r2(VE.M.atan2(VE.M.sin(a), VE.M.cos(a)));
     return this.settlers.filter(s => s.mode === 'soldier').map(s => {
       const o = s.sol, tgt = s.path && s.path.length ? s.path[s.path.length - 1] : null;
-      return { t: o.t, ow: s.owner || undefined, x: r2(s.x), z: r2(s.z), r: ang(s.rot), hp: o.hp, o: o.ord, h: o.h ? [r2(o.h[0]), r2(o.h[1])] : null,
+      return { t: o.t, ow: s.owner || undefined, x: r2(s.x), z: r2(s.z), r: ang(s.rot), hp: o.hp, o: o.ord, hm: o.hm ? [r2(o.hm[0]), r2(o.hm[1])] : undefined, h: o.h ? [r2(o.h[0]), r2(o.h[1])] : null,
         p: o.pts ? o.pts.map(q => [r2(q[0]), r2(q[1])]) : null, pi: o.pi, f: o.face !== undefined ? ang(o.face) : null, g: tgt && o.ord === 'hold' ? [r2(tgt[0]), r2(tgt[1])] : null };
     });
   };
@@ -485,11 +487,11 @@
       s.x = d.x; s.z = d.z; s.rot = d.r || 0;
       this.makeSoldier(s, d.t);
       const o = s.sol;
-      o.hp = d.hp || SOL[d.t].hp; o.ord = d.o === 'patrol' && d.p ? 'patrol' : 'hold'; o.h = d.h || [d.x, d.z]; o.pts = d.p || null; o.pi = d.pi || 0;
+      o.hp = d.hp || SOL[d.t].hp; o.ord = d.o === 'patrol' && d.p ? 'patrol' : d.o === 'scout' ? 'scout' : 'hold'; if (d.hm) o.hm = d.hm; o.h = d.h || [d.x, d.z]; o.pts = d.p || null; o.pi = d.pi || 0;
       if (d.f !== null && d.f !== undefined) o.face = d.f;
       const g = d.g || (o.ord === 'hold' && o.h && VE.M.sq(o.h[0] - d.x) + VE.M.sq(o.h[1] - d.z) > 0.04 ? o.h : null);
       if (g) this.walkTo(s, this.tileOf(g[0], g[1]), VE.K('soldierArrived'), g[0], g[1]);
-      else if (o.ord === 'patrol') o.wait = 0.5;
+      else if (o.ord !== 'hold') o.wait = 0.5;
     }
     this.cur = this.me;
   };

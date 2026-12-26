@@ -177,6 +177,18 @@
         return n ? { ok: true, moved: n } : no('They cannot get there');
       }
     },
+    /* verkennen: { count } = precies zoveel verkenners, of { unitIds } = deze soldaten (js/scout.js) */
+    scoutUnits: {
+      check(g, c) {
+        if (c.count === undefined) return units(g, c).length ? OK : no('Select your soldiers first');
+        return g.soldiers().length ? OK : no('Train soldiers first');
+      },
+      run(g, c) {
+        if (c.count !== undefined) return { ok: true, scouts: g.setScouts(Math.max(0, Math.min(200, c.count | 0))) };
+        for (const s of units(g, c)) g.startScout(s);
+        return { ok: true, scouts: g.scouts().length };
+      }
+    },
     holdUnits: {
       check(g, c) { return units(g, c).length ? OK : no('Select your soldiers first'); },
       run(g, c) { g.holdSoldiers(units(g, c)); return OK; }

@@ -173,12 +173,14 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .tab.on { background: var(--wood); color: #fff4dc; }
 #cards { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
 .card {
-  flex: none; width: 104px; padding: 6px 4px 5px; border-radius: 12px; background: linear-gradient(180deg, #fffaf0, #f1e2bd);
+  position: relative; flex: none; width: 104px; padding: 6px 4px 5px; border-radius: 12px; background: linear-gradient(180deg, #fffaf0, #f1e2bd);
   border: 2px solid rgba(122, 79, 42, .45); display: flex; flex-direction: column; align-items: center; gap: 1px; transition: transform .1s;
 }
 .card:hover { transform: translateY(-2px); }
 .card.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 183, 58, .5); background: #fff6c8; }
 .card.locked { filter: grayscale(.85); opacity: .6; }
+.c-count { position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--wood2); color: #fff6d8; font: 900 11.5px/18px Nunito, sans-serif; text-align: center; }
+.c-count.none { opacity: .4; }
 .c-icon { font-size: 28px; line-height: 1.1; }
 .c-name { font-weight: 900; font-size: 12.5px; white-space: nowrap; }
 .c-cost { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
@@ -347,6 +349,10 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .cost small.here { color: var(--green); font-weight: 900; margin-left: 1px; }
 .orders { display: flex; gap: 6px; margin: 4px 0; }
 .orders .btn { flex: 1; }
+.scoutrow { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.scoutrow b { flex: 1; }
+.scoutrow .btn { min-width: 38px; }
+.scoutrow output { min-width: 26px; text-align: center; font-weight: 900; font-size: 16px; }
 .orders .btn.on { background: #fff6c8; border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232, 183, 58, .5), 0 3px 0 var(--wood2); }
 .ip-desc.hint { background: rgba(255, 246, 200, .7); border-radius: 8px; padding: 3px 6px; }
 .chips { gap: 4px; }

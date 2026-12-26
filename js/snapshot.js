@@ -120,7 +120,7 @@
       core: { time: this.time, tickN: this.tickN || 0, rng: this.rng.s, speed: this.speed, bid: this.bid, sid: this.sid, me: this.me,
         dispT: this.dispT, roadsDirty: this.roadsDirty, roadT: this.roadT, wearT: this.wearT, leaveT: this.leaveT || {}, cmdSeq: this.cmdSeq || 0,
         cmdQueue: this.cmdQueue || [], fogT: this.fogT || 0, winner: this.winner === undefined ? null : this.winner, skirmish: !!this.skirmish },
-      players: this.players.map(p => p.toJSON()),
+      players: this.players.map(p => p.toJSON()), sct: this.players.map(p => p.sct || null),
       buildings: this.buildings,
       settlers: this.settlers,
       world: { tree: w.tree, rock: w.rock, field: w.field, ore: w.ore || null, deposits: w.deposits || [], sulfurFields: w.sulfurFields || null },
@@ -153,6 +153,7 @@
     for (let k = 0; k < w.bld.length; k++) if (w.bld[k] || w.road[k] || w.rock[k] || w.field[k] || w.door[k]) w.clearDeco(k);
     // spelers, gebouwen, dorpelingen
     this.players = S.players.map(d => new VE.Player({ id: d.id }).load(d));
+    (S.sct || []).forEach((m, i) => { if (m && this.players[i]) this.players[i].sct = m; });
     this.me = G.me || 0; this.cur = this.me;
     this.buildings = S.buildings; this.bmap = {};
     for (const b of this.buildings) { this.bmap[b.id] = b; if (b.alive) this.makeMesh(b); }

@@ -581,7 +581,7 @@ mat4 veSkin(){ float w = aBone.z / 255.; mat4 m = veBone(aBone.x); return w > .9
         this.putFig(fig, near, row, cloth);
         const santa = !kit && VE.Xmas && VE.Xmas.on && (role === 'carrier' || s.id % 3 === 0), cap = santa ? 'head__egg_nightcap' : egg && egg.hat ? 'head__' + egg.hat : null;
         if (!cap) for (let i = 1; i < def.length; i++) this.putFig(def[i], near, row, cloth);
-        else { this.onHead(cap, W[I.head], top, santa ? SANTA_RED : cap === 'head__egg_nightcap' ? SOCK_FUN[1] : WHITE); }
+        else { this.onHead(cap, W[I.head], top, santa ? SANTA_RED : cap === 'head__egg_nightcap' ? SOCK_FUN[1] : WHITE); if (cap === 'head__egg_nightcap') this.onHead('head__egg_caprim', W[I.head], top, WHITE); }
         if (kit && kit.shield) this.put('toolL__' + kit.shield, W[I.toolL], cloth);
         if (egg && !far) {
           if (egg.beard) this.put('head__' + egg.beard, W[I.head], HAIR[fig]);

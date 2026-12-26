@@ -147,14 +147,47 @@ def hat_toque(tall=1.0):  # bakker: koksmuts
     blob(0.03, "Tint", (0, HT + 0.05 * tall + 0.012, 0), sub=1)
 
 
-def hat_nightcap():      # easter egg: slaapmuts met kwast
-    dome((0, HC + 0.006, -0.002), HR + 0.008, 0.016)
-    cyl(0.0, 0.05, 0.12, 10, "Tint", pos=(0, HC + 0.05, -0.002), rot=(-0.9, 0, 0.2), cap=False)
-    blob(0.016, "Collar", (0.02, HC + 0.12, -0.08), sub=1)
+HEAD_TOP = 0.378      # bovenkant van het hoofd; js/settler-glb.js (HEAD_TOP) schuift de muts naar de top van elk figuur
+
+
+def loft(rings, mat, seg=14, p=2.8, close=True):
+    """Buis door ringen (y, halve breedte, halve diepte, x, z, achter lager): hoekig-rond, zoals de KayKit-hoofden."""
+    bm = bmesh.new()
+    loops = []
+    for y, a, b, x, z, back in rings:
+        vs = []
+        for i in range(seg):
+            t = 2 * math.pi * i / seg
+            c, d = math.cos(t), math.sin(t)
+            r = (abs(c) ** p + abs(d) ** p) ** (-1 / p)
+            vs.append(bm.verts.new(M3 @ Vector((x + a * r * c, y - back * (1 - d) / 2, z + b * r * d))))
+        loops.append(vs)
+    for A_, B_ in zip(loops, loops[1:]):
+        for i in range(seg):
+            k_ = (i + 1) % seg
+            bm.faces.new((A_[i], A_[k_], B_[k_], B_[i]))
+    if close:
+        bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return new_obj("loft", bm, mat, smooth=True)
+
+
+def hat_nightcap():      # kerstmuts en slaapmuts: ruim om het hoofd met haar, punt hangt naar achteren
+    T = HEAD_TOP
+    loft([(T - 0.052, 0.094, 0.097, 0, 0.003, 0.03), (T - 0.022, 0.087, 0.097, 0, 0.003, 0.016), (T + 0.004, 0.074, 0.09, 0, 0.0, 0.006),
+          (T + 0.03, 0.052, 0.06, 0.004, -0.012, 0.0), (T + 0.056, 0.032, 0.036, 0.014, -0.034, 0.0), (T + 0.068, 0.016, 0.018, 0.03, -0.064, 0.0)], "Tint")
+
+
+def hat_caprim():        # rand en kwast apart: die blijven wit, ook als de muts gekleurd wordt
+    T = HEAD_TOP
+    loft([(T - 0.068, 0.095, 0.098, 0, 0.003, 0.034), (T - 0.064, 0.105, 0.108, 0, 0.003, 0.034), (T - 0.046, 0.105, 0.108, 0, 0.003, 0.03),
+          (T - 0.04, 0.092, 0.096, 0, 0.003, 0.028)], "Collar", close=False)
+    blob(0.022, "Collar", (0.036, T + 0.062, -0.08), sub=1)
 
 
 P.append(part("head", "egg_tall_toque", lambda: hat_toque(2.6)))
 P.append(part("head", "egg_nightcap", hat_nightcap))
+P.append(part("head", "egg_caprim", hat_caprim))
 
 # ------------------------------------------------------------------ easter eggs (vaste kleuren)
 TOP = HC + 0.1      # ongeveer bovenop een hoed
@@ -211,7 +244,7 @@ for (node, name), fn in EGGS.items():
 # de KayKit-hoofden zijn groter en ronder dan onze oude: delen aan het hoofd meegroeien vanuit het midden
 HEAD_FIT = Matrix.Translation(M3 @ Vector((0, HC, 0))) @ Matrix.Diagonal((1.22, 1.22, 1.22, 1)) @ Matrix.Translation(M3 @ Vector((0, -HC, 0)))
 for o_ in P:
-    if o_.name.startswith("head__"):
+    if o_.name.startswith("head__") and "cap" not in o_.name.split("__")[1]:   # de muts is al op maat
         o_.data.transform(HEAD_FIT)
 
 # ------------------------------------------------------------------ schilden (linkerhand, voorkant naar +z)

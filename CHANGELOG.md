@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.24.0 (2026-12-26)
+- Bewoners pakken goederen zichtbaar op en leggen ze zichtbaar neer: omdraaien, door de knieën, vastpakken, optillen en dan
+  pas lopen. Het goed blijft op zijn plek tot de handen het raken en ligt daarna waar het is neergezet. Dit geldt voor alle
+  goederen, dragers, bouwers en vakmensen. Een stam of steen (0,6 s) gaat langzamer dan een brood of vis (0,45 s).
+- Nieuwe bewoners: de figuren van KayKit (Kay Lousberg, CC0), met ellebogen en knieën. Zes figuren; gezicht, haar, leer en
+  metaal zijn origineel, de stof (cape, sjaal of kleding) heeft de kleur van het beroep. Bij tegenstanders de spelerskleur.
+- Soldaten hebben een nieuwe uitrusting: ridderhelm, vizier, berenmuts, masker, pijlenkoker en schilden in hun eigen kleur.
+- Lopen, hakken, houwen, hameren, spitten, zwaaien en juichen komen uit de KayKit-animaties; de rest is opnieuw afgesteld.
+- Alle 27 easter eggs, de kerstmutsen, het gereedschap en de visser met hengel zijn er nog. De spade zit nu goed om in de hand.
+- Dragers lopen iets sneller, zodat het dorp bijna evenveel maakt als eerst (gemeten: ongeveer 2% minder vervoer).
+- Bij een lege stapel kon het tekenen van een voorwerp een fout geven; dat is hersteld.
+- Waarden: `VE.HAND` in `js/handling.js`, figuur per beroep in `FIG` en `KIT` in `js/settler-glb.js`.
+
 ## v1.23.0 (2026-12-25)
 - Kerstversie, elk jaar vanzelf van 18 december tot en met 2 januari: sneeuw op de grond, bomen, rotsen en daken, vallende
   vlokken en sneeuwpoppen. Bekijken buiten die tijd kan met `?xmas=1` achter het adres (`?xmas=0` zet het uit).

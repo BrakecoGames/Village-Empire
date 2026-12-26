@@ -344,7 +344,7 @@
         const un = g.unlocked(k);
         const cost = Object.assign({}, d.cost || {}); if (d.gold) cost.gold = d.gold;
         cards += '<button class="card ' + (un ? '' : 'locked ') + (this.tool === k ? 'on' : '') + '" data-b="' + k + '">' +
-          '<div class="c-icon">' + d.icon + '</div><div class="c-name">' + d.name + '</div>' +
+          '<span class="c-count"></span><div class="c-icon">' + d.icon + '</div><div class="c-name">' + d.name + '</div>' +
           (un ? '<div class="c-cost">' + costHtml(cost, g) + '</div>' : '<div class="c-lock">🔒 ' + VE.RANKS[d.rank].name + '</div>') + '</button>';
       }
       // Mining: schakelaar voor de mijnbouw-informatielaag (welk erts ligt waar onder de berg)
@@ -352,6 +352,16 @@
         '<div class="c-icon">🔍</div><div class="c-name">Survey</div><div class="c-cost"><span class="cost">' + (this.survey ? 'on' : 'off') + '</span></div></button>' + cards;
       $('cards').innerHTML = cards;
       this.lastSig.barStruct = g.rank + '|' + this.cat;
+      this.buildCounts();
+    }
+    /* hoeveel je van elk gebouw hebt staan (afgebouwd), als cijfer op de kaart */
+    buildCounts() {
+      const n = {}, g = this.game;
+      for (const b of g.buildings) if (b.alive && b.built && b.owner === g.me) n[b.type] = (n[b.type] || 0) + 1;
+      document.querySelectorAll('#cards .card[data-b]').forEach(c => {
+        const el = c.querySelector('.c-count'), v = n[c.dataset.b] || 0, t = String(v); if (!el || el.textContent === t) return;
+        el.textContent = t; el.classList.toggle('none', !v); el.title = v + ' built';
+      });
     }
     updateBuildBar() {
       const g = this.game;
@@ -942,6 +952,7 @@
         if (this.lastSig.barStruct !== g.rank + '|' + this.cat || !$('cards').firstChild) this.renderBuildBar();
         else this.updateBuildBar();
       }
+      this.buildCounts();
       this.tipHud();
       this.renderQuests(force);
       if (this.army && this.army.size && this.renderArmy) this.renderArmy(force);

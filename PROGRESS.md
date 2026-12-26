@@ -1,3 +1,11 @@
+# PROGRESS: oppakken en neerleggen, KayKit-bewoners, v1.24.0 (2026-12-26)
+
+Status: gebouwd, uitslag van de tests in TEST_REPORT.md. Niet geüpload. Herstelpunt: tag `voor-bewoners-1.24.0` (v1.23.0).
+1. [x] Simulatie: `js/handling.js` (duur, plekken, afbreken, opslaan). Beeld: `js/handling-fx.js`.
+2. [x] Model: `tools/blender/lib/ve_kaykit.py`, `ve_rig.py`, `models/settler.py`, `models/combat.py`.
+3. [x] Tekenen: `js/settler-glb.js` (buigen in de shader, botmatrices in een textuur; vraagt WebGL2, anders de oude reservebewoners).
+4. [x] Tests: `tests/oppakken.spec.js`.
+
 # PROGRESS: kerstversie, v1.23.0 (2026-12-25)
 
 Status: gebouwd en getest (TEST_REPORT.md). Niet geüpload. Herstelpunt: tag `voor-kerst-1.23.0` (v1.22.0).

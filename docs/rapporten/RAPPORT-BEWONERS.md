@@ -1,47 +1,50 @@
-# Nieuwe bewoners (Blender): rapport
+# Bewoners: rapport (v1.24.0, 2026-12-26)
 
-*Basis: tag `checkpoint-voor-personages` (commit `15a5cdc`). Beelden: `tests/screenshots/characters/fase-c/`.*
+*Vervangt de zelfgemaakte bewoners van v1.23.0. Herstelpunt: tag `voor-bewoners-1.24.0`.*
+
+## Keuze
+Gekozen zijn de originele figuren van **KayKit Adventurers 2.0 (FREE)** met de kleur van het beroep op de stof. Bron, maker en
+licentie (CC0) staan in [vendor/LICENSES.txt](../../vendor/LICENSES.txt); de licentietekst zit ook in de pakketten zelf.
 
 ## Aanpak
-- **Eén gedeeld skelet** van 10 rig-nodes (heup, romp, hoofd, armen, benen, gereedschap, vracht) en **losse delen**: lichaamsbouw, gezicht, kapsel, baard, hoed per beroep en easter eggs. Alles komt uit één Blender-script ([settler.py](../tools/blender/models/settler.py)) en één GLB (`public/models/settler.glb`, 455 KB).
-- **Rendering** ([settler-glb.js](../js/settler-glb.js)): elk deel is één `InstancedMesh` voor *alle* bewoners. De animatie wordt per bewoner op de CPU uit de Blender-clips gesampled en in de instance-matrices gezet. Het aantal draw calls hangt dus af van het aantal **soorten** delen in beeld, niet van het aantal bewoners.
-- **Gameplay ongewijzigd:** de renderer leest alleen de bestaande status (`act/ap`, `moving/wp`, `carry`, `mode`, `role`, `tool`). De ritmes van de werkclips volgen de periodes uit de simulatie, zodat klap en geluid samenvallen.
-- **Fallback:** laadt `settler.glb` niet, dan blijven de oude bewoners in beeld. Komt het model later binnen, dan wordt er live gewisseld.
+- **Figuren:** rogue, rogue met capuchon, ranger, barbarian, mage en knight. Losse accessoires: berenmuts, helm, vizier,
+  tovenaarshoed, masker en pijlenkoker. Elk in een volle (~2.300 driehoeken) en een lichte vorm (~700).
+- **Skelet:** 17 nodes, nieuw zijn ellebogen, knieën en voeten. Alles komt uit scripts: [settler.py](../../tools/blender/models/settler.py),
+  [combat.py](../../tools/blender/models/combat.py) en [ve_kaykit.py](../../tools/blender/lib/ve_kaykit.py).
+- **Tekenen** ([settler-glb.js](../../js/settler-glb.js)): één `InstancedMesh` per figuur of accessoire. De botten van alle bewoners
+  staan in één textuur en de vertex-shader buigt het figuur. Draw calls hangen dus niet af van het aantal bewoners.
+- **Reserve:** laadt het model niet of is er geen WebGL2, dan blijven de eenvoudige bewoners in beeld.
+
+## Oppakken en neerleggen
+- De duur zit in de simulatie ([handling.js](../../js/handling.js)): zwaar 0,6 s, gewoon 0,5 s, licht 0,45 s, in vaste ticks. Het goed
+  wisselt precies op het moment van de greep van eigenaar. De toestand gaat mee in saves en snapshots.
+- Het beeld ([handling-fx.js](../../js/handling-fx.js)) zet handen en voeten met inverse kinematica: de voeten blijven staan, de handen
+  gaan naar het voorwerp. Lange stukken worden op twee plekken langs hun as vastgepakt.
+- **Productie** over dezelfde speeltijd tegenover v1.23.0: vast dorp −1,7% productie en −2,1% vervoer. Potjes met alleen
+  AI-dorpen: −3,4% na 5, −5,3% na 10 en −7,7% na 15 minuten (dat laatste schommelt sterk per potje).
+- **Bijgesteld** om dat verschil klein te houden: lopen met lading 0,92 → 1,1, lopen naar het werk 1 → 1,06, rust na een levering
+  1,0 → 0,4 s, wachten zonder werk 0,2 → 0,05 s.
 
 ## Inhoud
 | | |
 |---|---|
-| Driehoeken per bewoner | ~1.430 (gewone drager: lichaam, gezicht, haar, hoed, snor, armen, benen) |
-| Varianten | 2 lichaamsbouwen, 3 gezichten (vrolijk, slaperig, grijns met sproeten), 5 kapsels (incl. kaal), 4 baardopties, 6 huidtinten, 7 haarkleuren, 5 broeken, 3 laarzen, lengte/breedte per bewoner |
-| Beroepen | 14, elk met eigen kleur en hoed: drager, bouwer, houthakker, boswachter, steenhouwer, boer, molenaar, bakker, visser, wijnboer, koopman, waard, zager, wachter |
-| Animaties | 14: idle (ademen, rondkijken), hoed rechtzetten, zwaaien, juichen, lopen, dragen (lopend/stil), hakken, mijnwerken, timmeren, oogsten, spitten, zaaien, vissen. Zachte overgang tussen clips (0,18 s) |
-| Easter eggs | 27, bij ~13% van de bewoners, vast per bewoner en passend bij het beroep |
+| Uiterlijk | 6 figuren; dragers krijgen vast een van vijf, met eigen lengte en breedte. Huid en haar zijn die van het figuur |
+| Beroepen | kleur op de stof en gereedschap; houthakker met berenmuts, koopman met tovenaarshoed, jager met pijlenkoker, wachter met helm |
+| Animaties | 32 clips voor bewoners, 21 voor soldaten; overgang 0,18 s |
+| Easter eggs | alle 27, bij ongeveer 13% van de bewoners |
 
-**Easter eggs:**
-- **Uit de opdracht (10):** verschillende sokken, reuzensnor (houthakker), wortel achter het oor (boer), eendje op de hoed, potlood achter het oor (bouwer/zager), scheve helm (steenhouwer), teddybeertje aan de riem, extreem hoge koksmuts (bakker), verstopt Brakeco-logo, monocle.
-- **Eigen (17):** zoemend bijtje rond het hoofd, slakje op de hoed, vogelnestje met eitjes, kikker op de schouder, ooglapje, pleister op de neus, bloemetje in de hoedband, lepel in de hoed, ganzenveer achter het oor, vergeten slaapmuts, gevlochten baard met strikje, lantaarntje aan de riem, gelukshoefijzer, appeltje voor onderweg, stuk kaas, prei uit de rugzak, roze lap op de knie.
+## Prestaties met 100 bewoners
+Zelfde computer, zelfde moment, software-rendering (`npm run characters`), v1.23.0 → v1.24.0:
 
-## Prestaties
-Headless software-rendering (SwiftShader), dus vooral onderling vergelijkbaar. Gemengd: ¼ stil, ¼ lopend, ¼ dragend, ¼ aan het werk, allemaal in beeld.
+| | Desktop | Mobiel |
+|---|---|---|
+| Draw calls | 121 → 105 | 100 → 84 |
+| Driehoeken (hele scène) | 423.841 → 359.902 | 311.933 → 247.728 |
+| Rekenwerk bewoners per beeld | 1,26 → 1,48 ms | 1,19 → 1,30 ms |
+| Idem, 95e percentiel | 3,5 → 2,3 ms | 2,6 → 2,0 ms |
+| Tijd per beeld (zonder grafische kaart) | 475 → 445 ms | 227 → 198 ms |
 
-| Bewoners | Draw calls (hele scène) | Driehoeken (hele scène) | CPU bewoners per frame | Frametijd* |
-|---|---|---|---|---|
-| **Desktop** 25 | 52 | 0,94 mln | 0,26 ms | 359 ms |
-| 50 | 55 | 0,97 mln | 0,38 ms | 365 ms |
-| 100 | 61 | 1,04 mln | 0,53 ms | 403 ms |
-| **Mobiel** 25 | 53 | 0,87 mln | 0,33 ms | 236 ms |
-| 50 | 56 | 0,90 mln | 0,48 ms | 244 ms |
-| 100 | 62 | 0,97 mln | 0,81 ms | 271 ms |
-| *Oud, desktop* 100 | 41 | 1,36 mln | 0,17 ms | 491 ms |
-
-\* De frametijd is software-rendering zonder GPU; op een echte GPU ligt die vele malen lager.
-
-- **Draw calls:** van 25 naar 100 bewoners stijgt het aantal maar met 9. Elk soort deel blijft één draw call.
-- **Driehoeken:** minder dan de oude bewoners (−23% bij 100), omdat ronde oude onderdelen zwaar waren.
-- **CPU:** de animatie kost **0,5–0,8 ms per frame voor 100 bewoners**. Er is ruim budget voor 60 fps (16,7 ms per frame).
-- **Dynamische kwaliteit:** blijft de framerate lang laag, dan worden verre bewoners om het frame bijgewerkt en werpen kleine delen geen schaduw meer. Verder dan 24 eenheden van de camera worden baarden en eggs weggelaten.
-
-## Bekende beperkingen en vervolg
-- Easter eggs zijn statisch op 1 na (het bijtje). Meer bewegende details kan later.
-- Het gezicht van dichtbij kan nog expressiever (knipperen, mondbewegingen).
-- Het vergelijkingsmeten kan met `set OLD_SETTLERS=1&& npm run characters`.
+## Beperkingen
+- Er zijn geen losse huidtinten, kapsels en baarden meer: de variatie zit in de figuren en de bouw.
+- Van dichtbij (camera binnen 13 eenheden) wordt het volle figuur getekend, met ongeveer drie keer zoveel driehoeken.
+- Niet gemeten op een echte telefoon.

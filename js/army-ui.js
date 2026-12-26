@@ -24,6 +24,14 @@
     '<span title="Defence">🛡️' + S.def + '</span><span title="Move speed">👟' + S.speed + '</span>';
   const ordText = o => o.ord === 'patrol' ? 'patrolling' : 'holding position';
 
+  /* rij met − en +: hoeveel soldaten er zelf op verkenning zijn */
+  const scoutRow = g => {
+    const n = g.scouts().length, free = g.soldiers().filter(s => s.sol.ord === 'hold' && !s.sol.eng).length;
+    return '<div class="scoutrow" title="Scouts explore unknown land on their own and come back when they are done"><b>🧭 Scouts</b>' +
+      '<button class="btn small" data-act="scoutN" data-arg="-1" aria-label="One scout less"' + (n ? '' : ' disabled') + '>−</button><output>' + n + '</output>' +
+      '<button class="btn small good" data-act="scoutN" data-arg="1" aria-label="One scout more"' + (free ? '' : ' disabled') + '>+</button></div>';
+  };
+
   U.armyInit = function () {
     if (this._armyInit) return;
     this._armyInit = true;
@@ -183,11 +191,11 @@
     this.armyInit();
     for (const s of [...this.army]) if (s.mode !== 'soldier') this.army.delete(s);
     if (!this.army.size) { this.clearArmy(); return; }
-    const list = [...this.army], c = {};
+    const g = this.game, list = [...this.army], c = {};
     for (const s of list) c[s.sol.t] = (c[s.sol.t] || 0) + 1;
     const types = ORDER.filter(t => c[t]), one = list.length === 1 ? list[0] : null, S1 = types.length === 1 ? SOL[types[0]] : null;
-    const moving = list.filter(s => s.path).length, patrol = list.filter(s => s.sol.ord === 'patrol').length;
-    const status = moving ? (moving === list.length ? 'Marching' : moving + ' marching') : patrol ? (patrol === list.length ? 'Patrolling' : patrol + ' patrolling') : 'Holding position';
+    const moving = list.filter(s => s.path).length, patrol = list.filter(s => s.sol.ord === 'patrol').length, scout = list.filter(s => s.sol.ord === 'scout').length;
+    const status = scout ? (scout === list.length ? 'Scouting' : scout + ' scouting') : moving ? (moving === list.length ? 'Marching' : moving + ' marching') : patrol ? (patrol === list.length ? 'Patrolling' : patrol + ' patrolling') : 'Holding position';
     let h = '<div class="ip-head"><span class="ip-icon">' + (S1 ? S1.icon : '🛡️') + '</span><div class="ip-tt"><div class="ip-title">' +
       (one ? esc(S1.name) : list.length + ' ' + (S1 ? esc(S1.name.toLowerCase()) + (S1.name.endsWith('n') ? '' : 's') : 'soldiers')) + '</div>' +
       '<div class="ip-status">' + status + '</div></div><button class="x" data-act="armyClear">✕</button></div>';
@@ -205,7 +213,8 @@
     h += '<div class="ip-sub">Orders</div><div class="orders">' +
       '<button class="btn small' + (m === 'move' ? ' on' : '') + '" data-act="armyMode" data-arg="move" title="Tap the ground: walk there and wait">🚶 Move</button>' +
       '<button class="btn small' + (m === 'patrol' ? ' on' : '') + '" data-act="armyMode" data-arg="patrol" title="Tap the ground: walk back and forth between here and there">🔁 Patrol</button>' +
-      '<button class="btn small" data-act="armyHold" title="Stop and wait here">✋ Hold</button></div>';
+      '<button class="btn small" data-act="armyHold" title="Stop and wait here">✋ Hold</button>' +
+      '<button class="btn small' + (scout === list.length ? ' on' : '') + '" data-act="armyScout" title="These soldiers explore unknown land on their own">🧭 Scout</button></div>' + scoutRow(g);
     h += '<div class="ip-desc small hint">' + (m === 'patrol' ? '🔁 Tap a spot: they patrol between their place and that spot.' : (VE.isMobile ? '👆 Tap the ground to send them there.' : '👆 Click the ground (or right-click) to send them there.')) + '</div>';
     h += '<div class="ip-btns"><button class="btn small" data-act="armyAll">⚔️ All soldiers</button><button class="btn small" data-act="boxSel">⬚ Drag to select</button>' +
       '<button class="btn small" data-act="armyFocus">🎯 Show</button><button class="btn small bad" data-act="armyDismiss" title="They become settlers again; their weapons go back to storage">Dismiss</button></div>';
@@ -224,7 +233,7 @@
     let h = '<div class="ip-row wrap"><b>Soldiers</b><span class="cost">🛡️' + cnt.total + '</span>';
     for (const t of ORDER) if (cnt[t]) h += '<span class="cost" title="' + esc(SOL[t].name) + '">' + VE.icon(SOL[t].weapon, 14) + cnt[t] + '</span>';
     if (cnt.total) h += '<button class="btn small" data-act="armyAll">Select</button>';
-    h += '</div><div class="ip-row wrap"><b>Weapons</b>';
+    h += '</div>' + (cnt.total ? scoutRow(g) : '') + '<div class="ip-row wrap"><b>Weapons</b>';
     for (const r of VE.WEAPONS) {
       const here = b.input[r] || 0, av = g.avail(r);
       h += '<span class="cost' + (here + av ? '' : ' dim') + '" title="' + esc(VE.RES[r].name) + ': ' + av + ' in your village' + (here ? ', ' + here + ' at the barracks' : '') + '">' + VE.icon(r, 15) + av + (here ? '<small class="here">+' + here + '</small>' : '') + '</span>';
@@ -270,6 +279,10 @@
     return h;
   };
 
+  U.scoutToast = function (n, more) {
+    this.toast(!n ? '🧭 Your scouts return' : more ? '🧭 ' + n + (n > 1 ? ' scouts explore' : ' scout explores') + ' unknown land' : '🧭 One scout returns, ' + n + ' still exploring');
+    VE.audio.play('click'); VE.save();
+  };
   U.onArmyAct = function (a, arg, el, e) {
     const g = this.game;
     switch (a) {
@@ -289,6 +302,8 @@
       case 'armyType': this.selectArmy([...this.army].filter(s => s.sol.t === arg)); break;
       case 'armyMode': this.armyMode = arg; this.renderArmy(true); break;
       case 'armyHold': g.issue({ type: 'holdUnits', unitIds: [...this.army].map(s => s.id) }, () => { this.toast('✋ Holding position'); this.renderArmy(true); }); break;
+      case 'scoutN': g.issue({ type: 'scoutUnits', count: g.scouts().length + +arg }, r => { if (!r.ok) this.toast(r.why); else this.scoutToast(r.scouts, +arg > 0); if (this.army.size) this.renderArmy(true); else this.renderInfo(true); }); break;
+      case 'armyScout': g.issue({ type: 'scoutUnits', unitIds: [...this.army].map(s => s.id) }, r => { if (r.ok) this.scoutToast(r.scouts, true); this.renderArmy(true); }); break;
       case 'armyFocus': this.focusArmy(); break;
       case 'boxSel': this.boxArm = true; this.toast('⬚ Drag a box around your soldiers'); break;
       case 'armyClear': this.clearArmy(); break;

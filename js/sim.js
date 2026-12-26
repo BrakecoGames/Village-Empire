@@ -196,6 +196,7 @@
       // videogeheugen vrijgeven (gedeelde modellen gaan vanzelf opnieuw naar de videokaart als ze weer in beeld zijn)
       this.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
       const w = this.world; for (const t of [w && w.oreTex, w && w.paths && w.paths.tex]) if (t) t.dispose();
+      if (this.sr && this.sr.dispose) this.sr.dispose();                 // o.a. de texturen met botmatrices
     }
 
     /* Spelersopzet van een nieuw spel. setup: { start: startplek van de mens (of -1 = willekeurig),
@@ -1729,6 +1730,7 @@
       if (this.fogT <= 0) {
         this.fogT = 0.4;
         for (const s of this.settlers) if (!s.hidden && s.owner === this.me) w.reveal(s.x, s.z, 4.5);
+        this.scoutSeen();
       }
       w.updateFog();
       this.dispT -= dt;
@@ -1871,7 +1873,7 @@
       Object.assign(this.stats, sv.stats || {});
       Object.assign(this.upg, sv.upg || {});
       this.speed = sv.speed || 1;
-      if (sv.fog) w.loadFog(sv.fog); // older saves: only the land around your borders starts discovered
+      if (sv.fog) { w.loadFog(sv.fog); this.scoutFromFog(); } // older saves: only the land around your borders starts discovered
       const idmap = {};
       for (const bs of sv.buildings) {
         if (!DEFS[bs.t]) continue;

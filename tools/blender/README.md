@@ -109,6 +109,14 @@ wind: `Leaf*`, `Needle*`, `Blossom*`, `Fruit*`, `Grass*`, `Fl*`, `Petal*`, `Berr
 `Twig*` een beetje, stam/steen/hout niet. Grassoorten zijn licht van kleur: de game tint ze per
 exemplaar. Bouwen: `npm run models -- nature`. Uitschakelen om te vergelijken: `index.html?oldnature`.
 
+## Bewoners (`models/settler.py`, `models/combat.py`, `lib/ve_kaykit.py`)
+`npm run models -- settler combat` maakt `settler.glb` en `combat.glb`. Nodig: `03. Bronmateriaal/Poppetjes/KayKit Adventurers/pack.zip`
+en `.../KayKit Character Animations/pack.zip` (CC0, gratis te downloaden bij kaylousberg.itch.io).
+- `ve_rig.py`: het skelet van 17 nodes en de eigen clips. `ve_kaykit.py`: figuren uitpakken, lichter maken, botgewichten en
+  kleuren in de UV-lagen zetten, KayKit-animaties omzetten (gespiegeld: hun rechterhand is onze +x) en eigen clips voorzien van
+  ellebogen, knieën en voeten op de grond (`finish`).
+- Stof die de beroepskleur krijgt staat per figuur in `ve_kaykit.py`. Gemeten paslengte: regel `VE-STRIDE` in de uitvoer.
+
 ## Wilde dieren (`models/animals.py` → `public/models/animals.glb`)
 
 Zeven soorten (konijn, ree, hert, wild zwijn, vos, eekhoorn, zangvogel), opgebouwd zoals de bewoners:

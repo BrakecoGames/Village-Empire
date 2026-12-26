@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 const { trackErrors, openGame, startNewVillage } = require('./helpers');
 
-const SIM = ['sim', 'handling', 'combat', 'military', 'mining', 'fishing', 'food', 'rescue', 'wildlife', 'squirrel', 'sulfur', 'world', 'worldgen', 'streams',
+const SIM = ['sim', 'handling', 'combat', 'military', 'scout', 'mining', 'fishing', 'food', 'rescue', 'wildlife', 'squirrel', 'sulfur', 'world', 'worldgen', 'streams',
   'landmarks', 'crags', 'rocks', 'paths', 'players', 'commands', 'ai/ai', 'ai/army', 'ai/planner', 'ai/difficulty'];
 
 test.describe('determinisme', () => {
