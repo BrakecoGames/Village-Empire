@@ -27,3 +27,11 @@ fonts/cinzel-decorative-900-latin.woff2
   SIL Open Font License, Version 1.1: https://scripts.sil.org/OFL
 
 The font files are unmodified copies from Google Fonts and carry the same copyright and license notice inside.
+
+../public/models/settler.glb, ../public/models/combat.glb (figures and part of the animations)
+  Based on "KayKit: Adventurers 2.0 (FREE)" and "KayKit: Character Animations 1.1", by Kay Lousberg, www.kaylousberg.com
+  https://kaylousberg.itch.io/kaykit-adventurers
+  https://kaylousberg.itch.io/kaykit-character-animations
+  Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
+  Free for personal and commercial use, attribution not required. Changes: lighter versions, own skeleton of 17 nodes,
+  profession colours on cloth, own work, carry, fishing and combat animations (tools/blender/lib/ve_kaykit.py).
