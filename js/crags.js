@@ -1,5 +1,5 @@
 /* Village Empire — © 2026 Brakeco Games. All rights reserved.
-   Decoratieve rotsen (Blender: public/models/crags.glb, tools/blender/models/crags.py): losse rotsblokken, kiezels
+   Decoratieve rotsen (Blender: public/models/crags.glb, tools/blender/models/crags.py, uit KayKit Forest): losse rotsblokken, kiezels
    en rotsformaties in de bergen en aan de kust.
 
    - Acht losse rotsblokken (rock_a … rock_h): verspreid over grasland en kust, vaker aan de voet van de bergen, en op

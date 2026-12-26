@@ -1,5 +1,12 @@
 # Changelog
 
+## Nog niet gepubliceerd (na v1.25.0)
+- De decoratieve rotsen (losse rotsblokken, kiezels, rotskoppen, richels, puin en klifwanden) zijn opnieuw gemaakt uit de
+  rotsen van KayKit Forest Nature Pack. Ze passen nu bij de winbare stenen. Ze zijn donkerder en hebben gedempt mos; stenen
+  die de Quarry kan hakken zijn kaal.
+- Ze staan op dezelfde plekken als eerst; alleen op steile randen kan een enkele rots erbij komen of wegvallen.
+- Het model heeft ongeveer de helft van de driehoeken en is 129 KB in plaats van 205 KB.
+
 ## v1.25.0 (2026-12-26)
 - De winbare stenen zijn vervangen door de rotsen uit KayKit Forest Nature Pack (Kay Lousberg, CC0). Ze staan niet meer één
   per tegel op een rij, maar in natuurlijke groepen: grote en kleine door elkaar, sommige tegen elkaar aan, de grootste

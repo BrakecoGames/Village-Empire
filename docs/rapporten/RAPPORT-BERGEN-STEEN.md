@@ -150,7 +150,17 @@ aantal driehoeken in beeld verschilt 4 % minder tot 4 % meer.
   `doorspelen`.
 - De volledige suite is niet gedraaid.
 
-### Voorstel (niet uitgevoerd): decoratieve rotsen gelijktrekken
-De decoratieve rotsen van `js/crags.js` zijn eivormig, met fel mos en getekende scheuren. Naast de hoekige KayKit-stenen vallen
-ze van dichtbij op. Voorstel: `crag_rock_a … h` opnieuw maken uit dezelfde KayKit-rotsen, donkerder en met gedempt mos, zodat
-je ziet wat je kunt hakken. Plaatsing en aantallen blijven dan gelijk.
+### Decoratieve rotsen gelijkgetrokken (na v1.25.0)
+De decoratieve rotsen van `js/crags.js` waren eivormig, met fel mos en getekende scheuren, en vielen op naast de hoekige
+KayKit-stenen. Alle 16 modellen in `crags.glb` zijn opnieuw gemaakt uit dezelfde bron: Rock_3 voor keien en rotskoppen, Rock_1
+voor gelaagde brokken. Ze zijn donkerder dan de winbare stenen en hebben gedempt mos op de bovenkant.
+
+- `js/crags.js` is niet gewijzigd. Hoogte en straal per model staan vast in `SIZE` (`tools/blender/models/crags.py`), want de game
+  plaatst op die maten. Alleen het filter "zakt te diep in de helling" kijkt naar de voet, en valt op steile randen soms anders uit.
+- Aantallen voor en na: wereld 7932 2293 → 2292, 15851 2280 → 2272, 47527 2129 → 2128 (desktop en mobiel gelijk). Van de
+  grote rotsen vielen er per wereld 11 tot 28 weg en kwamen er 3 tot 27 bij, bijna allemaal klifwanden.
+- Driehoeken van de decoratieve rotsen in beeld: mediaan 54% (desktop) en 55% (mobiel) minder over 24 beelden. Tekenopdrachten:
+  mediaan gelijk. Bestand: 205 KB → 129 KB.
+- De gedeelde KayKit-functies staan in `tools/blender/lib/ve_kaykit_rock.py`; `deposits.glb` komt er bit voor bit gelijk uit.
+- Tests (desktop en mobiel): rotsen, eiland, kerst, determinisme, natuur geslaagd. Eén desktoptest in `eiland.spec.js` viel eerst uit op
+  het aantal strandtegels (415, grens 450) van een willekeurige wereld, los van de rotsen; opnieuw gedraaid geslaagd.

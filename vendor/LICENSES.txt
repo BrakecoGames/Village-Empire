@@ -43,3 +43,8 @@ The font files are unmodified copies from Google Fonts and carry the same copyri
   Free for personal, educational and commercial use, attribution not required (License.txt in the download).
   Used: Rock_1_D, Rock_1_G, Rock_3_A, Rock_3_C, Rock_3_G, Rock_3_H, Rock_3_K. Changes: reshaped, partly simplified, set into
   the ground, quarried versions with cut faces, own colours (tools/blender/models/deposits.py).
+
+../public/models/crags.glb (decorative rocks)
+  Based on the same pack: "KayKit : Forest Nature Pack 1.0 (FREE)", by Kay Lousberg (CC0 1.0, see above).
+  Used: Rock_1_E, F, H; Rock_3_B, D, E, F, I, J, L, M, N, O, P. Changes: reshaped, partly simplified, combined into
+  groups, set into the ground, own colours and moss (tools/blender/models/crags.py).
