@@ -15,8 +15,10 @@
 'use strict';
 (function (VE) {
   const P = VE.Game.prototype, K = VE.K;
-  /* duur per handeling (s) en het moment van de greep (deel van de duur); zwaar werk duurt langer */
-  const H = VE.HAND = { heavy: 0.65, mid: 0.55, light: 0.45, grip: 0.45, drop: 0.6, reach: 0.2, floor: 0.045,
+  /* duur per handeling (s) en het moment van de greep (deel van de duur); zwaar werk duurt langer.
+     walk en go: looptempo met vracht en op weg naar het werk. Iets hoger dan vroeger (0,92 en 1), zodat het dorp
+     ongeveer evenveel produceert als voordat oppakken en neerleggen tijd kostten. turn: draaisnelheid met vracht (rad/s) */
+  const H = VE.HAND = { heavy: 0.6, mid: 0.5, light: 0.45, walk: 1.1, go: 1.06, turn: 11, grip: 0.45, drop: 0.6, reach: 0.2, floor: 0.045,
     inside: 0.4 };                                            // zo kort blijft een werker binnen na het afleveren (s)
   const HEAVY = new Set(['log', 'stone', 'coal', 'ironore', 'copperore', 'goldore', 'wine', 'pig', 'cannon', 'gunpowder']);
   const LIGHT = new Set(['bread', 'fish', 'grape', 'meat', 'dagger', 'bow', 'sword', 'sulfur']);

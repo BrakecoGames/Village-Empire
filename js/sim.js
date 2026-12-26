@@ -744,8 +744,11 @@
       const p = s.path[s.pi];
       const dx = p[0] - s.x, dz = p[1] - s.z, d = VE.M.hypot(dx, dz);
       const k = this.tileOf(s.x, s.z), w = this.world;
-      const sp = this.walkSpeed() * (w.road[k] === 2 ? 1.6 : w.road[k] === 1 ? 1.25 : 1) * (w.type[k] === 2 ? 0.8 : 1) * (s.carry ? 0.92 : 1) * (s.spd || 1) * (s.walkEff || 1);
-      const step = sp * dt;
+      const sp = this.walkSpeed() * (w.road[k] === 2 ? 1.6 : w.road[k] === 1 ? 1.25 : 1) * (w.type[k] === 2 ? 0.8 : 1) * (s.carry ? VE.HAND.walk : s.mode === 'carry' || s.mode === 'work' ? VE.HAND.go : 1) * (s.spd || 1) * (s.walkEff || 1);
+      let step = sp * dt, dr = 0;
+      const slow = s.carry || s.out, tr = d > 0.02 ? VE.M.atan2(dx, dz) : s.rot;     // met vracht: rustig omdraaien, niet zijwaarts glijden
+      dr = tr - s.rot; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
+      if (slow && Math.abs(dr) > 1) step *= 0.3;
       if (d <= step) {
         s.x = p[0]; s.z = p[1]; s.pi++;
         if (s.pi >= s.path.length) { s.path = null; s.moving = false; const cb = s.cb; s.cb = null; if (cb) this.runK(s, cb); }
@@ -753,9 +756,8 @@
         s.x += dx / d * step; s.z += dz / d * step;
         // slijtage: alleen echte verplaatsing; rondslenteren telt een kwart, korte correctiestapjes nauwelijks
         if (step > 0.004) w.paths.walk(s.x, s.z, step, s.mode === 'wander' ? 0.25 : 1);
-        let tr = VE.M.atan2(dx, dz), dr = tr - s.rot;
-        while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
-        s.rot += dr * Math.min(1, dt * 12);
+        dr *= Math.min(1, dt * 12);
+        s.rot += slow ? VE.clamp(dr, -dt * VE.HAND.turn, dt * VE.HAND.turn) : dr;
         s.moving = true; s.wp += dt * sp * 11;
       }
     }
