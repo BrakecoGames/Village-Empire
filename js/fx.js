@@ -288,6 +288,7 @@
     kind(b, seed, q) { const o = b._fsp && b._fsp[seed + ':' + q]; return o !== undefined ? o : (q * 7 + seed * 3 + (q >> 2)) % 4; }
     /* waar het stuk ligt dat iemand oppakt of neerzet (js/handling-fx.js): zelfde regels als update() */
     at(b, io, r, up, q) {
+      q = q > 0 ? q : 0;                                                  // net neergelegd en meteen al meegenomen: de plek van het eerste stuk
       const S = up || (!b.built ? b : null), L = LAYOUT[r].length;
       if (S) {
         const i = Object.keys(S.cost || b.def.cost || {}).indexOf(r), o = sitePos(b, i, !!up);

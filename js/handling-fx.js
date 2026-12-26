@@ -11,7 +11,7 @@
   const _a = V(), _b = V(), _c = V(), _d = V(), _e3 = V(), _sh = V(), _ho = V(), _sc = V(), _sc2 = V(), _one = new THREE.Vector3(1, 1, 1);
   const _q1 = Q(), _q2 = Q(), _m1 = M4(), _m2 = M4(), _inv = M4(), _it = M4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
   const smooth = t => { t = VE.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const BEND = { torso: 1.12, head: -0.5, leg: 0.55, drop: 0.0125 };
+  const BEND = { torso: 1.05, head: -0.55, drop: 0.027, fwd: 0.006 };      // romp voorover, heupen omlaag; de knieën volgen via ik()
 
   /* tijd binnen de handeling, vloeiend tussen twee ticks; na de greep nooit terug naar ervoor */
   const time = h => { const t = Math.max(0, h.t - (1 - VE.alpha) * VE.TICK); return h.ok ? Math.max(h.gr, t) : Math.min(h.gr, t); };
@@ -61,34 +61,47 @@
     const hy = _it.elements[13] - VE.ipos(s, 'y'), c = w * VE.clamp(1.08 - hy / 0.3, 0.12, 1);
     const rot = (name, a) => { const o = I[name] * 7; _q1.set(P[o + 3], P[o + 4], P[o + 5], P[o + 6]); _q2.setFromAxisAngle(X, a); _q1.premultiply(_q2); P[o + 3] = _q1.x; P[o + 4] = _q1.y; P[o + 5] = _q1.z; P[o + 6] = _q1.w; };
     const back = heavy ? 0.13 * Math.sin(Math.PI * VE.clamp(up ? (t - g1) / (h.d - g1) : 1 - t / g1, 0, 1)) : 0;   // zwaar: tegenwicht
+    // voeten blijven staan: hun plek vóór het buigen onthouden (in de ruimte van de bewoner)
+    const F = s._feet || (s._feet = { R: M4(), L: M4(), on: false }); F.on = true;
+    for (const sd of ['R', 'L']) { F[sd].identity(); for (const n of ['hips', 'leg' + sd, 'shin' + sd, 'foot' + sd]) { const o = I[n] * 7; _m1.compose(_a.set(P[o], P[o + 1], P[o + 2]), _q1.set(P[o + 3], P[o + 4], P[o + 5], P[o + 6]), _one); F[sd].multiply(_m1); } }
     rot('torso', BEND.torso * c - back * (1 - c)); rot('head', BEND.head * c);
-    rot('legR', -BEND.leg * c); rot('legL', BEND.leg * c);
-    P[I.hips * 7 + 1] -= BEND.drop * c;
+    P[I.hips * 7 + 1] -= BEND.drop * c; P[I.hips * 7 + 2] += BEND.fwd * c;
+  };
+  /* na de wereldmatrices: benen naar de voeten die blijven staan, dus de knieën buigen */
+  R.handFeet = function (s) {
+    const F = s._feet, W = this.world, I = this.A.idx; if (!F || !F.on) return; F.on = false;
+    _inv.copy(W[I.hips]).invert();
+    for (const sd of ['R', 'L']) {
+      _m1.multiplyMatrices(W[I.root], F[sd]); _a.setFromMatrixPosition(_m1).applyMatrix4(_inv);
+      this.ik(s, 'leg' + sd, _a, 1, 1.05);
+      _e3.setFromMatrixPosition(W[I['foot' + sd]]); W[I['foot' + sd]].copy(_m1).setPosition(_e3);
+    }
   };
 
-  /* arm naar een punt richten (één star deel; hooguit een beetje oprekken), w = hoeveel */
+  /* hand naar een punt (wereld): schouder en elleboog buigen, w = hoeveel */
   R.aimArm = function (s, side, tx, w) {
-    const W = this.world, I = this.A.idx, P = s._pose, a = I['arm' + side], hd = side === 'R' ? I.tool : I.toolL;
-    if (hd === undefined || w <= 0) return;
-    const o = a * 7, k = hd * 7;
-    _inv.copy(W[I.torso]).invert(); _a.copy(tx).applyMatrix4(_inv);
-    _sh.set(P[o], P[o + 1], P[o + 2]); _ho.set(P[k], P[k + 1], P[k + 2]);
-    _a.sub(_sh); const L = _ho.length(), d = _a.length(), st = 1 + (VE.clamp(d / L, 0.8, 1.35) - 1) * w;
-    _q1.setFromUnitVectors(_b.copy(_ho).normalize(), _a.normalize());
-    _q2.set(P[o + 3], P[o + 4], P[o + 5], P[o + 6]).slerp(_q1, w);
-    _m1.compose(_sh, _q2, _sc.set(1, st, 1)); W[a].multiplyMatrices(W[I.torso], _m1);
-    _q1.set(P[k + 3], P[k + 4], P[k + 5], P[k + 6]); _m1.compose(_ho, _q1, _one); W[hd].multiplyMatrices(W[a], _m1);   // hand gaat mee
+    if (w <= 0) return;
+    _inv.copy(this.world[this.A.idx.torso]).invert(); this.ik(s, 'arm' + side, _a.copy(tx).applyMatrix4(_inv), w, 1.15);
   };
-  /* beide handen om het voorwerp: smal = van opzij, breed = van onderen */
+  /* beide handen om het voorwerp: smal = van opzij, breed = van onderen. Lange stukken (stam, plank) langs hun eigen
+     as: dwars voor het lijf op twee plekken eronder, in de lengterichting naast het dichtstbijzijnde stuk. */
   R.gripBoth = function (s, r, M, w) {
-    const W = this.world, I = this.A.idx, H = this.half(r);
+    const W = this.world, I = this.A.idx, H = this.half(r), E = [H.e.x, H.e.y, H.e.z];
     _c.set(1, 0, 0).transformDirection(W[I.torso]); _d.set(0, 0, 1).transformDirection(W[I.torso]); _d.y = 0; _d.normalize();
     _e3.copy(H.c).applyMatrix4(M);
-    const hx = ext(H, M, _c), hy = ext(H, M, Y), hz = ext(H, M, _d), wide = hx > 0.075;
-    const x = wide ? 0.066 : hx + 0.008;
+    const hx = ext(H, M, _c), hy = ext(H, M, Y), hz = ext(H, M, _d), a = E.indexOf(Math.max(...E)), len = E[a] * _b.setFromMatrixColumn(M, a).length();
+    const t = Math.max(E[(a + 1) % 3], E[(a + 2) % 3]) * VE.ITEM_SCALE, long = len > 0.075 && len > t * 2.2;
+    if (long) { _b.normalize(); if (_b.dot(_c) < 0) _b.negate(); }
+    const lat = long ? _b.dot(_c) ** 2 : 0, near = long && _b.dot(_d) > 0 ? -1 : 1, wide = hx > 0.075, x = wide ? 0.066 : hx + 0.012;
     for (const side of ['R', 'L']) {
-      _a.copy(_e3).addScaledVector(_c, side === 'R' ? x : -x);
-      if (wide) { _a.y -= hy * 0.7; _a.addScaledVector(_d, -hz * 0.9); } else _a.addScaledVector(_d, -hz * 0.25);
+      const q = side === 'R' ? 1 : -1; _a.copy(_e3);
+      if (long) {
+        _a.addScaledVector(_b, q * 0.06 * lat + near * len * 0.5 * (1 - lat)).addScaledVector(_c, q * (t + 0.014) * (1 - lat)).addScaledVector(_d, -(t + 0.004) * lat);
+        _a.y -= t * 0.6 * lat;
+      } else {
+        _a.addScaledVector(_c, q * x);
+        if (wide) { _a.y -= hy * 0.7; _a.addScaledVector(_d, -hz * 0.9); } else _a.addScaledVector(_d, -hz * 0.25);
+      }
       this.aimArm(s, side, _a.clone(), w);
     }
   };

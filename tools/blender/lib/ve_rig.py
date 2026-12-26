@@ -1,6 +1,6 @@
 """Village Empire — gedeeld skelet voor dorpelingen en soldaten (Blender-armature).
 
-Eén armature 'Armature_ve' met botten 'rig_<naam>' (root, hips, legR/L, torso, head, armR/L, tool, toolL, carry).
+Eén armature 'Armature_ve' met botten 'rig_<naam>' (root, hips, legR/L, shinR/L, footR/L, torso, head, armR/L, foreR/L, tool, toolL, carry).
 Elk bot wijst in rust recht omhoog met roll 0: de lokale assen van een bot zijn dan precies de game-assen
 (x opzij, y omhoog, z naar voren) en in glTF heeft elk bot een rustrotatie van nul. Daardoor betekenen
 rotaties in de clips hetzelfde als voorheen bij de lege nodes, en kan de game de clips direct sampelen.
@@ -17,16 +17,23 @@ from mathutils import Vector
 
 from ve_parts import M3
 
+# Maten van de KayKit-figuren (Rig_Medium) x U; armen in rust schuin omlaag (ARM_REF rad van het lood).
+# De figuren zelf staan in T-houding: js/settler-glb.js rekent met dezelfde ARM_REF en ARM_T.
+U = 0.155
+ARM_REF = 0.5
 NODES = {   # naam: (ouder, wereldpositie in rust, game-coördinaten)
     "root": (None, (0, 0, 0)),
-    "hips": ("root", (0, 0.085, 0)),
-    "legR": ("hips", (0.027, 0.085, 0)), "legL": ("hips", (-0.027, 0.085, 0)),
-    "torso": ("hips", (0, 0.09, 0)),
-    "head": ("torso", (0, 0.195, 0)),
-    "armR": ("torso", (0.062, 0.18, 0)), "armL": ("torso", (-0.062, 0.18, 0)),
-    "tool": ("armR", (0.062, 0.092, 0.012)),
-    "toolL": ("armL", (-0.062, 0.092, 0.012)),          # linkerhand: boog, tweede dolk, schild-parade
-    "carry": ("torso", (0, 0.15, 0.09)),
+    "hips": ("root", (0, 0.063, 0)),
+    "legR": ("hips", (0.0265, 0.0805, 0)), "legL": ("hips", (-0.0265, 0.0805, 0)),
+    "shinR": ("legR", (0.0265, 0.0453, 0.0012)), "shinL": ("legL", (-0.0265, 0.0453, 0.0012)),
+    "footR": ("shinR", (0.0265, 0.0225, -0.003)), "footL": ("shinL", (-0.0265, 0.0225, -0.003)),
+    "torso": ("hips", (0, 0.0927, 0)),
+    "head": ("torso", (0, 0.1924, 0)),
+    "armR": ("torso", (0.0329, 0.1716, 0)), "armL": ("torso", (-0.0329, 0.1716, 0)),
+    "foreR": ("armR", (0.0509, 0.1387, 0)), "foreL": ("armL", (-0.0509, 0.1387, 0)),
+    "tool": ("foreR", (0.0748, 0.076, 0)),
+    "toolL": ("foreL", (-0.0748, 0.076, 0)),            # linkerhand: boog, tweede dolk, schild-parade
+    "carry": ("torso", (0, 0.128, 0.098)),
 }
 BONE_LEN = 0.03
 

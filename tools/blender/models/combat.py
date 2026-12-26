@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import bpy  # noqa: E402
 import ve_blender as ve  # noqa: E402
 from ve_parts import setup  # noqa: E402
+import ve_kaykit  # noqa: E402
 import ve_rig  # noqa: E402
 from ve_rig import clip, k  # noqa: E402
 
@@ -228,6 +229,8 @@ clip("c_xb", 48, [
 ])
 
 ve_rig.bake_clips(ARM, fps=24)
-# een minimaal, onzichtbaar ankerdeel is niet nodig: alleen de armature en de animaties gaan mee
+KK = ve_kaykit.KayKit()
+ve_kaykit.finish_clips(ARM, ve_rig.CLIPS, KK)      # ellebogen, knieën en voeten op de grond
+KK.clear()
 size = ve_rig.export_rig_glb(args.out, {"export_optimize_animation_size": True})   # gelijke keys weglaten
 print(f"VE-BLENDER-OK {args.out} clips={len(ve_rig.CLIPS)} bytes={size}")
