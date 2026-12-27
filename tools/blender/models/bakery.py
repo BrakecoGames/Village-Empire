@@ -38,6 +38,8 @@ def build(lvl):
     sack(0.36, -0.28, 0.04, 0.04)
     sack(0.3, -0.33, 0.04, 0.035)
     crate(0.4, -0.08, 0.04, 0.08, 0.2)
+    # stenen stoepje voor de oven: hier zet de drager de emmers water neer (marker in1)
+    box(0.26, 0.055, 0.15, "StoneL", pos=(0.27, 0.0, 0.445), bevel=0.008)
     # geen vaste broden: de werkelijke voorraad brood ligt op de marker 'pile'
     if lvl >= 2:
         crate(-0.36, -0.3, 0.04, 0.08, 0.4)
@@ -47,7 +49,8 @@ def build(lvl):
             half_tube((-0.22 + s_ * 0.04, 0.3, h["front"] + 0.05), (0, -0.4, 1), (0, 1, 0.4), 0.024, 0.11,
                       "RedC" if s_ % 2 else "Canvas", seg=4)
         blob(0.05, "Leaf", (-0.38, 0.07, -0.3), sub=2)
-    return {"smoke": [smoke1, (0.33, 0.29, 0.2)], "pile": (-0.03, 0.04, 0.34)}
+    return {"smoke": [smoke1, (0.33, 0.29, 0.2)], "pile": (-0.03, 0.04, 0.34),
+            "inp": [(-0.33, 0.06, 0.36), (0.27, 0.06, 0.45)]}
 
 
 build_levels("bakery", build, args)

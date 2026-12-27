@@ -21,6 +21,7 @@ import ve_blender as ve  # noqa: E402
 from ve_parts import *  # noqa: E402,F401,F403
 from ve_parts import LEVEL, M4, gverts, new_obj  # noqa: E402
 import ve_fish  # noqa: E402
+import ve_kaykit_hex as kk  # noqa: E402
 import ve_pig  # noqa: E402
 
 args = ve.parse_args()
@@ -340,11 +341,19 @@ def gunpowder():
     finish("gunpowder")
 
 
+def water():
+    # emmer water uit het KayKit Medieval Hexagon Pack (CC0): houten duigen, ijzeren band, blauw water
+    p = kk.load("bucket_water")
+    k = 0.84
+    kk.add(p, kk.at(k, (0, -p[0].hi.y * k / 2, 0)))
+    finish("water")
+
+
 log(); plank(); stone(); flour(); bread(); fish(); grape(); wine(); meat(); pig(); coal()
 ore("ironore", "RockI", "VeinI"); ore("copperore", "RockC", "VeinC"); ore("goldore", "RockG", "VeinG")
 bar("ironbar", "BarI"); bar("copperbar", "BarC"); bar("goldbar", "BarG")
 sword(); spear(); battleaxe(); dagger(); bow(); crossbow(); gear(); arquebus(); cannon()
-sulfur(); gunpowder()
+sulfur(); gunpowder(); water()
 for obj, tris in NODES:
     print(f"VE-BLENDER-ITEM {obj.name} tris={tris}")
 ve.export_glb(args.out, budget=12000)
