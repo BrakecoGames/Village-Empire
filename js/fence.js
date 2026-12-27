@@ -37,18 +37,34 @@
   };
   /* waar de bouwer en de dragers staan: een vrije buurtegel, liefst aan de kant van het dorpshuis */
   P.fenceStand = function (b) {
-    const w = this.world, free = k => w.walkable(k) && !w.fmap[k];
-    if (b.doorK >= 0 && free(b.doorK)) return;
+    const w = this.world, free = k => w.walkable(k) && !w.fmap[k], late = b.unreach > 0 && b.unreach <= this.time;
+    if (b.doorK >= 0 && free(b.doorK) && !late) return;
     const hq = this.hqOf ? this.hqOf(b.owner) : this.hq;
+    // laatst kon niemand er komen (late): dan alleen een plek waar echt een weg naartoe is
+    const reach = k => !this.fencePocket(k, b.owner) && (!late || !hq || !!this.pf.find(hq.doorK, k, b.owner));
+    if (late) b.unreach = 0;
     let best = -1, bd = 1e9;
     for (let n = 0; n < 8; n++) {
       const i = b.i + NB[n][0], j = b.j + NB[n][1]; if (!w.inb(i, j)) continue;
       const k = j * N + i; if (!free(k)) continue;
       const d = (hq ? VE.M.hypot(i + 0.5 - hq.dx, j + 0.5 - hq.dz) : 0) + (n > 3 ? 1.2 : 0);
-      if (d < bd) { bd = d; best = n; }
+      if (d < bd && reach(k)) { bd = d; best = n; }
     }
     b.doorI = b.i + (best < 0 ? 0 : NB[best][0]); b.doorJ = b.j + (best < 0 ? 0 : NB[best][1]);      // helemaal ingesloten: op de plek zelf
     b.doorK = b.doorJ * N + b.doorI; b.dx = b.doorI + 0.5; b.dz = b.doorJ + 0.5;
+  };
+  /* ligt tegel k in een ingesloten hoekje (tussen rotsen, water of gebouwen) waar niemand kan komen? Een hek telt als doorgang */
+  P.fencePocket = function (k, owner) {
+    const w = this.world, hq = this.hqOf ? this.hqOf(owner) : this.hq, seen = new Set([k]), Q = [k];
+    for (let q = 0; q < Q.length; q++) {
+      const c = Q[q]; if (Q.length > 80 || (hq && c === hq.doorK)) return false;
+      for (let n = 0; n < 4; n++) {
+        const i = c % N + NB[n][0], j = ((c / N) | 0) + NB[n][1]; if (!w.inb(i, j)) continue;
+        const e = j * N + i; if (seen.has(e) || !(w.walkable(e) || w.fmap[e])) continue;
+        seen.add(e); Q.push(e);
+      }
+    }
+    return true;
   };
   P.fenceDone = function (b) { this.world.fmap[b.j * N + b.i] |= 32; this._fd = true; };
   /* over een eigen hek: omhoog en weer omlaag */

@@ -138,6 +138,22 @@ test.describe('Palissade en poort', () => {
     expect(checkErrors(errors, info)).toEqual([]);
   });
 
+  // in deze twee werelden ligt een ingesloten hoekje tussen de rotsen langs de rand: de bouwer kreeg daar zijn plek en kwam er nooit
+  test('hek langs een ingesloten hoekje komt ook af', async ({ page }) => {
+    test.setTimeout(240_000);
+    await setup(page);
+    const r = await page.evaluate(() => [8, 28].map(seed => {
+      const g = new VE.Game(VE.view.scene); g.init({ fresh: true, seed, setup: { start: 0, opponents: [] } });
+      const N = VE.N; g.world.owned.fill(g.me + 1); g.rank = 1; g.sd = true; g.hq.store.plank = 200;
+      const R = window.__ring(g.hq.cx, g.hq.cz, 5, g), F = () => g.buildings.filter(b => b.alive && b.def.fence);
+      g.issue({ type: 'buildFence', tiles: R.T.map(t => t[1] * N + t[0]) });
+      let t = 0; for (; t < 300 && (!t || F().some(b => !b.built)); t += 5) { g.hq.store.bread = 60; for (let n = 0; n < 5 / VE.TICK; n++) g.tick(); }
+      const o = { seed, want: R.T.length, n: F().length, left: F().filter(b => !b.built).map(b => [b.i, b.j]), t }; g.dispose(); return o;
+    }));
+    console.log(JSON.stringify(r));
+    for (const o of r) { expect(o.n).toBe(o.want); expect(o.left).toEqual([]); }
+  });
+
   test('vijanden moeten het hek kapotmaken; vrienden en vijanden gebruiken elkaars poort niet', async ({ page }) => {
     test.setTimeout(300_000);
     await setup(page);
@@ -207,6 +223,9 @@ test.describe('Palissade en poort', () => {
     expect(await n()).toBe(8);
     expect(await page.evaluate(() => [VE.view.cam.tx, VE.view.cam.tz, JSON.stringify(VE.view.cam.target || null)].join())).not.toBe(cam0);
     await page.evaluate(() => VE.ui.setTool(null));
+    // na het slepen kan het dorpshuis voor het hek staan: eerst het hek zelf in beeld, van bovenaf
+    await page.evaluate(([i, j]) => { const c = VE.view.cam; c.focus(i, j); c.pitch = 1.2; }, [line.i + 2.5, line.j + 1]);
+    await page.waitForTimeout(900);
     // een stuk kiezen en er een poort van maken
     await hit(line.i + 2, line.j);
     const sel = await page.evaluate(() => VE.ui.sel && VE.ui.sel.type); expect(sel).toBe('fence');

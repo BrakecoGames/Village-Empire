@@ -478,7 +478,7 @@
         if (w.rock[k]) return { ok: false, why: 'A boulder is in the way' };
         if (w.field[k]) return { ok: false, why: 'A field is in the way' };
       }
-      if (def.fence) return w.slope(i, j, 1) > 2.4 ? { ok: false, why: 'Ground too steep' } : { ok: true };
+      if (def.fence) return w.slope(i, j, 1) > 2.4 ? { ok: false, why: 'Ground too steep' } : this.fencePocket(j * N + i, this.cur) ? { ok: false, why: 'Nobody can get there' } : { ok: true };
       if (w.slope(i, j, size) > (def.mountain ? 1.9 : size > 1 ? 1.25 : 0.95)) return { ok: false, why: def.mountain ? 'This cliff is too steep' : 'Ground too steep' };
       const di = i + (size > 1 ? 1 : 0), dj = j + size;
       if (!w.inb(di, dj)) return { ok: false, why: 'No room for an entrance' };
