@@ -150,7 +150,7 @@ aantal driehoeken in beeld verschilt 4 % minder tot 4 % meer.
   `doorspelen`.
 - De volledige suite is niet gedraaid.
 
-### Decoratieve rotsen gelijkgetrokken (na v1.25.0)
+### Decoratieve rotsen gelijkgetrokken (v1.25.1)
 De decoratieve rotsen van `js/crags.js` waren eivormig, met fel mos en getekende scheuren, en vielen op naast de hoekige
 KayKit-stenen. Alle 16 modellen in `crags.glb` zijn opnieuw gemaakt uit dezelfde bron: Rock_3 voor keien en rotskoppen, Rock_1
 voor gelaagde brokken. Ze zijn donkerder dan de winbare stenen en hebben gedempt mos op de bovenkant.

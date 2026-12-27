@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet gepubliceerd (na v1.25.0)
+## v1.25.1 (2026-12-27)
 - De decoratieve rotsen (losse rotsblokken, kiezels, rotskoppen, richels, puin en klifwanden) zijn opnieuw gemaakt uit de
   rotsen van KayKit Forest Nature Pack. Ze passen nu bij de winbare stenen. Ze zijn donkerder en hebben gedempt mos; stenen
   die de Quarry kan hakken zijn kaal.
