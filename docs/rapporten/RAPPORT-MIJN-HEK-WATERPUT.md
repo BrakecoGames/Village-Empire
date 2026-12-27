@@ -19,3 +19,14 @@ eigen model.
 
 ## Tests
 `tests/hek-en-put.spec.js` (desktop en mobiel).
+
+## Volledige testset (2026-12-27)
+- Computer: 285 geslaagd, 10 mislukt. Telefoon: 216 geslaagd, 13 mislukt. Vijf mislukkingen per scherm zijn kladscripts in
+  `tests/tmp/` (niet in git).
+- Echte fout, hersteld: in 2 van 40 werelden kreeg de bouwer een plek in een ingesloten hoekje tussen de rotsen en bleef een stuk
+  hek eeuwig onaf. `fencePocket` (js/fence.js) sluit zulke plekken nu uit. Daarna 120 werelden nagelopen: elk stuk komt af.
+- Test aangepast: de camera staat na het slepen weer op het hek (het dorpshuis stond ervoor); de grens voor de diepte van de
+  steenafzetting klopt weer met het model (0,36 onder de grond, sinds v1.25.0).
+- Los herhaald en geslaagd: dieren, gevecht (een keer opnieuw mislukt, daarna geslaagd), zagerij op de computer; eiland, varkens
+  en zwavel op de telefoon. Muziekvolume op de telefoon slaagt alleen met een ruimere tijdslimiet (240 s in plaats van 90 s).
+- Al langer bekend en niet herhaald: de vulkaantop boven de mist en de geluidsbalans van de zaag, allebei op de telefoon.
