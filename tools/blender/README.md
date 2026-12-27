@@ -172,3 +172,13 @@ terrein liggen, ook op een helling.
 - Beide exporteren **zonder normalen** (`ve.export_glb(..., normals=False)`): hoekpunten worden gedeeld en het
   bestand is ruim drie keer kleiner. De game rekent per driehoek een vlakke normaal uit (`VE.bakeGlbNode`).
 - Bouwen: `npm run models -- crags deposits`.
+
+## Mijn, waterput, palissade en poort (`lib/ve_kaykit_hex.py`)
+
+`npm run models -- mine well fence gate items`. Nodig: de zip van KayKit Medieval Hexagon Pack 1.0 FREE (CC0, gratis bij
+kaylousberg.itch.io/kaykit-medieval-hexagon) in `03. Bronmateriaal/Gebouwen/KayKit Medieval Hexagon/`, of een map in `VE_KAYKIT_HEX`.
+
+- `mine.py`: het mijnmodel met ertsaders; `anim_wheel` (katrol) staat alleen in level 3, dus zonder anker geen draaiend wiel.
+- `well.py`: `anim_bucket` is de emmer die zakt en omhoogkomt (`js/mining.js`, `VE.animPart`).
+- `fence.py`: losse onderdelen `arm` (0 → 0,5 langs +x), `armd` (schuin, 0 → 0,707) en `post`. `js/fence.js` zet ze neer en laat
+  ze de helling volgen. `gate.py`: `anim_door` is het scharnier, `gate_part_door` de deur.

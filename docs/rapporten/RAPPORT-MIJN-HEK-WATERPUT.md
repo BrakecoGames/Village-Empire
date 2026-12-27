@@ -1,0 +1,21 @@
+# Mijn, palissade en waterput (KayKit Medieval Hexagon Pack)
+
+## Mijn
+Het model geldt voor de kolen-, ijzer-, koper- en goudmijn. De steengroeve in de berg (Stone Mine) en de zwavelmijn houden hun
+eigen model.
+
+## Waterput
+- `VE.DEFS.well`, `updateWell` in `js/sim.js`. Kosten: 2 planken, 4 steen. Eén emmer per 4,4 s; bij 6 emmers wacht de waterdrager.
+- Bakkerij: `inp: { flour: 1, water: 1 }`. Een bakkerij gebruikt één emmer per 9 s, dus één put bedient er twee.
+- Saves zonder veld `wt` zijn van voor de put: elke bakkerij krijgt eenmalig water tot de maximale voorraad.
+
+## Palissade en poort
+- `js/fence.js`. Elk stuk is een gebouw van één tegel (plank 1, poort plank 3). `world.fmap` per tegel: eigenaar + 1, + 16 poort, + 32 af.
+- Lopen: `Pathfinder.over`. Eigen poort vrijwel gratis; eigen hek +25 (klimmen, alleen als er geen omweg is); vijandelijk hek +18,
+  vijandelijke poort +10. Soldaten stoppen voor het eerste vijandelijke stuk (`s.sol.br`) en hakken het om (`P.breach`).
+- Sterkte: hek 220, poort 280 (`VE.buildingHP`).
+- Tekenen: vijf InstancedMeshes voor alle hekken samen.
+- Plaatsen: `tapFence` in `js/ui.js`, commando `buildFence`, hooguit `VE.FENCE_MAX` (60) stukken per keer. Slepen blijft de kaart verschuiven.
+
+## Tests
+`tests/hek-en-put.spec.js` (desktop en mobiel).

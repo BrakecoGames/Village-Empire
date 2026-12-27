@@ -48,3 +48,10 @@ The font files are unmodified copies from Google Fonts and carry the same copyri
   Based on the same pack: "KayKit : Forest Nature Pack 1.0 (FREE)", by Kay Lousberg (CC0 1.0, see above).
   Used: Rock_1_E, F, H; Rock_3_B, D, E, F, I, J, L, M, N, O, P. Changes: reshaped, partly simplified, combined into
   groups, set into the ground, own colours and moss (tools/blender/models/crags.py).
+
+../public/models/mine.glb, well.glb, fence.glb, gate.glb, and the water bucket in items.glb
+  Based on "KayKit : Medieval Hexagon Pack 1.0 (FREE)", by Kay Lousberg, www.kaylousberg.com
+  https://kaylousberg.itch.io/kaykit-medieval-hexagon
+  Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
+  Free for personal, educational and commercial use, attribution not required. Changes: rescaled, own colours per face,
+  ore veins, tiled well roof, palisade split into arms and posts, taller gate (tools/blender/lib/ve_kaykit_hex.py).
