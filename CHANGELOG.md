@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet online
+## v1.26.0 (2026-12-27)
 - De kolen-, ijzer-, koper- en goudmijn hebben het mijnmodel uit KayKit Medieval Hexagon Pack (Kay Lousberg, CC0), met de
   ertskleur per mijn. Op level 3 staat er een katrolbok bij.
 - Nieuw: de Well (waterput). Een dorpeling draait emmers water omhoog; dragers brengen ze naar de Bakery. Eén put is genoeg
@@ -8,7 +8,7 @@
 - De Bakery heeft nu meel en water nodig: 1 meel + 1 water → 2 brood. In een oude save heeft elke bakkerij nog 4 emmers
   staan; zonder put verschijnt een tip met een knop om er een te bouwen.
 - Nieuw: de Palisade en de Gate. Kies begin en eind, de stukken ertussen komen er vanzelf bij, en bouw door vanaf de hoek.
-  Rotsen en water sluiten het hek vanzelf aan. Eigen dorpelingen gaan door de poort; vijanden moeten het hek eerst
+  Rotsen en water sluiten het hek vanzelf aan. Eigen dorpelingen gaan door de poort, of klimmen over het hek als de poort te ver om is; vijanden moeten het hek eerst
   kapothakken. Zonder poort klimmen dorpelingen er langzaam overheen, zodat een dorp zich nooit insluit.
 - Computertegenstanders bouwen wel putten, maar geen hekken.
 - Nieuwe opdracht in het Village Charter: bouw een Well.

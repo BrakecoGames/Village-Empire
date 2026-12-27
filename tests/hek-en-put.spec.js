@@ -116,7 +116,10 @@ test.describe('Palissade en poort', () => {
       const gi = far.i, gj = far.j; g.issue({ type: 'build', buildingType: 'gate', i: gi, j: gj }); window.__run(0.1);
       for (t = 0; t < 300 && F().some(b => !b.built); t += 5) window.__run(5);
       const gate = g.bmap[w.bld[gj * N + gi]]; out.gate = gate && gate.type; out.gateBuilt = gate && gate.built;
-      out.open = cross(g.pf.find(inside, outK, g.me));
+      out.open = cross(g.pf.find(inside, outK, g.me)); out.cost = g.pf.g[outK];
+      // de weg door de poort, als het hek zelf dicht zou zijn: is die omweg duurder dan klimmen (25), dan mag hij klimmen
+      const P = g.pf, over = P.over; P.over = function (k, who) { return (w.fmap[k] & 48) === 32 ? -1 : over.call(this, k, who); };
+      const viaGate = P.find(inside, outK, g.me); out.via = viaGate ? P.g[outK] : null; delete P.over;
       // snapshot en save bewaren het hek
       const sum = a => a.reduce((x, y) => x + y, 0), f0 = sum(w.fmap), q = new VE.Game(VE.view.scene); q.init(JSON.parse(JSON.stringify(g.serialize()))); out.save = [f0, sum(q.world.fmap), q.buildings.filter(b => b.def.fence).length]; q.dispose();
       const q2 = new VE.Game(VE.view.scene); q2.init(JSON.parse(JSON.stringify(g.snapshot()))); out.snap = [f0, sum(q2.world.fmap)]; q2.dispose();
@@ -127,7 +130,7 @@ test.describe('Palissade en poort', () => {
     console.log(JSON.stringify(r));
     expect(r.ring).toBe(true); expect(r.sites).toBe(r.n); expect(r.left).toBe(0);
     expect(r.closed).toEqual(['fence']);
-    expect(r.gate).toBe('gate'); expect(r.gateBuilt).toBe(true); expect(r.open).toEqual(['gate']);
+    expect(r.gate).toBe('gate'); expect(r.gateBuilt).toBe(true); if (r.via !== null && r.via <= r.cost + 0.01) expect(r.open).toEqual(['gate']); else { expect(r.open).toEqual(['fence']); expect(r.cost).toBeGreaterThan(25); }
     expect(r.save).toEqual([r.save[0], r.save[0], r.pieces]); expect(r.snap[1]).toBe(r.snap[0]);
     expect(r.calls).toBeLessThanOrEqual(5);
     await page.waitForTimeout(1200);

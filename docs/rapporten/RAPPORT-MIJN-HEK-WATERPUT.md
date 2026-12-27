@@ -11,7 +11,7 @@ eigen model.
 
 ## Palissade en poort
 - `js/fence.js`. Elk stuk is een gebouw van één tegel (plank 1, poort plank 3). `world.fmap` per tegel: eigenaar + 1, + 16 poort, + 32 af.
-- Lopen: `Pathfinder.over`. Eigen poort vrijwel gratis; eigen hek +25 (klimmen, alleen als er geen omweg is); vijandelijk hek +18,
+- Lopen: `Pathfinder.over`. Eigen poort vrijwel gratis; eigen hek +25 (klimmen, als de poort te ver om is: grofweg 20 tegels); vijandelijk hek +18,
   vijandelijke poort +10. Soldaten stoppen voor het eerste vijandelijke stuk (`s.sol.br`) en hakken het om (`P.breach`).
 - Sterkte: hek 220, poort 280 (`VE.buildingHP`).
 - Tekenen: vijf InstancedMeshes voor alle hekken samen.
@@ -30,3 +30,10 @@ eigen model.
 - Los herhaald en geslaagd: dieren, gevecht (een keer opnieuw mislukt, daarna geslaagd), zagerij op de computer; eiland, varkens
   en zwavel op de telefoon. Muziekvolume op de telefoon slaagt alleen met een ruimere tijdslimiet (240 s in plaats van 90 s).
 - Al langer bekend en niet herhaald: de vulkaantop boven de mist en de geluidsbalans van de zaag, allebei op de telefoon.
+
+## Controle voor de upload van v1.26.0
+- Kerntests: 52 geslaagd, 2 mislukt.
+- Poorttest: in die wereld was de omweg via de poort duurder dan klimmen. Dat hoort zo; de test rekent de omweg nu na.
+  Nagerekend op 1293 routes in 40 werelden: nooit geklommen als de poort voordeliger was.
+- Niet verklaard: "doorspelen is deterministisch" gaf een keer een andere uitkomst voor hetzelfde spel. In ruim 40 herhalingen
+  kwam het niet terug, ook niet in de versie die al online stond. Voor spelers maakt het niets uit zolang er geen online samenspel is.
