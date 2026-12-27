@@ -415,6 +415,9 @@
       if (this.cat === 'metal') cards = '<button class="card survey ' + (this.survey ? 'on' : '') + '" data-survey="1" title="Show which ore lies below the mountains you have explored">' +
         '<div class="c-icon">🔍</div><div class="c-name">Survey</div><div class="c-cost"><span class="cost">' + (this.survey ? 'on' : 'off') + '</span></div></button>' + cards;
       $('cards').innerHTML = cards;
+      // breedte van de balk: het vollste tabblad past, en de balk verspringt niet bij het wisselen (style.css)
+      const n = {}; for (const k in VE.DEFS) if (VE.DEFS[k].buildable !== false) n[VE.DEFS[k].cat] = (n[VE.DEFS[k].cat] || (VE.DEFS[k].cat === 'metal' ? 1 : 0)) + 1;
+      $('buildBar').style.setProperty('--cards', Math.max(...Object.values(n)));
       this.lastSig.barStruct = g.rank + '|' + this.cat;
       this.buildCounts();
     }

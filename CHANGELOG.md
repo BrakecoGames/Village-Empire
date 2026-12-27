@@ -1,5 +1,9 @@
 # Changelog
 
+## Nog niet online
+- De bouwbalk is zo breed als nodig: op computer en tablet staan alle gebouwen van een tabblad naast elkaar, zonder schuifbalk.
+  Op smallere computerschermen schuift hij iets naar links, zodat het kaartje vrij blijft.
+
 ## v1.26.0 (2026-12-27)
 - De kolen-, ijzer-, koper- en goudmijn hebben het mijnmodel uit KayKit Medieval Hexagon Pack (Kay Lousberg, CC0), met de
   ertskleur per mijn. Op level 3 staat er een katrolbok bij.

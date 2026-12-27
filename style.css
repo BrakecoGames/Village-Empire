@@ -162,7 +162,8 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 @keyframes glow { 50% { box-shadow: 0 3px 0 #8a5a20, 0 0 18px rgba(255, 210, 90, .9); } }
 
 /* ---------- build bar ---------- */
-#buildBar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--sab)); width: min(860px, calc(100% - 16px)); padding: 6px 8px 8px; }
+/* zo breed dat het vollste tabblad (--cards kaarten, gezet in ui.js) zonder schuiven past, als het scherm dat toelaat */
+#buildBar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--sab)); --bw: max(860px, calc(var(--cards, 9) * 111px + 20px)); width: min(var(--bw), calc(100% - 16px)); padding: 6px 8px 8px; }
 #toolRow { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; overflow-x: auto; scrollbar-width: none; }
 #toolRow::-webkit-scrollbar { display: none; }
 .tool { flex: none; display: flex; align-items: center; gap: 4px; font-size: 18px; padding: 4px 9px; border-radius: 10px; background: rgba(255, 255, 255, .45); border: 2px solid transparent; }
@@ -294,6 +295,8 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
   #toasts { top: calc(96px + var(--sat)); }
   .toast { font-size: 13px; }
 }
+/* tablet: kaarten iets smaller, zodat ze naast elkaar passen */
+@media (min-width: 761px) and (max-width: 1040px) { .card { flex-shrink: 1; } }
 @media (max-height: 520px) and (orientation: landscape) {
   #questPanel { max-height: calc(100% - 180px); }
   #infoPanel { max-height: calc(100% - 200px); bottom: calc(140px + var(--sab)); }
@@ -381,7 +384,9 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 #minimap canvas { border-radius: 7px; cursor: pointer; touch-action: none; image-rendering: pixelated; }
 #minimap.mob { right: auto; left: calc(6px + var(--sal)); bottom: auto; top: calc(92px + var(--sat)); padding: 3px; border-width: 2px; }
 #mmToggle.on { background: radial-gradient(circle at 35% 30%, #fffbe8, #f3dc8c); border-color: var(--gold); }
-@media (max-width: 1250px) and (min-width: 700px) { #minimap { bottom: calc(150px + var(--sab)); } }
+/* smal: minimap boven de bouwbalk. Breder: ernaast, en de balk schuift zo nodig iets naar links */
+@media (max-width: 1250px) and (min-width: 700px) { #minimap { bottom: calc(158px + var(--sab)); } }
+@media (min-width: 1251px) { body:not(.touch):not(.short) #buildBar { left: min(50%, calc(100% - 210px - var(--sar) - var(--bw) / 2)); } }
 
 /* ---------- telefoon (staand en liggend): meer speelveld (js/mobile-ui.js) ---------- */
 .touch #buildBar { padding: 4px 5px 5px; }
@@ -409,7 +414,7 @@ select { font-family: inherit; font-weight: 800; border-radius: 8px; border: 2px
 .short #questPanel { top: calc(52px + var(--sat)); right: calc(50px + var(--sar)); max-height: calc(100% - var(--bbh, 50px) - 62px); width: 250px; }
 .short #infoPanel { left: calc(6px + var(--sal)); right: auto; width: 300px; max-height: calc(100% - var(--bbh, 50px) - 60px); }
 .short #buildBar { width: min(760px, calc(100% - 16px)); bottom: calc(4px + var(--sab)); }
-.short .card { width: 80px; padding: 4px 3px; }
+.short .card { width: 80px; padding: 4px 3px; flex-shrink: 1; }
 .short .c-icon { font-size: 20px; }
 .short .c-name { font-size: 11px; }
 .short .tab { padding: 4px 8px; font-size: 12px; }
