@@ -197,7 +197,8 @@
     arquebus: rows(3, 0.04, 3, 0.022), cannon: rows(2, 0.09, 2, 0.082),          // haakbussen naast elkaar, kanonlopen 2 × 2
     // trainingsuitrusting: bundels op hun schildje, 2 × 2 per laag
     gear: grid(0.11, 0.028, 3),
-    sulfur: heap(0.058, 0.042), gunpowder: grid(0.1, 0.07, 2)
+    sulfur: heap(0.058, 0.042), gunpowder: grid(0.1, 0.07, 2),
+    water: grid(0.13, 0.092, 2)                                                  // emmers 2 × 2, hooguit twee hoog
   };
   function rows(n, sp, layers, h) {   // n wapens naast elkaar per laag, `layers` lagen
     const o = [];
@@ -208,7 +209,7 @@
   // hoogte van één volle stapel: past een goed niet in zijn vakken, dan komt er een tweede laag stapel bovenop
   const LAYER_H = {};
   for (const r in LAYOUT) { let lo = 1, hi = 0; for (const p of LAYOUT[r]) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); } LAYER_H[r] = hi + lo; }
-  const NEAT = new Set(['stone', 'plank', 'log', 'ironbar', 'copperbar', 'goldbar', 'flour', 'wine', 'grape', 'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'gear', 'gunpowder', 'pig']);   // strak gestapeld: geen schuine stukken
+  const NEAT = new Set(['stone', 'plank', 'log', 'ironbar', 'copperbar', 'goldbar', 'flour', 'wine', 'grape', 'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'gear', 'gunpowder', 'pig', 'water']);   // strak gestapeld: geen schuine stukken
 
   // één schaal voor alle goederen in de wereld (stapels én lading van dragers): elk stuk is overal even groot
   const PILE_B = VE.ITEM_SCALE;

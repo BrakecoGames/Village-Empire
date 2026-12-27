@@ -129,7 +129,9 @@
       const ht = this.ray.intersectObject(g.world.terrain, false)[0];
       let res = { b: null, i: -1, j: -1 };
       if (ht) { res.i = Math.floor(ht.point.x); res.j = Math.floor(ht.point.z); res.x = ht.point.x; res.z = ht.point.z; }
-      if (hb) res.b = hb.object.parent.userData.b;
+      const V = g._fenceV, hf = V ? this.ray.intersectObjects(V.meshes, false)[0] : null;      // hek: één gezamenlijk model (js/fence.js)
+      if (hf && (!hb || hf.distance < hb.distance)) res.b = g.bmap[hf.object.userData.ids[hf.instanceId]] || null;
+      else if (hb) res.b = hb.object.parent.userData.b;
       else if (ht && g.world.inb(res.i, res.j)) { const id = g.world.bld[res.j * N + res.i]; if (id) res.b = g.bmap[id]; }
       return res;
     }
@@ -250,6 +252,7 @@
         this.tileMark.material.color.setHex(ok ? 0xff6a5a : 0x9a9a9a);
         return;
       }
+      if (this.tool === 'fence') { this.fenceGhost(p.i, p.j); return; }
       if (this.tool && VE.DEFS[this.tool]) {
         const def = VE.DEFS[this.tool], size = def.size || 1;
         const i = size > 1 ? Math.round(p.x - 1) : p.i, j = size > 1 ? Math.round(p.z - 1) : p.j;
@@ -258,6 +261,8 @@
         this.placeHint(chk);
         let sum = 0; for (let z = j; z <= j + size; z++) for (let x = i; x <= i + size; x++) if (w.inb(Math.min(x, N - 1), Math.min(z, N - 1))) sum += w.vh(Math.min(x, N), Math.min(z, N));
         this.ghost.position.set(i + size / 2, sum / ((size + 1) * (size + 1)) + 0.02, j + size / 2);
+        this.ghost.rotation.y = 0; this.ghost.scale.x = 1;
+        if (def.gate) { const a = VE.gateAngle(g, i, j); this.ghost.rotation.y = a.rot; this.ghost.scale.x = a.long ? 1.414 : 1; }      // poort in de lijn van het hek
         this.ghostMat.color.setHex(ok ? 0x7dff8a : 0xff6a5a);
         this.ghostAt = { i: i, j: j, ok: ok };
         if (def.radius) this.showRange(i + size / 2, j + size / 2, def.radius);
@@ -280,9 +285,11 @@
       const p = this.pick(cx, cy); if (!p) return;
       const w = g.world;
       if (this.tool === 'demolish') {
+        if (p.b && p.b.def.fence && p.b.owner === g.me) { g.issue({ type: 'demolish', buildingId: p.b.id }, () => this.refreshHud(true)); return; }   // hek: meteen, zonder vraag per stuk
         if (p.b && !p.b.def.fixed) this.confirmDemolish(p.b);
         return;
       }
+      if (this.tool === 'fence') { this.tapFence(p, ptype); return; }
       if (this.tool && VE.DEFS[this.tool]) {
         this.updateGhost(p);
         const ga = this.ghostAt; if (!ga) return;
@@ -312,9 +319,66 @@
       this.select(p.b || null);
     }
 
+    /* ---------- hek plaatsen ----------
+       Tik (of klik) het begin aan, daarna het eind: de stukken ertussen komen er vanzelf bij, en het eind is meteen het begin van
+       het volgende stuk. Op een touchscreen laat de eerste tik op het eind de lijn zien en bouwt de tweede tik. Slepen blijft de
+       kaart verschuiven. */
+    fenceShow(tiles) {
+      const g = this.game, w = g && g.world;
+      if (!tiles || !tiles.length) { if (this.fenceMk) this.fenceMk.forEach(m => { m.visible = false; }); return null; }
+      if (!this.fenceMk) {
+        const pl = new THREE.PlaneGeometry(0.92, 0.92); pl.rotateX(-Math.PI / 2); const po = new THREE.BoxGeometry(0.13, 0.42, 0.13); po.translate(0, 0.21, 0);
+        this.fenceMk = [pl, po].map((geo, n) => {
+          const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: n ? 0.75 : 0.4, depthWrite: false, toneMapped: false }), VE.FENCE_MAX);
+          m.frustumCulled = false; m.renderOrder = 4; this.view.scene.add(m); return m;
+        });
+      }
+      const M = new THREE.Matrix4(), good = new THREE.Color(0x7dff8a), bad = new THREE.Color(0xff6a5a), have = new THREE.Color(0xffe08a);
+      let ok = 0, own = 0, why = '';
+      tiles.forEach((k, n) => {
+        const i = k % N, j = (k / N) | 0, c = g.canPlace('fence', i, j), mine = this.ownFence(k);
+        const shut = !c.ok && !mine && !w.walkable(k) && !w.bld[k];              // rots of water: daar komt toch niemand langs, dus geen gat
+        if (c.ok) ok++; else if (mine) own++; else if (!shut || tiles.length === 1) why = c.why;
+        M.makeTranslation(i + 0.5, Math.max(w.tileH(i, j), w.heightAt(i + 0.5, j + 0.5)) + 0.06, j + 0.5);
+        for (const m of this.fenceMk) { m.setMatrixAt(n, M); m.setColorAt(n, c.ok ? good : mine || shut ? have : bad); }
+      });
+      for (const m of this.fenceMk) { m.count = tiles.length; m.visible = true; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      return { ok: ok, own: own, why: why };
+    }
+    ownFence(k) { const w = this.game.world; return w.fmap[k] !== 0 && (w.fmap[k] & 15) === this.game.me + 1; }
+    fenceGhost(i, j) {
+      const f = this.fenceFrom, tiles = f ? VE.fenceLine(f.i, f.j, i, j) : [j * N + i], r = this.fenceShow(tiles);
+      const n = r.ok * VE.DEFS.fence.cost.plank, have = this.game.avail('plank');
+      if (!r.ok) this.placeHint({ ok: r.own > 0 && !r.why, why: r.own && !r.why ? 'Continue from this palisade' : r.why || 'No room for a palisade here' });
+      else this.placeHint({ ok: true, why: f ? n + (n === 1 ? ' plank' : ' planks') + (have < n ? ' (you have ' + have + ')' : '') + (r.why ? ' · gaps: ' + r.why.toLowerCase() : '') : 'Good spot' });
+      return { tiles: tiles, ok: r.ok, own: r.own, why: r.why };
+    }
+    tapFence(p, ptype) {
+      const g = this.game; if (p.i < 0 || !g.world.inb(p.i, p.j)) return;
+      const f = this.fenceFrom, r = this.fenceGhost(p.i, p.j), verb = VE.isMobile ? 'Tap' : 'Click', say = t => { $('toolHintText').textContent = t; };
+      if (!f) {
+        if (!r.ok && !r.own) { this.toast(r.why || 'No room for a palisade here'); VE.audio.play('error'); return; }
+        this.fenceFrom = { i: p.i, j: p.j }; this.pending = null; VE.audio.play('click');
+        say(verb + ' where the palisade ends');
+        return;
+      }
+      if (ptype !== 'mouse' && (!this.pending || this.pending.i !== p.i || this.pending.j !== p.j)) { this.pending = { i: p.i, j: p.j }; say('Tap again to build'); return; }
+      this.pending = null;
+      if (!r.ok) {
+        if (r.own && !r.why) { this.fenceFrom = { i: p.i, j: p.j }; return; }
+        this.toast(r.why || 'No room for a palisade here'); VE.audio.play('error'); return;
+      }
+      g.issue({ type: 'buildFence', tiles: r.tiles }, res => {
+        if (!res.ok) { this.toast(res.why); VE.audio.play('error'); return; }
+        VE.audio.play('place', p.i + 0.5, p.j + 0.5); this.refreshHud(true); VE.save();
+      });
+      const e = r.tiles[r.tiles.length - 1]; this.fenceFrom = { i: e % N, j: (e / N) | 0 };          // doorbouwen vanaf hier
+      say(verb + ' the next corner, or ✕ to stop'); this.fenceGhost(this.fenceFrom.i, this.fenceFrom.j);
+    }
+
     /* ---------- tools & build bar ---------- */
     setTool(t) {
-      this.tool = t; this.pending = null;
+      this.tool = t; this.pending = null; this.fenceFrom = null; this.fenceShow(null);
       this.setGhost(t);
       this.ghost.visible = false; this.tileMark.visible = false;
       if (!this.selRangeShown) this.rangeRing.visible = false;
@@ -328,7 +392,7 @@
       if (VE.Mining) VE.Mining.highlight(this.game, t && VE.DEFS[t] && VE.DEFS[t].ore ? VE.DEFS[t].ore : 0);
       if (t) {
         hint.classList.remove('hidden');
-        $('toolHintText').textContent = t === 'demolish' ? 'Tap a building to remove it' : (VE.isMobile ? 'Tap a spot, then tap again to build ' : 'Click to place ') + VE.DEFS[t].name;
+        $('toolHintText').textContent = t === 'fence' ? (VE.isMobile ? 'Tap' : 'Click') + ' where the palisade starts' : t === 'demolish' ? 'Tap a building to remove it' : (VE.isMobile ? 'Tap a spot, then tap again to build ' : 'Click to place ') + VE.DEFS[t].name;
       } else hint.classList.add('hidden');
       if (this.hoverP) this.updateGhost(this.hoverP);
     }
@@ -439,7 +503,8 @@
         case 'upgrade': if (this.sel) { const b = this.sel; g.issue({ type: 'upgrade', buildingId: b.id }, r => { if (r.ok) { if (b.up) this.toast('🏗️ Upgrade started: carriers bring the materials, then a builder arrives'); VE.save(); } this.renderInfo(true); }); } break;
         case 'cancelUpg': if (this.sel) g.issue({ type: 'cancelUpgrade', buildingId: this.sel.id }, r => { if (r.ok) { this.toast('Upgrade cancelled: materials and gold returned'); VE.save(); } this.renderInfo(true); }); break;
         case 'prio': if (this.sel) { const b = this.sel; g.issue({ type: 'setPriority', buildingId: b.id, on: !b.prio }, r => { if (r.ok) { this.toast(b.prio ? '◆ Priority on: carriers and builders come here first' : 'Priority off'); VE.save(); } this.renderInfo(true); }); } break;
-        case 'demolish': if (this.sel) this.confirmDemolish(this.sel); break;
+        case 'demolish': if (this.sel && this.sel.def.fence) { g.issue({ type: 'demolish', buildingId: this.sel.id }); this.select(null); } else if (this.sel) this.confirmDemolish(this.sel); break;
+        case 'toGate': if (this.sel) { const b = this.sel; g.issue({ type: 'build', buildingType: 'gate', i: b.i, j: b.j }, r => { if (r.ok) { this.select(g.bmap[r.buildingId]); VE.audio.play('place'); } else this.toast(r.why); }); } break;
         case 'doDemolish': g.issue({ type: 'demolish', buildingId: +arg }); this.closeModal(); this.select(null); break;
         case 'sell': if (this.sel) g.issue({ type: 'setMarketTrade', buildingId: this.sel.id, res: arg }, () => this.renderInfo(true)); break;
         case 'accept': if (this.sel) g.issue({ type: 'setAccept', buildingId: this.sel.id, res: arg }, () => this.renderInfo(true)); break;
@@ -534,7 +599,7 @@
       if (!b.alive) { this.select(null); return; }
       const d = b.def;
       let h = '<div class="ip-head"><span class="ip-icon">' + d.icon + '</span><div class="ip-tt"><div class="ip-title">' + d.name +
-        (d.cost ? ' <span class="lvl">' + '★'.repeat(b.level) + '<i>' + '★'.repeat(3 - b.level) + '</i></span>' : '') + '</div>';
+        (d.cost && !d.fence ? ' <span class="lvl">' + '★'.repeat(b.level) + '<i>' + '★'.repeat(3 - b.level) + '</i></span>' : '') + '</div>';
       let status = !b.built ? (b.prio ? 'Under construction · priority' : 'Under construction') : b.status || (d.pile ? 'Starting supplies: ' + g.storeTotal(b) + ' goods left' : d.depot ? 'Storing ' + g.storeTotal(b) + ' of ' + g.storeCap(b) + ' goods' : d.housing ? 'Home sweet home' : d.territory ? 'Guarding the border' : '');
       h += '<div class="ip-status">' + esc(status) + '</div></div><button class="x" data-act="close">✕</button></div>';
       if (!b.built) {
@@ -632,7 +697,8 @@
       }
       if (d.barracks && b.built && this.barracksHtml) h += this.barracksHtml(b);
       h += '<div class="ip-desc small">' + d.desc + '</div><div class="ip-btns">';
-      if (b.built && d.cost) {
+      if (d.fence && !d.gate && b.owner === g.me) h += '<button class="btn good" data-act="toGate"' + (g.canPlace('gate', b.i, b.j).ok ? '' : ' disabled') + '>🚪 Turn into a Gate ' + costHtml(VE.DEFS.gate.cost, g) + '</button>';
+      if (b.built && d.cost && !d.fence) {
         if (b.up) h += '<button class="btn" data-act="cancelUpg">✖ Cancel upgrade</button>';
         else if (b.level < 3) {
           const ml = g.maxLevel();
@@ -833,6 +899,17 @@
       if (!wood && g.stock.log <= 2) return { id: 'wood', icon: '🪓', text: '<b>Your Sawmill has no logs!</b> Build a Woodcutter close to the trees.', act: 'tipBuild', arg: 'woodcutter', btn: 'Build Woodcutter' };
       return null;
     }
+    /* bakker zonder waterput, of een gesloten hek zonder poort */
+    villageTip() {
+      const g = this.game; let bak = false, well = false, gate = false;
+      for (const b of g.buildings) {
+        if (!b.alive || b.owner !== g.me) continue;
+        if (b.type === 'bakery' && b.built) bak = true; else if (b.type === 'well') well = true; else if (b.def.gate) gate = true;
+      }
+      if (bak && !well) return { id: 'well', icon: '🪣', text: '<b>Your Bakery needs water!</b> Build a Well close to it.', act: 'tipBuild', arg: 'well', btn: 'Build Well' };
+      if (!gate && g.climbT !== undefined && g.time - g.climbT < 15) return { id: 'gate', icon: '🚪', text: '<b>Your settlers climb over the palisade.</b> Add a Gate so they can walk through.', act: 'tipBuild', arg: 'gate', btn: 'Build Gate' };
+      return null;
+    }
     tipBuild(type) {
       this.cat = VE.DEFS[type].cat; this.renderBuildBar();
       if (this.tool !== type) this.setTool(type);
@@ -840,7 +917,7 @@
     }
     tipHud() {
       const g = this.game, el = $('tipBar'); if (!el || !g) return;
-      const t = VE.playing && !g.isFallen() && !this.tool ? this.plankTip() : null;
+      const t = VE.playing && !g.isFallen() && !this.tool ? this.plankTip() || this.villageTip() : null;
       if (t && t.id !== this._tipId) this._tipOff = 0;                    // andere tip: weer tonen
       if (t) this._tipId = t.id;
       const show = !!t && !(g.time < (this._tipOff || 0));
@@ -906,10 +983,12 @@
         '<p>⭐ <b>Upgrades</b> work the same way: the gold is paid at once, carriers bring the materials, then a builder with a hammer upgrades the building behind scaffolding. It keeps working meanwhile and reaches the next level when the work is done.</p>' +
         '<p>📦 <b>Storage</b>: your starting supplies lie next to the Village Hall and are never refilled. Producers keep at most 6 of their goods; when that is full they stop working. Build <b>Storehouses</b> (60 goods each) and tick which goods each one keeps: carriers then bring them over. Without room, goods stay at the producer.</p>' +
         '<p>🛤️ <b>Paths</b> are not built: they wear in by themselves where settlers walk back and forth a lot. A trampled trail turns into a real path, and settlers walk faster on it. Paths that nobody uses grow over again.</p>' +
-        '<p>🔗 <b>Production chains</b>: trees ➜ logs ➜ planks · wheat ➜ flour ➜ bread · grapes ➜ wine · game ➜ meat · wheat ➜ pigs ➜ meat · ore + coal ➜ metal bars.</p>' +
+        '<p>🔗 <b>Production chains</b>: trees ➜ logs ➜ planks · wheat ➜ flour + water ➜ bread · grapes ➜ wine · game ➜ meat · wheat ➜ pigs ➜ meat · ore + coal ➜ metal bars.</p>' +
         '<p>🦌 <b>Hunters</b> sneak up on rabbits, roe, deer and wild boar. They always leave enough animals to breed, so game recovers over time.</p>' +
         '<p>🐖 <b>Pig Farm</b>: carriers bring grain and the pigs grow and have piglets, up to ' + VE.PIGS.max[0] + ' in a pen. Without grain they stop growing. Full-grown pigs go to the <b>Butcher</b>, who turns each one into ' + VE.PIGS.butcher.meat + ' meat.</p>' +
         '<p>⛏️ <b>Mines</b> can only be built on the mountain, above a deposit of their ore: coal, iron, copper or gold. The ore lies underground: while you place a mine, or with <b>🔍 Survey</b> in the Mining tab, coloured stripes show what lies below explored mountains (grey = nothing found). A <b>Smelter</b> turns ore and coal into bars.</p>' +
+        '<p>🪣 <b>Well</b>: a settler draws buckets of water and carriers bring them to the Bakery. One Well is enough for two Bakeries.</p>' +
+        '<p>🚧 <b>Palisade</b>: choose where it starts and where it ends, and go on from there to the next corner. Your settlers walk through a <b>Gate</b>. Enemies stay outside until they have broken through.</p>' +
         '<p>🛡️ <b>Barracks</b>: choose which soldiers to train and how many. Carriers bring a weapon from the Weaponsmith or a Storehouse. A free settler walks over, practises on dummies, targets or the spear post, and becomes a soldier: your population stays the same. Tap a soldier to select it (double-tap: all of that type, ⚔️: all soldiers, shift-drag or <b>Drag to select</b>: a box), then tap the ground to send them there, or choose <b>Patrol</b>.</p>' +
         '<p>👥 <b>Cottages</b> give room for new settlers. They arrive much faster when you have bread, fish or meat.</p>' +
         '<p>⚖️ <b>Marketplace</b>: choose which goods to sell for gold. Gold buys upgrades and watchtowers.</p>' +

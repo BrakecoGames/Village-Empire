@@ -39,7 +39,7 @@
   const MIXED = ['rogue', 'ranger', 'barbarian', 'mage', 'rogue_hooded'];
   const FIG = {
     builder: ['rogue_hooded'], woodcutter: ['barbarian', 'bearhat'], forester: ['ranger'], mason: ['barbarian'], farmer: ['rogue'],
-    miller: ['mage'], baker: ['ranger'], fisher: ['rogue_hooded'], vintner: ['mage'], merchant: ['mage', 'magehat'], innkeeper: ['rogue'],
+    miller: ['mage'], baker: ['ranger'], waterman: ['rogue'], fisher: ['rogue_hooded'], vintner: ['mage'], merchant: ['mage', 'magehat'], innkeeper: ['rogue'],
     sawyer: ['ranger'], guard: ['knight', 'helmet'], hunter: ['ranger', 'quiver'], swineherd: ['rogue'], butcher: ['barbarian'],
     miner: ['rogue_hooded'], smelter: ['barbarian'], blacksmith: ['barbarian'], recruit: ['rogue'], soldier: ['knight', 'helmet']
   };
@@ -49,7 +49,7 @@
     bow: { f: 0.5, s: 1.2, left: true }, crossbow: { f: 0.28, s: 1.1, xbow: true },
     arquebus: { f: 0.3, s: 1.1, xbow: true }, cannon: { none: true } };   // het kanon staat naast de kanonnier (js/cannon.js)
   // werkclip die (nog) niet in settler.glb zit: een clip die erop lijkt
-  const ACT_ALIAS = { hunt: 'sow' };
+  const ACT_ALIAS = { hunt: 'sow', draw: 'saw' };
   const BLEND = 0.18;                 // overvloeitijd tussen clips (s)
   const CORPSE_T = 5.5;               // zo lang blijft een gevallen soldaat liggen (s), de laatste 1.2 s zakt hij weg
   const LOD_FAR = 24;                 // verder dan dit (camera-afstand): geen easter eggs, halve animatie-update

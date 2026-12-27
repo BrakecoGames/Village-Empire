@@ -112,7 +112,7 @@
   VE.Snapshot = { encode, decode, hash };
 
   const P = VE.Game.prototype;
-  const WORLD_ARRAYS = ['H', 'type', 'bld', 'road', 'wear', 'soft', 'owned', 'door', 'explored'];
+  const WORLD_ARRAYS = ['H', 'type', 'bld', 'road', 'wear', 'soft', 'owned', 'door', 'explored', 'fmap'];
   /* de hele simulatiestatus als JSON (strict: een functie in de toestand geeft een fout) */
   P.snapshot = function (strict, sorted) {
     const w = this.world, n = this.nature, wl = this.wild;

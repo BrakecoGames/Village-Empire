@@ -19,6 +19,7 @@
       this.seed = seed; this.N = N; this.root = root;
       this.H = new Float32Array(V1 * V1);
       this.mount = new Float32Array(N * N); this.forest = new Float32Array(N * N); this.gnoise = new Float32Array(V1 * V1);
+      this.fmap = new Uint8Array(N * N);   // hek per tegel: eigenaar + 1, 16 = poort, 32 = af (js/fence.js)
       this.soft = new Uint8Array(N * N);   // gebouwtegels zonder aarde eronder (startvoorraad in het gras)
       this.type = new Uint8Array(N * N); this.bld = new Int32Array(N * N); this.road = new Uint8Array(N * N); // 0 grass, 1 faint trail, 2 worn path
       this.wear = new Float32Array(N * N); // how much settlers have walked here
@@ -185,7 +186,8 @@
       return mx - mn;
     }
     // boulders block the way (a mason may still path *to* his own boulder: the pathfinder allows the target tile)
-    walkable(k) { const t = this.type[k]; return t !== 1 && t !== 4 && this.bld[k] === 0 && !this.rock[k] && !(this.lmk && this.lmk[k]); }
+    /* begaanbaar. Gebouwen zijn dicht, behalve een poort en een hek waar nog aan gebouwd wordt (fmap, zie js/fence.js) */
+    walkable(k) { const t = this.type[k]; return t !== 1 && t !== 4 && (this.bld[k] === 0 || (this.fmap[k] !== 0 && (this.fmap[k] & 48) !== 32)) && !this.rock[k] && !(this.lmk && this.lmk[k]); }
     isWater(k) { return this.type[k] === 1; }
 
     /* bergen (generator 2): lager en met terrassen. h = basis, m = bergfactor 0..1, r = ruis 0..1. De hoogte van

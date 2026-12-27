@@ -281,7 +281,7 @@
     const w = this.world, T = taken || [];
     const ok = (px, pz) => {
       const i = Math.floor(px), j = Math.floor(pz);
-      if (!w.inb(i, j) || !w.walkable(j * N + i)) return false;
+      if (!w.inb(i, j) || !w.walkable(j * N + i) || w.fmap[j * N + i]) return false;
       for (const t of T) if (t && VE.M.sq(t[0] - px) + VE.M.sq(t[1] - pz) < 0.36 * 0.36) return false;
       return true;
     };

@@ -58,7 +58,7 @@
       this.dirtyTiles = keep;
       return this.used;
     }
-    blocked(ti, tj) { const k = tj * N + ti, w = this.w; return w.type[k] === 1 || w.bld[k] > 0; }
+    blocked(ti, tj) { const k = tj * N + ti, w = this.w; return w.type[k] === 1 || (w.bld[k] > 0 && !(w.fmap[k] && w.walkable(k))); }
     addCell(ci, cj, a) {
       if (ci < 0 || cj < 0 || ci >= M || cj >= M || a <= 0) return;
       const ti = (ci / R) | 0, tj = (cj / R) | 0;

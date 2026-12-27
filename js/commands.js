@@ -47,6 +47,21 @@
         return { ok: true, buildingId: b.id };
       }
     },
+    /* hek: { tiles: [tegelnummers] } — alles wat kan, wordt geplaatst; de rest wordt overgeslagen (js/fence.js) */
+    buildFence: {
+      check(g, c) {
+        if (!g.unlocked('fence')) return no('Not unlocked yet');
+        if (!Array.isArray(c.tiles) || !c.tiles.length || c.tiles.length > VE.FENCE_MAX) return no('Choose where the palisade starts and ends');
+        let why = 'No room for a palisade here';
+        for (const k of c.tiles) { const q = g.canPlace('fence', (k | 0) % VE.N, ((k | 0) / VE.N) | 0); if (q.ok) return OK; why = q.why; }
+        return no(why);
+      },
+      run(g, c) {
+        const ids = [];
+        for (const k of c.tiles) { const i = (k | 0) % VE.N, j = ((k | 0) / VE.N) | 0; if (g.canPlace('fence', i, j).ok) ids.push(g.placeBuilding('fence', i, j).id); }
+        return { ok: true, buildingIds: ids };
+      }
+    },
     demolish: {
       check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.def.fixed ? no('This building cannot be removed') : OK; },
       run(g, c) { g.demolish(g.bmap[c.buildingId]); return OK; }
@@ -55,7 +70,7 @@
       check(g, c) {
         const o = own(g, c); if (!o.b) return no(o.why);
         const b = o.b;
-        if (!b.built || b.up || !b.def.cost) return no('Cannot upgrade now');
+        if (!b.built || b.up || !b.def.cost || b.def.fence) return no('Cannot upgrade now');
         if (b.level >= g.maxLevel()) return no('Reach a higher rank to upgrade further');
         if (!g.canAfford(VE.levelCost(b.def, b.level + 1))) return no('Not enough gold or materials');
         return OK;

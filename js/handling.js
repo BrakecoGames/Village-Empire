@@ -20,7 +20,7 @@
      ongeveer evenveel produceert als voordat oppakken en neerleggen tijd kostten. turn: draaisnelheid met vracht (rad/s) */
   const H = VE.HAND = { heavy: 0.6, mid: 0.5, light: 0.45, walk: 1.1, go: 1.06, turn: 11, grip: 0.45, drop: 0.6, reach: 0.2, floor: 0.045,
     inside: 0.4 };                                            // zo kort blijft een werker binnen na het afleveren (s)
-  const HEAVY = new Set(['log', 'stone', 'coal', 'ironore', 'copperore', 'goldore', 'wine', 'pig', 'cannon', 'gunpowder']);
+  const HEAVY = new Set(['log', 'stone', 'coal', 'ironore', 'copperore', 'goldore', 'wine', 'pig', 'cannon', 'gunpowder', 'water']);
   const LIGHT = new Set(['bread', 'fish', 'grape', 'meat', 'dagger', 'bow', 'sword', 'sulfur']);
   VE.handWeight = r => HEAVY.has(r) ? 'heavy' : LIGHT.has(r) ? 'light' : 'mid';
 
@@ -72,6 +72,7 @@
      Geeft { x, z: het voorwerp, s: [x, z] standplaats, via: tussenpunten vanaf de deur, vis: ligt daar zichtbaar } */
   P.handSpot = function (b, io, r, up) {
     const f = b.size / 2; let p = null, aisle = null;
+    if (b.def.fence) return { x: b.cx + (b.dx - b.cx) * 0.45, z: b.cz + (b.dz - b.cz) * 0.45, s: [b.dx, b.dz], via: [], vis: true };   // hek: naast het stuk (fenceStand)
     const door = () => ({ x: b.dx, z: b.dz - 0.06 - H.reach, s: [b.dx, b.dz - 0.06], via: [], vis: false });
     const S = up || (!b.built ? b : null);
     if (S) {

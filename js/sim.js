@@ -44,7 +44,18 @@
       }
       return top;
     }
-    find(s, t) {
+    /* meerkosten om over tegel k te gaan, -1 = kan niet. who = eigenaar van de loper: door zijn eigen poort loopt hij gewoon;
+       over zijn eigen hek klimt hij alleen als er geen redelijke omweg is (zo raakt een dorp nooit ingesloten); een vijandelijk
+       hek of poort telt als hindernis die eerst stuk moet (walkTo zet dan s.sol.br) */
+    over(k, who) {
+      const f = this.w.fmap[k];
+      if (!f || !(f & 32)) return this.w.walkable(k) ? 0 : -1;
+      const foe = who !== undefined && this.foe && this.foe(who, (f & 15) - 1);
+      return f & 16 ? (foe ? 10 : 0.3) : foe ? 18 : 25;
+    }
+    /* vrij om schuin langs te lopen (niet langs de paal van een poort) */
+    open(k) { return this.w.walkable(k) && this.w.fmap[k] < 32; }
+    find(s, t, who) {
       const w = this.w;
       if (s === t) return [t];
       const st = ++this.stamp; this.hk.length = 0; this.hf.length = 0;
@@ -64,9 +75,10 @@
           if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
           const nk = nj * N + ni;
           if (this.closed[nk] === st) continue;
-          if (nk !== t && !w.walkable(nk)) continue;
-          if (d[2] > 1 && (!w.walkable(cj * N + ni) || !w.walkable(nj * N + ci))) continue;
-          const ng = this.g[c] + d[2] * (cc + this.cost(nk)) * 0.5;
+          const ex = w.fmap[nk] ? this.over(nk, who) : w.walkable(nk) ? 0 : -1;
+          if (nk !== t && ex < 0) continue;
+          if (d[2] > 1 && (!this.open(cj * N + ni) || !this.open(nj * N + ci))) continue;
+          const ng = this.g[c] + d[2] * (cc + this.cost(nk)) * 0.5 + (ex > 0 ? ex : 0);
           if (this.seen[nk] !== st || ng < this.g[nk]) { this.g[nk] = ng; this.seen[nk] = st; this.from[nk] = c; this.push(nk, ng + h(nk)); }
         }
       }
@@ -122,6 +134,7 @@
       w.buildDecor(rand);
       this.nature = new VE.Nature(w, this.root);
       this.pf = new Pathfinder(w);
+      this.pf.foe = (a, b) => this.enemies ? this.enemies(a, b) : false;
       /* Spelers (voorbereiding op multiplayer, max. 3): elk een eigen startplek; speler 0 ben jij. Gebouwen en
          bewoners hebben een eigenaar (owner, nu altijd 0). AI en online spelen bestaan nog niet. */
       const starts = w.starts || [w.start];
@@ -454,6 +467,7 @@
         if (w.type[k] === 5) return { ok: false, why: 'Cannot build on the bridge' };
         if (w.lmk && w.lmk[k]) return { ok: false, why: 'A landmark is in the way' };
         if (w.stream && w.stream[k]) return { ok: false, why: 'A stream is in the way' };
+        if (def.gate && w.fmap[k] && !(w.fmap[k] & 16) && this.bmap[w.bld[k]]) return { ok: true, why: 'Turns this piece of palisade into a gate' };
         if (def.mountain) {
           if (def.ore === 6 && (!w.volc || w.volc[k] !== 1)) return { ok: false, why: 'Sulfur Mines can only be built on the slope of the volcano' };
           if (w.type[k] !== 2) return { ok: false, why: 'Mines can only be built on the mountain' };
@@ -464,6 +478,7 @@
         if (w.rock[k]) return { ok: false, why: 'A boulder is in the way' };
         if (w.field[k]) return { ok: false, why: 'A field is in the way' };
       }
+      if (def.fence) return w.slope(i, j, 1) > 2.4 ? { ok: false, why: 'Ground too steep' } : { ok: true };
       if (w.slope(i, j, size) > (def.mountain ? 1.9 : size > 1 ? 1.25 : 0.95)) return { ok: false, why: def.mountain ? 'This cliff is too steep' : 'Ground too steep' };
       const di = i + (size > 1 ? 1 : 0), dj = j + size;
       if (!w.inb(di, dj)) return { ok: false, why: 'No room for an entrance' };
@@ -511,7 +526,8 @@
       if (def.recipes) b.recipe = def.recipe;
       if (def.storage) b.store = {};
       if (def.depot) { b.accept = {}; for (const r of VE.RES_ORDER) b.accept[r] = (VE.DEFAULT_ACCEPT || VE.RES_ORDER).indexOf(r) >= 0; }
-      this.sd = true;
+      this.sd = true; this._fd = true;
+      if (def.fence) return this.placeFence(b, instant);                   // hek of poort (js/fence.js)
       for (let dj = 0; dj < size; dj++) for (let di = 0; di < size; di++) {
         const k = (j + dj) * N + i + di;
         w.bld[k] = b.id; w.road[k] = 0; w.wear[k] = 0; if (w.paths) w.paths.clearTile(k);
@@ -559,6 +575,7 @@
     }
     makeMesh(b) {
       if (b.group) this.root.remove(b.group);
+      if (b.def.fence) { this.fenceMesh(b); return; }
       const md = VE.buildModel(b.type, b.level);
       const g = new THREE.Group();
       g.position.set(b.cx, b.y, b.cz);
@@ -589,6 +606,7 @@
     }
     complete(b, silent) {
       b.built = true; this.sd = true;
+      if (b.def.fence) this.fenceDone(b);
       if (b.prio) { b.prio = 0; this.prioMark(b); }
       if (b.scaffold) { b.group.remove(b.scaffold); b.scaffold = null; }
       b.mesh.scale.y = 1;
@@ -597,8 +615,9 @@
       this.stats.built[b.type] = (this.stats.built[b.type] || 0) + 1;
       if (b.def.territory) this.updateTerritory();
       if (!silent) {
-        emit('dust', { x: b.cx, y: b.y, z: b.cz, n: 14 });
-        emit('toast', { text: b.def.icon + ' ' + b.def.name + ' is ready!' });
+        emit('dust', { x: b.cx, y: b.y, z: b.cz, n: b.def.fence ? 5 : 14 });
+        // een hek is één melding, pas als het laatste stuk staat
+        if (!b.def.fence || !this.buildings.some(o => o.alive && !o.built && o.def.fence && o.owner === b.owner)) emit('toast', { text: b.def.icon + ' ' + b.def.name + ' is ready!' });
         sfx('done', b.cx, b.cz);
       }
     }
@@ -619,7 +638,7 @@
        dragers één voor één. Daarna komt een bouwer met een hamer; pas als alles verbouwd is, krijgt het
        gebouw zijn nieuwe level. Het gebouw blijft tijdens de upgrade gewoon werken. */
     upgrade(b) {
-      if (!b.built || b.up || b.level >= this.maxLevel() || !b.def.cost) return false;
+      if (!b.built || b.up || b.level >= this.maxLevel() || !b.def.cost || b.def.fence) return false;
       const cost = VE.levelCost(b.def, b.level + 1);
       if (!this.canAfford(cost)) return false;
       const mat = {}; let total = 0;
@@ -676,9 +695,10 @@
       const w = this.world;
       b.alive = false; this.sd = true;
       this.root.remove(b.group);
-      for (let dj = 0; dj < b.size; dj++) for (let di = 0; di < b.size; di++) { const k = (b.j + dj) * N + b.i + di; w.bld[k] = 0; w.soft[k] = 0; }
-      w.door[b.doorK] = Math.max(0, w.door[b.doorK] - 1);
-      if (w.paths) { w.paths.unfix(b.doorK); if (b.size > 1) w.paths.unfix(b.doorJ * N + b.i); }   // stoepje groeit langzaam weer dicht
+      for (let dj = 0; dj < b.size; dj++) for (let di = 0; di < b.size; di++) { const k = (b.j + dj) * N + b.i + di; w.bld[k] = 0; w.soft[k] = 0; w.fmap[k] = 0; }
+      this._fd = true;
+      if (!b.def.fence) w.door[b.doorK] = Math.max(0, w.door[b.doorK] - 1);
+      if (w.paths && !b.def.fence) { w.paths.unfix(b.doorK); if (b.size > 1) w.paths.unfix(b.doorJ * N + b.i); }   // stoepje groeit langzaam weer dicht
       if (b.dig) { b.dig.reserved = false; b.dig = null; }                // ondergrondse ronde van een mijn afbreken
       if (b.lumber) { const n = this.dropLumber(b); if (n) this.addGoods('log', n, b.dx, b.dz); }   // gevallen boom / stammen
       // terug naar de opslag: de helft van de bouwkosten, alles wat er lag (ook gereserveerd: die drager
@@ -699,8 +719,8 @@
       this.buildings = this.buildings.filter(x => x !== b);
       delete this.bmap[b.id];
       if (b.def.territory) this.updateTerritory();
-      w.recolor();
-      emit('dust', { x: b.cx, y: b.y, z: b.cz, n: 12 });
+      if (!b.def.fence) w.recolor();
+      emit('dust', { x: b.cx, y: b.y, z: b.cz, n: b.def.fence ? 5 : 12 });
       sfx('demolish', b.cx, b.cz);
     }
     /* ---------- footpaths: they wear in where settlers walk a lot ---------- */
@@ -727,14 +747,21 @@
     walkTo(s, tk, cb, fx, fz) {
       const out = s.out;                                 // staat op het erf van een gebouw: eerst terug naar de deur
       const sk = out ? s.outK : this.tileOf(s.x, s.z);
-      const path = this.pf.find(sk, tk);
+      const path = this.pf.find(sk, tk, s.owner), F = this.world.fmap;
       if (!path) return false;
+      // een hek op de route: soldaten stoppen voor het vijandelijke stuk en breken het af (js/combat.js); eigen volk klimt eroverheen
+      if (s.sol) s.sol.br = 0;
+      for (let n = 1; n < path.length; n++) {
+        const f = F[path[n]]; if (f < 32) continue;
+        if (s.sol && this.enemies(s.owner, (f & 15) - 1)) { s.sol.br = this.world.bld[path[n]]; path.length = n; fx = undefined; cb = null; if (n === 1) { s.path = [[s.x, s.z]]; s.pi = 0; s.cb = null; s.out = null; return true; } break; }
+        if (!(f & 16) && s.owner === this.me) this.climbT = this.time;
+      }
       const pts = out ? out.slice() : [];
       s.out = null;
       for (let n = 1; n < path.length; n++) {
         const k = path[n], i = k % N, j = (k / N) | 0, last = n === path.length - 1;
         if (last && fx !== undefined) pts.push([fx, fz]);
-        else pts.push([i + 0.5 + (last ? 0 : (this.rand() - 0.5) * 0.3), j + 0.5 + (last ? 0 : (this.rand() - 0.5) * 0.3)]);
+        else pts.push([i + 0.5 + (last ? 0 : (this.rand() - 0.5) * (F[k] ? 0 : 0.3)), j + 0.5 + (last ? 0 : (this.rand() - 0.5) * (F[k] ? 0 : 0.3))]);   // recht door een poort
       }
       if (!pts.length) pts.push([fx !== undefined ? fx : (tk % N) + 0.5, fz !== undefined ? fz : ((tk / N) | 0) + 0.5]);
       s.path = pts; s.pi = 0; s.cb = cb;
@@ -745,7 +772,7 @@
       const p = s.path[s.pi];
       const dx = p[0] - s.x, dz = p[1] - s.z, d = VE.M.hypot(dx, dz);
       const k = this.tileOf(s.x, s.z), w = this.world;
-      const sp = this.walkSpeed() * (w.road[k] === 2 ? 1.6 : w.road[k] === 1 ? 1.25 : 1) * (w.type[k] === 2 ? 0.8 : 1) * (s.carry ? VE.HAND.walk : s.mode === 'carry' || s.mode === 'work' ? VE.HAND.go : 1) * (s.spd || 1) * (s.walkEff || 1);
+      const sp = this.walkSpeed() * (w.road[k] === 2 ? 1.6 : w.road[k] === 1 ? 1.25 : 1) * (w.type[k] === 2 ? 0.8 : 1) * (s.carry ? VE.HAND.walk : s.mode === 'carry' || s.mode === 'work' ? VE.HAND.go : 1) * (s.spd || 1) * (s.walkEff || 1) * ((w.fmap[k] & 48) === 32 ? 0.4 : 1);   // over een hek klimmen kost tijd
       let step = sp * dt, dr = 0;
       const slow = s.carry || s.out, tr = d > 0.02 ? VE.M.atan2(dx, dz) : s.rot;     // met vracht: rustig omdraaien, niet zijwaarts glijden
       dr = tr - s.rot; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
@@ -889,6 +916,9 @@
       // bouwplaatsen met prioriteit eerst (in de volgorde waarin die is aangezet)
       const P = B.filter(b => b.prio && !b.built);
       if (P.length) { P.sort((a, c) => a.prio - c.prio); B = P.concat(B.filter(b => !(b.prio && !b.built))); }
+      // hekken als laatste: zo houden ze nooit planken weg bij een ander gebouw
+      const FN = B.filter(b => b.def.fence && !b.built);
+      if (FN.length) { for (const b of FN) this.fenceStand(b); if (FN.length < B.length) B = B.filter(b => !b.def.fence || b.prio).concat(FN.filter(b => !b.prio)); }
       const alive = b => b.alive && b.unreach <= T;
       // dragers en bouwers (alles zonder vaste werkplek): er blijven er altijd VE.MIN_CARRIERS over
       let free = 0;
@@ -1061,7 +1091,7 @@
         if (s.wt <= 0) {
           S.used++; s.wt = 1.1;
           if (S === b) {
-            b.mesh.scale.y = 0.03 + 0.97 * (b.used / b.total);
+            b.mesh.scale.y = 0.03 + 0.97 * (b.used / b.total); if (b.def.fence) this._fd = true;
             if (b.used >= b.total) this.complete(b);
           } else {
             this.upProgress(b);
@@ -1625,6 +1655,7 @@
         return;
       }
       if (d.barracks) { if (b.auto && b.auto.on) { b.autoT = (b.autoT || 0) - dt; if (b.autoT <= 0) { b.autoT = 1; this.autoTrain(b); } } b.stT = (b.stT || 0) - dt; if (b.stT <= 0) { b.stT = 0.5; b.status = this.barracksStatus(b); } b.working = !!(b.queue && b.queue.some(e => e.st === 'train')); return; }
+      if (d.draw) { this.updateWell(b, s, present, dt); return; }
       if (!d.inp) return;
       // werker weg (onderweg, aan het eten): de lopende partij wacht en gaat verder als hij terug is (niets kwijt)
       if (!present) { b.status = s ? (s.meal || s.wstate === 'eat' ? 'Worker is having a meal' : 'Worker is on the way') : 'Needs a worker'; return; }
@@ -1634,7 +1665,7 @@
       const R = this.rcp(b);
       if (!b.working) {
         let ok = true; for (const r in R.inp) if ((b.input[r] || 0) < R.inp[r]) ok = false;
-        if (!ok) { b.status = 'Waiting for ' + Object.keys(R.inp).map(r => VE.RES[r].name.toLowerCase()).join(' & '); return; }
+        if (!ok) { b.status = 'Waiting for ' + Object.keys(R.inp).filter(r => (b.input[r] || 0) < R.inp[r]).map(r => VE.RES[r].name.toLowerCase()).join(' & '); return; }
         if (R.out) { let k = 0; for (const r in R.out) k += R.out[r]; if (this.outFull(b, k)) { b.status = this.fullStatus(b, Object.keys(R.out)[0]); return; } }
         for (const r in R.inp) b.input[r] -= R.inp[r];
         b.working = true; b.wt = R.time; b.wt0 = R.time; b.batch = b.recipe || null; b.status = d.forge ? 'Forging ' + R.name.toLowerCase() : d.recipes ? 'Smelting ' + R.name.toLowerCase() : 'Working';
@@ -1672,6 +1703,21 @@
       b.fodder -= growing * t / P.grow * P.grain;
       if (room && adults >= 2) { b.breedT += t; if (b.breedT >= P.breed) { b.breedT = 0; H.push({ n: ++b.pigN, gr: 0 }); } }
     }
+    /* waterput: de waterdrager staat bij de slinger en draait emmer na emmer omhoog (b.wt = rest van deze emmer) tot de
+       emmers op de planken staan te wachten op dragers; dan wacht hij naast de put. Hij is altijd buiten te zien. */
+    updateWell(b, s, present, dt) {
+      const d = b.def;
+      if (!present) { b.status = s ? (s.meal || s.wstate === 'eat' ? 'Worker is having a meal' : 'Worker is on the way') : 'Needs a worker'; return; }
+      if (this.tooHungry && this.tooHungry(s)) { b.status = 'Too hungry to work: needs food'; s.act = null; return; }
+      s.hidden = false; s.tool = null;
+      if (!b.working) {
+        if (this.outFull(b, 1)) { b.status = 'Full: ' + this.outTotal(b) + ' buckets ready for the Bakery'; s.act = null; s.x = b.cx + 0.36; s.z = b.cz + 0.24; s.rot = 0; return; }
+        b.working = true; b.wt = b.wt0 = d.time; b.status = 'Drawing water';
+      }
+      s.act = 'draw'; s.ap += dt; s.x = b.cx + 0.4; s.z = b.cz - 0.02; s.rot = -Math.PI / 2 - 0.25;
+      b.wt -= dt * this.craftMult(b);
+      if (b.wt <= 0) { b.working = false; this.produce(b, d.out, 1); sfx('splash', b.cx, b.cz); }
+    }
     /* smelterij: tijdens het smelten staat de smelter buiten bij de ovenmond (hamer, vonken); daarna weer binnen */
     smithAtOven(b, s, dt) {
       const md = VE.buildModel(b.type, b.level), anvil = md.anims && md.anims.find(a => a.kind === 'hotblade');
@@ -1696,7 +1742,7 @@
         const i = Math.floor(cx + (this.rand() - 0.5) * 6), j = Math.floor(cz + (this.rand() - 0.5) * 6);
         if (!w.inb(i, j)) continue;
         const k = j * N + i;
-        if (!w.walkable(k) || w.owned[k] !== s.owner + 1) continue;
+        if (!w.walkable(k) || w.fmap[k] || w.owned[k] !== s.owner + 1) continue;
         s.mode = 'wander';
         if (this.walkTo(s, k, K('wandered'), i + 0.2 + this.rand() * 0.6, j + 0.2 + this.rand() * 0.6)) return;
         s.mode = 'idle';
@@ -1730,6 +1776,8 @@
         else if (s.mode === 'eat') this.updateMeal(s, dt);
         s.y = w.heightAt(s.x, s.z);
         if (s.h || s.out || s.carry) s.y += this.handFloor(s);
+        const fm = w.fmap[this.tileOf(s.x, s.z)];
+        if ((fm & 48) === 32) s.y += this.climbY(s);
       }
       this.syncVaks();
       if (this.hungerTick) this.hungerTick(dt);                         // honger en tevredenheid (js/food.js)
@@ -1866,7 +1914,7 @@
       if (carried) for (const s of this.settlers) if (s.task && s.task.picked && s.carry) stock[s.carry] = (stock[s.carry] || 0) + 1;
       for (const r in inHand) stock[r] = (stock[r] || 0) + inHand[r];
       return {
-        v: 4, n: VE.N, g: w.gen || 1, seed: this.seed, players: this.players.map(p => p.toJSON()), me: this.me, tick: this.tickN || 0, rng: this.rng.s, time: Math.round(this.time), stock: stock, gold: this.gold, rank: this.rank, claimed: this.claimed,
+        v: 4, wt: 1, n: VE.N, g: w.gen || 1, seed: this.seed, players: this.players.map(p => p.toJSON()), me: this.me, tick: this.tickN || 0, rng: this.rng.s, time: Math.round(this.time), stock: stock, gold: this.gold, rank: this.rank, claimed: this.claimed,
         stats: this.stats, upg: this.upg, pop: this.popOf(this.me), pops: this.players.map(p => this.settlers.filter(s => s.owner === p.id && s.mode !== 'soldier').length), speed: this.speed,
         buildings: bl,
         ore: VE.Mining ? VE.Mining.serialize(w) : undefined, wild: this.wild ? this.wild.serialize() : undefined,
@@ -1909,6 +1957,8 @@
           b.up = { lvl: bs.up.l, cost: c, gold: bs.up.g || 0, delivered: Object.assign({}, bs.up.d || {}), incoming: {}, used: Math.min(bs.up.u || 0, total), total: total };
           this.upScaffold(b);
         }
+        // save van voor de waterput: de bakker heeft nog wat water staan, zodat het brood niet meteen stilvalt
+        if (!sv.wt && b.built && b.type === 'bakery' && !b.input.water) b.input.water = this.cap(b);
         if (this.loadBarracks) this.loadBarracks(b, bs);                    // wachtrij van een kazerne
       }
       for (const e of sv.hp || []) if (idmap[e[0]]) idmap[e[0]].hp = e[1];   // levenspunten (tegen de AI)

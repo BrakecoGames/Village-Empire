@@ -284,6 +284,32 @@
     crate(m, 0.32, -0.25, 0, 0.09);
     if (lvl >= 2) m.ball(0.04, 0xd08b3e, { x: 0.32, y: 0.11, z: -0.25, sx: 1.5, sy: 0.7 });
   };
+  /* waterput (reserve): stenen ring, dak op twee palen, emmer aan een touw (anker 'bucket') */
+  B.well = function (m, lvl, ex) {
+    foundation(m, 0.84, 0.8);
+    m.cyl(0.25, 0.22, 0.2, 10, C.stone, { y: 0.02, z: -0.1, j: 0.06 }); m.cyl(0.19, 0.19, 0.01, 10, 0x5fb8ec, { y: 0.215, z: -0.1 });
+    for (const sx of [-0.24, 0.24]) m.box(0.04, 0.5, 0.04, C.timber, { x: sx, y: 0.04, z: -0.1 });
+    m.box(0.6, 0.03, 0.03, C.wood, { y: 0.35, z: -0.1 });
+    m.roof(0.4, 0.28, 0.66, 0x3f72a8, { y: 0.5, z: -0.1, j: 0.06 });
+    if (lvl >= 2) barrel(m, 0.36, -0.32);
+    const bk = new VE.Model(97); bk.cyl(0.05, 0.04, 0.08, 8, C.wood, { y: -0.2 }); bk.box(0.008, 0.2, 0.008, C.woodL, { y: -0.12 });
+    ex.anims.push({ geo: bk.build(), x: 0, y: 0.36, z: -0.1, kind: 'bucket' });
+  };
+  /* palissade en poort (reserve): los stuk van één tegel; de onderdelen arm, armd, post en door zet js/fence.js neer */
+  function stakes(m, x0, x1, h) { const n = Math.max(1, Math.round((x1 - x0) / 0.1)), w = (x1 - x0) / n; for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * w; m.box(w * 0.96, h, 0.07, 0x8a4c38, { x: x, y: -0.04, j: 0.08 }); m.cone(w * 0.6, 0.09, 4, 0xb87456, { x: x, y: h - 0.04, j: 0.06 }); } }
+  B.fence = function (m, lvl, ex) {
+    stakes(m, -0.5, 0.5, 0.38);
+    const part = (seed, f) => { const q = new VE.Model(seed); f(q); return q.build(); };
+    ex.anims.push({ geo: part(98, q => stakes(q, 0, 0.5, 0.38)), x: 0, y: 0, z: 0, kind: 'arm' }, { geo: part(99, q => stakes(q, 0, 0.707, 0.38)), x: 0, y: 0, z: 0, kind: 'armd' },
+      { geo: part(100, q => { q.box(0.12, 0.46, 0.12, 0x8a4c38, { y: -0.04 }); q.cone(0.085, 0.1, 6, 0xb87456, { y: 0.42 }); }), x: 0, y: 0, z: 0, kind: 'post' });
+  };
+  B.gate = function (m, lvl, ex) {
+    stakes(m, -0.5, -0.26, 0.38); stakes(m, 0.26, 0.5, 0.38);
+    for (const sx of [-0.2, 0.2]) m.box(0.12, 0.56, 0.12, 0x8a4c38, { x: sx, y: -0.04 });
+    m.box(0.3, 0.08, 0.05, 0x9a5a44, { y: 0.38 });
+    const dr = new VE.Model(101); dr.box(0.27, 0.36, 0.04, 0xa06a4a, { x: 0.135, y: -0.02 });
+    ex.anims.push({ geo: dr.build(), x: -0.135, y: 0, z: 0, kind: 'door' });
+  };
   B.pigfarm = function (m) {
     foundation(m, 1.86, 1.84);
     house(m, { w: 1.42, d: 0.5, h: 0.32, wall: 0xa8402c, roof: C.roofR, rh: 0.3, x: -0.04, z: -0.55 });
@@ -618,7 +644,7 @@
      GLB-modellen hebben hun eigen marker 'pile'; dit is de reserve voor de procedurele modellen. */
   VE.PILE_SPOT = {
     woodcutter: [-0.24, 0.06, 0.34], quarry: [0.26, 0.06, 0.27], sawmill: [-0.15, 0.06, 0.34],
-    farm: [0.3, 0.06, 0.27], windmill: [0.3, 0.06, 0.27], bakery: [-0.03, 0.06, 0.34],
+    farm: [0.3, 0.06, 0.27], windmill: [0.3, 0.06, 0.27], bakery: [-0.03, 0.06, 0.34], well: [-0.2, 0.06, 0.33],
     fisher: [0.14, 0.095, 0.1], vineyard: [-0.04, 0.06, 0.33], winery: [0.07, 0.06, 0.34],
     hunter: [0.3, 0.06, 0.3], butcher: [0.16, 0.06, 0.33], coalmine: [0.27, 0.06, 0.27], ironmine: [0.27, 0.06, 0.27], coppermine: [0.27, 0.06, 0.27],
     goldmine: [0.27, 0.06, 0.27], stonemine: [0.3, 0.06, 0.22], sulfurmine: [0.2, 0.06, 0.3], powdermill: [0, 0.06, 0.42], smelter: [-0.1, 0.06, 0.34], weaponsmith: [0.45, 0.04, 0.42]
@@ -626,7 +652,7 @@
   /* Stapels aangeleverde grondstoffen (b.input), op volgorde van VE.RES_ORDER. Blender-markers 'in0', 'in1' …
      gaan voor; dit is de reserve. */
   VE.IN_SPOT = {
-    sawmill: [[0.3, 0.06, 0.36]], windmill: [[-0.3, 0.06, 0.34]], bakery: [[-0.33, 0.06, 0.36]], pigfarm: [[0.72, 0.06, 0.28]], butcher: [[-0.27, 0.06, 0.25]],
+    sawmill: [[0.3, 0.06, 0.36]], windmill: [[-0.3, 0.06, 0.34]], bakery: [[-0.33, 0.06, 0.36], [0.27, 0.06, 0.45]], pigfarm: [[0.72, 0.06, 0.28]], butcher: [[-0.27, 0.06, 0.25]],
     winery: [[-0.3, 0.06, 0.36]], tavern: [[-0.32, 0.06, 0.38], [0.06, 0.06, 0.4]],
     smelter: [[0.17, 0.06, 0.37], [0.37, 0.06, 0.37], [-0.36, 0.06, 0.38]],
     weaponsmith: [[-0.4, 0.054, 0.1], [0.3, 0.054, 0.4]],
@@ -1000,6 +1026,9 @@
         m.cyl(0.032, 0.036, 0.06, 10, 0x6a4a30, { y: -0.03, j: 0.05 });
         m.cyl(0.037, 0.037, 0.006, 10, 0x3a3a40, { y: -0.012 }); m.cyl(0.037, 0.037, 0.006, 10, 0x3a3a40, { y: -0.042 });
         m.cyl(0.03, 0.03, 0.004, 10, 0x2a2a2e, { y: 0.0 });
+        break;
+      case 'water': // emmer water
+        m.cyl(0.05, 0.04, 0.08, 8, 0x9a5a44, { y: -0.044, j: 0.04 }); m.cyl(0.051, 0.048, 0.02, 8, 0x9ba8ad, { y: -0.02 }); m.cyl(0.043, 0.043, 0.004, 8, 0x5fb8ec, { y: 0.036 });
         break;
       case 'crossbow': m.box(0.19, 0.02, 0.03, 0x8e5e30, { x: -0.01, y: -0.01 }); m.box(0.014, 0.012, 0.17, 0x7e868e, { x: 0.07, y: -0.006 }); break;
       case 'arquebus': m.box(0.075, 0.034, 0.02, 0x7a4a28, { x: -0.118, y: -0.022 }); m.box(0.13, 0.018, 0.017, 0x7a4a28, { x: -0.025, y: -0.012 }); m.box(0.215, 0.015, 0.015, 0x6e747a, { x: 0.062, y: -0.004 }); m.box(0.012, 0.03, 0.008, 0xc9a24a, { x: -0.04, y: 0.0, z: 0.012 }); break;

@@ -20,11 +20,13 @@ S = 1.0 / 1.1547
 GATE = kk.load("fence_wood_straight_gate")
 DOOR = [p for p in GATE if p.obj.endswith("door")]
 FRAME = [p for p in GATE if p not in DOOR]
-WIDE = 1.12                                                    # iets hoger: een dorpeling met vracht past eronder
+TALL = 1.55                                                    # palen, dwarsbalk en deur steken boven het hek uit: van ver te zien
+POST = [p for p in FRAME if abs(p.mid.z) * S < 0.26]            # het poortje zelf; de rest is hek en blijft op hekhoogte
+SIDE = [p for p in FRAME if p not in POST]
 
 
-def turn():
-    return kk.at((S, S * WIDE, S), (0, 0, 0), math.pi / 2) @ Matrix.Translation(Vector((1, 0, 0)))
+def turn(h=TALL):
+    return kk.at((S, S * h, S), (0, 0, 0), math.pi / 2) @ Matrix.Translation(Vector((1, 0, 0)))
 
 
 def door():
@@ -33,7 +35,8 @@ def door():
 
 
 def build(lvl):
-    kk.add(FRAME, turn())
+    kk.add(SIDE, turn(1.0))
+    kk.add(POST, turn())
     return {"anims": {"door": (min(p.lo.z for p in DOOR) * S, 0.0, 0.0)}}
 
 

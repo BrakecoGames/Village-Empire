@@ -500,6 +500,7 @@
           this.ticks(tk, 'bandpass', 3600, 4, 0.12 * vol, now, k + 0.05, this.amb); break;
         }
         case 'hop': [0, 0.11].forEach(d => this.burst('lowpass', 220, 1, 0.05, 0.16 * vol, now + d, this.amb)); break;       // konijn stampt
+        case 'splash': this.burst('bandpass', 700, 1.2, 0.16, 0.13 * vol); this.tone('sine', 420, 760, 0.09, 0.05 * vol); break;   // emmer uit de put
         case 'plant': this.tone('sine', 320, 520, 0.12, 0.15 * vol); break;
         case 'creak': this.tone('sawtooth', 170, 80, 0.9, 0.045 * vol); this.tone('sawtooth', 130, 95, 0.6, 0.03 * vol, now + 0.25); break;   // kraken van de vallende boom
         case 'thud': this.burst('lowpass', 600, 1, 0.45, 0.4 * vol); this.tone('sine', 95, 45, 0.35, 0.4 * vol); break;                         // boom komt neer

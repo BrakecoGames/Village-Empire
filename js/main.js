@@ -230,6 +230,7 @@
       g.fx.update(dt, VE.uTime.value);
       if (g._saw) g._saw.update(dt);
       if (g._pigs) g._pigs.update(dt);
+      if (g._fenceV) g._fenceV.update(dt);                           // palissade en poorten (js/fence.js)
       const pups = (g._saw ? g._saw.puppets : []).concat(g._pigs ? g._pigs.puppets : []);   // zagers, varkenshoeders en slagers
       g.sr.render(pups.length ? g.settlers.concat(pups) : g.settlers);
       if (g.cannonR) g.cannonR.render(g.settlers);                 // veldkanonnen naast de kanonniers (js/cannon.js)

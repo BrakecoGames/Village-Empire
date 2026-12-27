@@ -13,7 +13,7 @@
   /* basis-volgorde: [gebouw, hoeveel er dan moeten staan] */
   VE.AI_BUILD = [
     ['woodcutter', 1], ['fisher', 1], ['sawmill', 1], ['quarry', 1], ['hunter', 1], ['house', 1], ['woodcutter', 2],
-    ['warehouse', 1], ['forester', 1], ['fisher', 2], ['house', 2], ['farm', 1], ['windmill', 1], ['bakery', 1],
+    ['warehouse', 1], ['forester', 1], ['fisher', 2], ['house', 2], ['farm', 1], ['windmill', 1], ['well', 1], ['bakery', 1],
     ['coalmine', 1], ['ironmine', 1], ['smelter', 1], ['house', 3], ['barracks', 1], ['weaponsmith', 1],
     ['market', 1], ['sawmill', 2], ['woodcutter', 3], ['house', 4], ['hunter', 2], ['farm', 2], ['pigfarm', 1], ['butcher', 1], ['tower', 1],
     ['coalmine', 2], ['ironmine', 2], ['house', 5], ['quarry', 2], ['house', 6]
@@ -171,6 +171,7 @@
         const fishers = A.count(g, pid, 'fisher'), hunters = A.count(g, pid, 'hunter'), farms = A.count(g, pid, 'farm'), mills = A.count(g, pid, 'windmill'), bak = A.count(g, pid, 'bakery');
         const sties = A.count(g, pid, 'pigfarm'), butchers = A.count(g, pid, 'butcher');
         if (farms > mills * 2 && build('windmill', 'food')) return did;
+        if (bak > 2 * A.count(g, pid, 'well') && !A.building(g, pid, 'well') && build('well', 'food')) return did;       // zonder water geen brood: één put per twee bakkerijen
         if (mills > bak && build('bakery', 'food')) return did;
         if ((sties > butchers * 2 || (sties && !butchers)) && build('butcher', 'food')) return did;                       // één slager verwerkt twee hokken
         if (bak && sties < 3 && farms >= 2 * (sties + 1) && build('pigfarm', 'food')) return did;   // alleen met graan over

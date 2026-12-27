@@ -249,7 +249,7 @@ test.describe('Zichtbare voorraad bij werkplaatsen', () => {
     await setup(page);
     const r = await page.evaluate(() => {
       const VE = window.VE, g = VE.game, T = window.T, hq = g.hq, out = {};
-      const set = [['sawmill', { log: 4 }, { plank: 4 }], ['windmill', { grain: 4 }, { flour: 3 }], ['bakery', { flour: 4 }, { bread: 4 }],
+      const set = [['sawmill', { log: 4 }, { plank: 4 }], ['windmill', { grain: 4 }, { flour: 3 }], ['bakery', { flour: 4, water: 4 }, { bread: 4 }], ['well', {}, { water: 6 }],
         ['winery', { grape: 4 }, { wine: 3 }], ['smelter', { coal: 3, ironore: 4 }, { ironbar: 3, copperore: 2 }], ['tavern', { bread: 3, wine: 3 }, {}],
         ['woodcutter', {}, { log: 4 }], ['quarry', {}, { stone: 5 }], ['fisher', {}, { fish: 3 }], ['hunter', {}, { meat: 3 }], ['coalmine', {}, { coal: 4 }],
         ['ironmine', {}, { ironore: 4 }], ['vineyard', {}, { grape: 4 }], ['farm', {}, { grain: 4 }]];
@@ -303,7 +303,7 @@ test.describe('Zichtbare voorraad bij werkplaatsen', () => {
     });
     await page.waitForTimeout(1500);
     await shot(page, info.project.name, 'voorraad-wapensmederij');
-    for (const [t, i, o] of [['smelter', { coal: 3, ironore: 4 }, { ironbar: 3 }], ['sawmill', { log: 4 }, { plank: 4 }], ['bakery', { flour: 4 }, { bread: 4 }]]) {
+    for (const [t, i, o] of [['smelter', { coal: 3, ironore: 4 }, { ironbar: 3 }], ['sawmill', { log: 4 }, { plank: 4 }], ['bakery', { flour: 4, water: 4 }, { bread: 4 }]]) {
       await page.evaluate(({ t, i, o }) => {
         const VE = window.VE, g = VE.game, T = window.T, hq = g.hq;
         const b = T.place(t, [hq.cx - 4, hq.cz - 4], 3);

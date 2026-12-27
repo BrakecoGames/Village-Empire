@@ -82,11 +82,13 @@
     // (trainingsuitrusting 'gear' is in 1.14.3 verwijderd: rekruten hebben alleen een wapen nodig; oude saves laten het vallen)
     // vulkaan: zwavel (alleen rond de vulkaan) en buskruit (voor haakbussen en kanonnen)
     sulfur: { name: 'Sulfur', price: 7, rank: 2, tip: 'Yellow crystals dug from the vents on the slopes of the volcano. Needed for gunpowder.' },
-    gunpowder: { name: 'Gunpowder', price: 12, rank: 3, tip: 'Black powder in small kegs from the Gunpowder Workshop. The Weapon Smith needs it for arquebuses and cannons.' }
+    gunpowder: { name: 'Gunpowder', price: 12, rank: 3, tip: 'Black powder in small kegs from the Gunpowder Workshop. The Weapon Smith needs it for arquebuses and cannons.' },
+    // water uit de put, in emmers: de bakker maakt er deeg mee
+    water: { name: 'Water', price: 1, rank: 1, tip: 'Buckets of fresh water from the Well. The Bakery needs it to make dough.' }
   };
   VE.RES_ORDER = ['log', 'stone', 'plank', 'grain', 'flour', 'bread', 'fish', 'grape', 'wine',
     'meat', 'pig', 'coal', 'ironore', 'copperore', 'goldore', 'ironbar', 'copperbar', 'goldbar',
-    'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'sulfur', 'gunpowder'];
+    'sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon', 'sulfur', 'gunpowder', 'water'];
   VE.WEAPONS = ['sword', 'spear', 'battleaxe', 'dagger', 'bow', 'crossbow', 'arquebus', 'cannon'];
   /* voedsel waarmee nieuwe bewoners sneller komen (in deze volgorde gebruikt) */
   VE.FOOD = ['bread', 'fish', 'meat'];
@@ -181,7 +183,7 @@
   VE.ROLES = {
     carrier: [0xb07a45, 0xd9b45c], builder: [0xe08a2e, 0x8a5a2b], woodcutter: [0x4f8a36, 0x6e4527],
     forester: [0x2f6a3a, 0x7fae3f], mason: [0x8d8d8d, 0x5a5a5a], farmer: [0xe2c04a, 0xd9b45c],
-    miller: [0xf2efe6, 0xdedad0], baker: [0xf6e2c0, 0xffffff], fisher: [0x3f7fbf, 0x2c4f73],
+    miller: [0xf2efe6, 0xdedad0], baker: [0xf6e2c0, 0xffffff], waterman: [0x5a8fc0, 0xd9b45c], fisher: [0x3f7fbf, 0x2c4f73],
     vintner: [0x7b3f8f, 0x5a7a2a], merchant: [0xc0392b, 0x2a2a2a], innkeeper: [0x9c4a2b, 0x6b2d1a],
     sawyer: [0xa0703f, 0x5a3a20], guard: [0x4a6fa5, 0x9aa5b1],
     hunter: [0x4f6b2f, 0x3d5a22], swineherd: [0xb5705e, 0x8a6a3a], butcher: [0xf2ece0, 0xb03a30], miner: [0x6b5a4a, 0xe0b040], smelter: [0x5a4a42, 0x8a3a2a], blacksmith: [0x4a4a52, 0x2a2a2e],
@@ -208,8 +210,11 @@
       desc: 'Sows and harvests golden wheat fields around the farm.' },
     windmill: { name: 'Windmill', icon: '🌬️', cat: 'food', rank: 1, cost: { plank: 5, stone: 4 }, worker: 'miller', inp: { grain: 1 }, out: { flour: 1 }, time: 7, anim: 'sails',
       desc: 'Grinds grain into flour.' },
-    bakery: { name: 'Bakery', icon: '🍞', cat: 'food', rank: 1, cost: { plank: 4, stone: 4 }, worker: 'baker', inp: { flour: 1 }, out: { bread: 2 }, time: 9, smoke: true,
-      desc: 'Bakes fresh bread from flour (1 flour → 2 bread).' },
+    // waterput: een dorpeling draait emmers water omhoog (updateWell in js/sim.js); één put is genoeg voor twee bakkerijen
+    well: { name: 'Well', icon: '🪣', cat: 'food', rank: 1, cost: { plank: 2, stone: 4 }, worker: 'waterman', draw: true, out: 'water', time: 4.4,
+      desc: 'A settler draws buckets of fresh water. The Bakery needs water to bake bread. One Well is enough for two Bakeries.' },
+    bakery: { name: 'Bakery', icon: '🍞', cat: 'food', rank: 1, cost: { plank: 4, stone: 4 }, worker: 'baker', inp: { flour: 1, water: 1 }, out: { bread: 2 }, time: 9, smoke: true,
+      desc: 'Bakes fresh bread from flour and water (1 flour + 1 water → 2 bread). Carriers bring the water from a Well.' },
     fisher: { name: 'Fisher', icon: '🎣', cat: 'food', rank: 1, cost: { plank: 3 }, worker: 'fisher', gather: 'fish', radius: 6, out: 'fish', time: 5.5, tool: 'rod',
       desc: 'Catches fish in nearby lakes and streams. Build it close to water.' },
     market: { name: 'Marketplace', icon: '⚖️', cat: 'trade', rank: 1, cost: { plank: 6, stone: 5 }, worker: 'merchant', market: true,
@@ -224,6 +229,11 @@
       desc: 'Serves bread and wine for gold. Each tavern also attracts new settlers faster.' },
     warehouse: { name: 'Storehouse', icon: '📦', cat: 'basic', rank: 0, cost: { plank: 6, stone: 4 }, storage: true, depot: true,
       desc: 'Keeps up to 60 goods (80 and 100 after upgrades). Tick which goods it stores; carriers bring them from your producers. Producers only hold 6 of their goods themselves.' },
+    // hek rond het dorp (js/fence.js): per tegel een stuk, sluit vanzelf aan op zijn buren. Eigen dorpelingen gaan door de poort
+    fence: { name: 'Palisade', icon: '🚧', cat: 'basic', rank: 1, cost: { plank: 1 }, fence: true,
+      desc: 'A wooden palisade around your village. Choose where it starts and where it ends: the pieces join up by themselves. Enemies must break through it. Leave room for a Gate.' },
+    gate: { name: 'Gate', icon: '🚪', cat: 'basic', rank: 1, cost: { plank: 3 }, fence: true, gate: true,
+      desc: 'A gate in your palisade. It opens for your own settlers and stays closed for enemies. You can place it on an existing piece of palisade.' },
     monument: { name: 'Grand Cathedral', icon: '⛪', cat: 'trade', rank: 4, size: 2, cost: { plank: 60, stone: 80, wine: 20, ironbar: 12, goldbar: 6 }, gold: 2500, housing: 0,
       desc: 'A wonder that crowns your empire. Visible from every corner of the realm.' },
     // jacht: de jager zoekt wild binnen bereik (js/wildlife.js) en brengt vlees thuis
@@ -286,9 +296,10 @@
       { id: 'h7', text: 'Build 2 Cottages', type: 'build', b: 'house', n: 2, reward: R(10, { bread: 6 }) },
       { id: 'h8', text: 'Build a Storehouse', type: 'build', b: 'warehouse', n: 1, reward: R(15) }
     ] },
-    { name: 'Village', unlock: ['farm', 'windmill', 'bakery', 'fisher', 'hunter', 'pigfarm', 'butcher', 'market', 'tower', 'stonemine'], quests: [
+    { name: 'Village', unlock: ['farm', 'windmill', 'well', 'bakery', 'fence', 'gate', 'fisher', 'hunter', 'pigfarm', 'butcher', 'market', 'tower', 'stonemine'], quests: [
       { id: 'v1', text: 'Build a Grain Farm', type: 'build', b: 'farm', n: 1, reward: R(20) },
       { id: 'v2', text: 'Mill 10 flour', type: 'produce', res: 'flour', n: 10, reward: R(30) },
+      { id: 'v12', text: 'Build a Well: bakers need water', type: 'build', b: 'well', n: 1, reward: R(20) },
       { id: 'v3', text: 'Bake 16 bread', type: 'produce', res: 'bread', n: 16, reward: R(40) },
       { id: 'v4', text: 'Catch 8 fish', type: 'produce', res: 'fish', n: 8, reward: R(30) },
       { id: 'v5', text: 'Build a Marketplace', type: 'build', b: 'market', n: 1, reward: R(30) },

@@ -287,6 +287,10 @@
       a.mesh.position.set(a.base.x, a.base.y, a.base.z + z * 0.16 * Math.min(1, a.v * 3));
     } else if (a.kind === 'wheel') {
       a.mesh.rotation.x -= dt * 3.2 * a.v;
+    } else if (a.kind === 'bucket') {
+      // waterput: de emmer zakt in het water en komt vol weer omhoog, één keer per emmer die de put oplevert
+      const p = b.working && b.wt0 ? VE.clamp(1 - b.wt / b.wt0, 0, 1) : 0;
+      a.mesh.position.y = a.base.y - 0.11 * VE.M.sin(p * Math.PI) * a.v;
     } else if (a.kind === 'stamp') {
       // stampmolen (buskruitwerkplaats): de stampers gaan beurtelings omhoog en vallen terug in de trog
       a.ph += dt * 5.5 * a.v;

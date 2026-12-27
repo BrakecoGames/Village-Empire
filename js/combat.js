@@ -41,6 +41,7 @@
     if (t === 'tower') return 380 + 120 * (L - 1);
     if (t === 'barracks') return 520;
     if (t === 'yard') return 60;
+    if (b.def.fence) return b.def.gate ? 280 : 220;
     return (b.def.size > 1 ? 300 : 200) + 60 * (L - 1);
   };
   P.hpOf = function (b) { if (b.hp === undefined) b.hp = VE.buildingHP(b); return b.hp; };
@@ -174,6 +175,7 @@
         if (s.path) { s.path = null; s.cb = null; s.moving = false; }
         s.rot = VE.M.atan2(t.x - s.x, t.z - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
         if (o.cd <= 0 && o.rxc !== 'c_stagger') this.startSwing(s, t, null);
+      } else if (o.br && this.breach(s, reach)) { /* eerst het hek ertussen kapot */
       } else if (o.chase <= 0 || !s.path) {
         o.chase = 0.8; s.act = null;
         // naar een eigen plek rond de vijand (aan de kant waar ik vandaan kom; niet allemaal op hetzelfde punt)
@@ -190,6 +192,7 @@
     }
     if (o.eng && o.kill) o.vic = VICTORY;                                // laatste vijand verslagen: juichen
     o.eng = 0; o.kill = 0;
+    if (o.br && this.breach(s, reach)) return;                          // een vijandelijk hek op de route
     // geen vijand in de buurt: aanvalsbevel op een gebouw uitvoeren
     if (o.ord === 'attack' && o.tb) {
       const b = this.bmap[o.tb];
@@ -215,14 +218,29 @@
     }
   };
 
+  /* hek of poort van de vijand op de route (o.br, gezet door walkTo): binnen bereik inhakken tot het stuk is.
+     false: nog niet dichtbij (gewoon doorlopen) of niet meer nodig */
+  P.breach = function (s, reach) {
+    const o = s.sol, b = this.bmap[o.br];
+    if (!b || !b.alive || !b.built || !this.enemies(s.owner, b.owner)) { o.br = 0; o.chase = 0; return false; }
+    const dx = Math.max(Math.abs(s.x - b.cx) - 0.75, 0), dz = Math.max(Math.abs(s.z - b.cz) - 0.75, 0);
+    if (VE.M.hypot(dx, dz) > reach) return false;
+    if (s.path) { s.path = null; s.cb = null; s.moving = false; }
+    s.rot = VE.M.atan2(b.cx - s.x, b.cz - s.z); s.act = VE.DRILL_ACT ? VE.DRILL_ACT[o.t] : null;
+    if (o.cd <= 0) this.startSwing(s, null, b);
+    return true;
+  };
+  /* begaanbaar voor speler who: een poort van de vijand is dicht */
+  P.passable = function (k, who) { const w = this.world, f = w.fmap[k]; return w.walkable(k) && !(f >= 32 && this.enemies(who, (f & 15) - 1)); };
+
   /* korte afstand in een vrije rechte lijn: direct erheen (geen padzoeker; scheelt veel bij grote gevechten) */
   P.walkNear = function (s, x, z) {
     const w = this.world, N = VE.N, dx = x - s.x, dz = z - s.z, d = VE.M.hypot(dx, dz);
     const ti = Math.floor(x), tj = Math.floor(z);
-    if (ti < 0 || tj < 0 || ti >= N || tj >= N || !w.walkable(tj * N + ti)) return false;
+    if (ti < 0 || tj < 0 || ti >= N || tj >= N || !this.passable(tj * N + ti, s.owner)) return false;
     if (d < 5) {
       let ok = true;
-      for (let n = 1, m = Math.ceil(d / 0.3); n < m && ok; n++) { const i = Math.floor(s.x + dx * n / m), j = Math.floor(s.z + dz * n / m); ok = w.walkable(j * N + i); }
+      for (let n = 1, m = Math.ceil(d / 0.3); n < m && ok; n++) { const i = Math.floor(s.x + dx * n / m), j = Math.floor(s.z + dz * n / m); ok = this.passable(j * N + i, s.owner) && w.fmap[j * N + i] < 32; }
       if (ok) { s.path = [[x, z]]; s.pi = 0; s.cb = null; return true; }
     }
     return this.walkTo(s, tj * N + ti, null, x, z);
@@ -346,7 +364,7 @@
       }
       if (!fx && !fz) continue;
       const nx = s.x + fx, nz = s.z + fz, i = Math.floor(nx), j = Math.floor(nz);
-      if (i < 0 || j < 0 || i >= N || j >= N || !w.walkable(j * N + i)) continue;
+      if (i < 0 || j < 0 || i >= N || j >= N || !this.passable(j * N + i, s.owner)) continue;
       s.x = nx; s.z = nz;
       if (w.heightAt) s.y = w.heightAt(nx, nz);
     }
@@ -373,7 +391,8 @@
     if (b.hp > 0) return;
     const owner = b.owner, isHQ = b.type === 'hq';
     if (isHQ && owner === this.me && this.canContinue && !this.lockstep) { this.fall(b, by); return; }   // doorspelen kan (js/rescue.js)
-    if (owner === this.me && !isHQ) emit('toast', { text: '🔥 Your ' + b.def.name + ' was destroyed!', all: true });
+    if (owner === this.me && b.def.fence) { if (!(this.time - this.fenceT < 15)) { this.fenceT = this.time; emit('toast', { text: '🔥 Enemies break through your ' + b.def.name.toLowerCase() + '!', all: true }); } }
+    else if (owner === this.me && !isHQ) emit('toast', { text: '🔥 Your ' + b.def.name + ' was destroyed!', all: true });
     this.as(owner, () => this.destroyBuilding(b));
     if (isHQ) this.defeat(owner, by);
   };
