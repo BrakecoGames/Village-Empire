@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet online
+## v1.26.1 (2026-12-28)
 - Een opgeslagen dorp gaat niet meer verloren als CrazyGames traag reageert. Het laadscherm wacht tot 10 seconden (was 2,5) terwijl
   de modellen laden. Komt de site nog later, dan verschijnt het dorp alsnog. Is er dan al een ander dorp begonnen, dan kiest de
   speler welk dorp blijft; tot die tijd wordt niets overschreven en staat het spel stil. Hetzelfde geldt bij inloggen tijdens het spelen.

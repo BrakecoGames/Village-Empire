@@ -1,4 +1,4 @@
-# Testrapport: opgeslagen dorp en bannerplekken (2026-12-28, nog niet online)
+# Testrapport v1.26.1: opgeslagen dorp en bannerplekken (2026-12-28)
 
 | Reeks | Geslaagd | Mislukt |
 |---|---|---|
@@ -9,6 +9,9 @@
 - Mislukt: determinisme, "zelfde potje op computer en telefoon". Een van de zeven tussenstanden (tick 4000) verschilde; alle latere waren
   weer gelijk. De twee spellen liepen dus niet blijvend uiteen. Los 5 van 5 geslaagd. Oorzaak niet gevonden. De wijziging raakt de
   simulatie niet. Lijkt op het eenmalige verschil bij v1.26.0. Aanwijzing: iets tijdelijks in de toestand die `stateHash` telt.
+- Laatste controle van v1.26.1: computer 4 van 4, mobiel 3 van 4. Mislukt op mobiel: "start zonder JavaScript-fouten", met een
+  shaderfout zonder compileermelding, terwijl er twee testruns tegelijk liepen. Daarna los 3 van 3 geslaagd. Oorzaak niet bewezen;
+  deze versie wijzigt geen shaders.
 - Niet getest: de echte CrazyGames-omgeving (opslag en banners), een echte telefoon, de hele suite.
 
 # Testrapport v1.24.0: oppakken, KayKit-bewoners, verkennen, aantal per gebouw (2026-12-26)
