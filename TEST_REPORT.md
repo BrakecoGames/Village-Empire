@@ -1,3 +1,16 @@
+# Testrapport: opgeslagen dorp en bannerplekken (2026-12-28, nog niet online)
+
+| Reeks | Geslaagd | Mislukt |
+|---|---|---|
+| Nieuw: `tests/spelwebsite.spec.js`, computer en mobiel (nagemaakte CrazyGames-SDK) | 12 | 0 |
+| Bestaand, computer: opslag, doorgaan, doorspelen, game, muziek, paden, fundament, huis, e.a. | 52 | 1 |
+| Bestaand, mobiel: doorgaan, game, mobiel-ui, opslag-instellingen, versie, zonder internet | 14 | 0 |
+
+- Mislukt: determinisme, "zelfde potje op computer en telefoon". Een van de zeven tussenstanden (tick 4000) verschilde; alle latere waren
+  weer gelijk. De twee spellen liepen dus niet blijvend uiteen. Los 5 van 5 geslaagd. Oorzaak niet gevonden. De wijziging raakt de
+  simulatie niet. Lijkt op het eenmalige verschil bij v1.26.0. Aanwijzing: iets tijdelijks in de toestand die `stateHash` telt.
+- Niet getest: de echte CrazyGames-omgeving (opslag en banners), een echte telefoon, de hele suite.
+
 # Testrapport v1.24.0: oppakken, KayKit-bewoners, verkennen, aantal per gebouw (2026-12-26)
 
 De hele suite was bij de upload niet af (op verzoek eerder geüpload) en is daarna afgemaakt.
