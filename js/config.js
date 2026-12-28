@@ -21,6 +21,12 @@
   VE.CONTINUE = { grace: 300, graceMore: 60, graceMax: 5, retreatR: 30, repair: 0.6, stock: { plank: 12, stone: 12, bread: 12 }, gold: 120 };
   /* Reclame voor het doorspelen. test: nog geen echte reclame, maar `seconds` s wachten (VE.sdk.rewardedAd, js/main.js) */
   VE.AD = { test: true, seconds: 3 };
+  /* Bannerreclame (js/banner.js), voorbereid maar uit. mode: 'off', 'test' (vakje zonder reclame) of 'live' (CrazyGames).
+     delay: zoveel s moet een scherm open staan; cooldown: zoveel s tussen twee aanvragen (eis van CrazyGames: 20) */
+  VE.BANNER = { mode: 'off', screens: { start: true, result: true }, delay: 3, cooldown: 21 };
+  /* Zo lang wacht het laadscherm hooguit op de spelwebsite (ms); de modellen laden ondertussen door. Komt ze later, dan
+     haalt js/savegame.js het opgeslagen dorp alsnog op. */
+  VE.SDK_WAIT = 10000;
   /* Altijd zoveel dorpelingen vrij als drager: een nieuw gebouw krijgt pas een werker als er daarna nog genoeg
      dragers over zijn. Zonder deze reserve kon een dorp met te veel werkplaatsen volledig stilvallen. */
   VE.MIN_CARRIERS = 2;

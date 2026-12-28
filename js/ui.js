@@ -522,7 +522,8 @@
         case 'buyUpg': g.issue({ type: 'buyUpgrade', upgradeId: arg }, r => { if (r.ok) { VE.audio.play('coin'); this.toast('🔨 Upgrade purchased!'); VE.save(); } this.openUpgrades(); }); break;
         case 'trade': g.issue({ type: 'trade', res: arg, n: +el.dataset.n }, r => { VE.audio.play(r.ok ? 'coin' : 'error'); if (!r.ok) this.toast(r.why); this.openTrade(); }); break;
         case 'closeModal': this.closeModal(); break;
-        case 'endToMenu': if (this._adOn) break; this.closeModal(); this._over = false; if (g.isFallen && g.isFallen()) VE.toMenu(); else if (VE.endToMenu) VE.endToMenu(); break;   // gevallen: het spel blijft bewaard
+        case 'chooseVillage': VE.paused = false; this.closeModal(); if (VE.playing) VE.sdk.gameplayStart(); VE.store.choose(arg); break;
+        case 'endToMenu': if (this._adOn) break; this._won = false; this.closeModal(); this._over = false; if (g.isFallen && g.isFallen()) VE.toMenu(); else if (VE.endToMenu) VE.endToMenu(); break;   // gevallen: het spel blijft bewaard
         case 'watchAd': this.watchAd(); break;
         case 'tipBuild': this.tipBuild(arg); break;
         case 'tipPrio': g.issue({ type: 'setPriority', buildingId: +arg, on: true }, r => { if (r.ok) { this.toast('◆ Priority on: carriers and builders come here first'); VE.save(); } this.tipT = 0; }); break;
@@ -766,7 +767,24 @@
 
     /* ---------- modals ---------- */
     openModal(html) { if (this.modalLocked) return; this._foodOpen = false; $('modalBox').innerHTML = (/trow|prow|class="help"/.test(html) ? '<button class="x modal-x" data-act="closeModal" aria-label="Close">✕</button>' : '') + html; $('modalBox').scrollTop = 0; $('modal').classList.remove('hidden'); VE.audio.play('open'); }
-    closeModal() { this.modalLocked = false; $('modal').classList.add('hidden'); this._foodOpen = false; }
+    closeModal() {
+      this.modalLocked = false; $('modal').classList.add('hidden'); $('modal').classList.remove('top'); this._foodOpen = false;
+      VE.banner.screen(VE.playing ? null : 'start');
+      if (this._won) { this._won = false; VE.sdk.gameplayStart(); }       // na Victory verder kijken in het dorp
+    }
+    /* twee opgeslagen dorpen (js/savegame.js): de speler kiest, het spel staat zolang stil */
+    openVillageChoice(ch) {
+      if (this.modalLocked) return;                                      // Defeat of reclame: bij de volgende keer opslaan opnieuw
+      const card = (s, which, name) => {
+        const n = (s.buildings || []).filter(b => (b.o || 0) === (s.me || 0) && b.b).length, d = s.saved ? new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        return '<div class="vcard"><b>' + name + '</b><div>' + (VE.RANKS[s.rank] || VE.RANKS[0]).name + ' · ' + n + (n === 1 ? ' building' : ' buildings') + ' · played ' + Math.max(1, Math.round((s.time || 0) / 60)) + ' min</div>' +
+          (d ? '<small>Saved ' + d + '</small>' : '') + '<button class="btn good" data-act="chooseVillage" data-arg="' + which + '">Keep this village</button></div>';
+      };
+      this.openModal('<h2>Two villages found</h2><p>Which village do you want to keep? The other one will be lost.</p><div class="vcards">' +
+        card(ch.cloud, 'cloud', 'Your saved village') + card(ch.local, 'local', VE.playing ? 'The village you are playing now' : 'The village on this device') + '</div>');
+      $('modal').classList.add('top'); this.modalLocked = true; VE.paused = true;
+      VE.banner.screen(null); if (VE.playing) VE.sdk.gameplayStop();
+    }
     openUpgrades() {
       const g = this.game;
       let h = '<h2>🔨 Village Upgrades</h2>';
@@ -860,13 +878,15 @@
           '<div class="mbtns col"><button class="btn good" data-act="watchAd">📺 Watch a short ad and keep playing</button><button class="btn" data-act="endToMenu">Back to menu</button></div>'
           : '<div class="mbtns"><button class="btn good" data-act="endToMenu">Back to menu</button></div>'));
       this.modalLocked = !win;                                          // nederlaag: niet per ongeluk weg te tikken
+      if (win) { this._won = true; VE.sdk.gameplayStop(); }
+      VE.banner.screen('result');
       if (e.canContinue) { VE.sdk.gameplayStop(); if (VE.audio.setBattle) VE.audio.setBattle(false); setTimeout(() => VE.save(), 0); }   // na de tick opslaan
       VE.audio.play(win ? 'fanfare' : 'error');
     }
     /* reclame bekijken en daarna verder met hetzelfde dorp (js/rescue.js) */
     watchAd() {
       const g = this.game; if (this._adOn || !g.isFallen()) return;
-      this._adOn = true;
+      this._adOn = true; VE.banner.screen(null);
       $('modalBox').innerHTML = '<div class="adbox"><div class="celebrate">📺</div><h2>Ad break</h2><p>Your game continues in</p><div id="adCount">' + VE.AD.seconds + '</div></div>';
       VE.sdk.rewardedAd(n => { const c = $('adCount'); if (c && c.textContent !== String(n)) c.textContent = n; }).then(ok => {
         this._adOn = false; this._over = false; this.closeModal();

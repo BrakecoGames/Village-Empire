@@ -1,6 +1,12 @@
 # Changelog
 
 ## Nog niet online
+- Een opgeslagen dorp gaat niet meer verloren als CrazyGames traag reageert. Het laadscherm wacht tot 10 seconden (was 2,5) terwijl
+  de modellen laden. Komt de site nog later, dan verschijnt het dorp alsnog. Is er dan al een ander dorp begonnen, dan kiest de
+  speler welk dorp blijft; tot die tijd wordt niets overschreven en staat het spel stil. Hetzelfde geldt bij inloggen tijdens het spelen.
+- Plekken voor bannerreclame zijn voorbereid volgens de regels van CrazyGames, maar staan uit: er wordt niets aangevraagd of getoond.
+  Alleen op het startscherm en bij Victory/Defeat, nooit tijdens het spelen. Testvakjes bekijken kan lokaal met `?banner=test`.
+- CrazyGames krijgt nu ook bij een overwinning door dat het spelen even stopt.
 - De bouwbalk is zo breed als nodig: op computer en tablet staan alle gebouwen van een tabblad naast elkaar, zonder schuifbalk.
   Op smallere computerschermen schuift hij iets naar links, zodat het kaartje vrij blijft.
 

@@ -2,7 +2,7 @@
 'use strict';
 (function (VE) {
   const $ = id => document.getElementById(id);
-  const SAVE_KEY = 'village_empire_save_v1', SET_KEY = 'village_empire_settings';
+  const SET_KEY = 'village_empire_settings';
 
   /* ---------------- SDK van de spelwebsite: CrazyGames of Poki (veilig als hij er niet is) ----------------
      Het platform volgt uit de hostnaam (of ?platform=crazygames|poki|none om te testen). Op onze eigen pagina
@@ -15,21 +15,21 @@
     return 'crazygames';
   })();
   VE.sdk = {
-    sdk: null,
+    sdk: null, late: false, onLate: null,                       // late: de website kwam pas na het laadscherm door
     init() {
       return new Promise(resolve => {
         let done = false;
         const finish = () => { if (!done) { done = true; resolve(); } };
         if (VE.platform === 'none') return finish();
-        setTimeout(finish, 2500);
-        if (VE.platform === 'poki') return this.initPoki(finish);
+        if (VE.platform === 'poki') { setTimeout(finish, 2500); return this.initPoki(finish); }
+        setTimeout(() => { if (!done) { this.late = true; finish(); } }, VE.SDK_WAIT);
         try {
           const s = document.createElement('script');
           s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
           s.onload = () => {
             try {
               if (window.CrazyGames && window.CrazyGames.SDK) {
-                window.CrazyGames.SDK.init().then(() => { this.sdk = window.CrazyGames.SDK; this.watchMute(); finish(); }).catch(finish);
+                window.CrazyGames.SDK.init().then(() => { this.sdk = window.CrazyGames.SDK; this.watchMute(); finish(); if (this.late && this.onLate) this.onLate(); }).catch(finish);
               } else finish();
             } catch (e) { finish(); }
           };
@@ -85,6 +85,8 @@
         step();
       });
     },
+    /* opslag van de website (Data Module), of null */
+    cloud() { return this.sdk && this.sdk.environment !== 'disabled' && this.sdk.data ? this.sdk.data : null; },
     happy() { this.call(s => s.game.happytime()); },
     get(k) {
       let v = null;
@@ -105,12 +107,28 @@
   let renderer, scene, camera, sun, hemi, view, ui, last = 0, saveT = 20, tickAcc = 0;
   VE.playing = false;
 
-  function readSave() { try { const s = VE.sdk.get(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
   VE.save = function () {
     if (!VE.game || !VE.game.started) return;
-    try { VE.sdk.set(SAVE_KEY, JSON.stringify(VE.game.serialize({ x: view.cam.tx, z: view.cam.tz, d: view.cam.tdist, yaw: view.cam.tyaw }))); } catch (e) { console.warn('save failed', e); }
+    try { VE.store.write(VE.game.serialize({ x: view.cam.tx, z: view.cam.tz, d: view.cam.tdist, yaw: view.cam.tyaw })); } catch (e) { console.warn('save failed', e); }
   };
   VE.saveSettings = function () { try { VE.sdk.set(SET_KEY, JSON.stringify({ sfx: VE.audio.sfxOn, sfxVol: VE.audio.sfxVol, music: VE.audio.musicOn, musicVol: VE.audio.musicVol })); } catch (e) { /* ignore */ } };
+
+  function readSettings() {
+    try { const st = JSON.parse(VE.sdk.get(SET_KEY) || 'null'); if (st) {
+      VE.audio.sfxOn = st.sfx !== false; VE.audio.musicOn = st.music !== false;
+      if (typeof st.sfxVol === 'number' && isFinite(st.sfxVol)) VE.audio.sfxVol = Math.min(1, Math.max(0, st.sfxVol));
+      // muziekvolume (0..1); ook 0 blijft bewaard. Oude instellingen zonder volume: muziek uit = volume 0
+      if (typeof st.musicVol === 'number' && isFinite(st.musicVol)) VE.audio.musicVol = Math.min(1, Math.max(0, st.musicVol));
+      else if (st.music === false) { VE.audio.musicVol = 0; VE.audio.musicOn = true; }
+    } } catch (e) { /* ignore */ }
+  }
+  /* een opgeslagen dorp (of null = nieuw) klaarzetten; tijdens het spelen meteen verder in dat dorp */
+  VE.showSave = function (save) {
+    try { createGame(save); }
+    catch (e) { console.error('Save could not be loaded, starting fresh', e); createGame(null); }
+    $('btnContinue').classList.toggle('hidden', !VE.game.started);
+    if (VE.playing) startPlaying(); else view.cam.orbit = true;
+  };
 
   function createGame(save) {
     if (VE.game) VE.game.dispose();
@@ -146,7 +164,7 @@
     $('speedBtn').innerHTML = '⏩<small>' + g.speed + '×</small>';
     ui.syncSoundBtn();
     ui.refreshHud(true);
-    VE.sdk.gameplayStart();
+    VE.sdk.gameplayStart(); VE.banner.screen(null);
     // verder gegaan met een spel waarin het dorpshuis gevallen is: opnieuw de keuze tonen
     const p = g.players[g.me];
     if (p.fallen || p.defeated) ui.onGameOver({ victory: false, canContinue: !!p.fallen, game: g });
@@ -167,10 +185,11 @@
     $('hud').classList.add('hidden');
     $('startScreen').classList.remove('hidden');
     $('btnContinue').classList.remove('hidden');
+    VE.banner.screen('start'); VE.store.ask();
   };
   /* nieuw spel; setup = { opponents: [{ level }], start } (js/sim.js applySetup). Zonder: vreedzaam dorp */
   VE.newGame = function (setup) {
-    VE.sdk.del(SAVE_KEY);
+    VE.store.del();
     createGame(setup && setup.opponents && setup.opponents.length ? { fresh: true, setup: setup } : null);
     startPlaying();
   };
@@ -178,12 +197,13 @@
   VE.endToMenu = function () {
     VE.playing = false;
     VE.sdk.gameplayStop();
-    VE.sdk.del(SAVE_KEY);
+    VE.store.del();
     createGame(null);
     view.cam.orbit = true;
     $('hud').classList.add('hidden');
     $('startScreen').classList.remove('hidden');
     $('btnContinue').classList.add('hidden');
+    VE.banner.screen('start');
   };
 
   function resize() {
@@ -222,7 +242,7 @@
     const g = VE.game, c = view.cam;
     if (g) {
       // vaste simulatieticks (VE.TICK), los van de framerate; snelheid 2×/3× = meer ticks per seconde
-      tickAcc += dt * (VE.playing ? g.speed : 1);
+      tickAcc += VE.paused ? 0 : dt * (VE.playing ? g.speed : 1);   // paused: de speler kiest tussen twee dorpen
       let n = 0;
       while (tickAcc >= VE.TICK && n < 16) { g.tick(); tickAcc -= VE.TICK; n++; }
       if (n >= 16) tickAcc = 0;                                   // te traag: niet inhalen (geen spiraal)
@@ -289,26 +309,20 @@
     // Blender-modellen (GLB) laden parallel; bij een fout/time-out blijft het procedurele model in gebruik
     VE.sdk.loadingStart();
     if (VE.glbReady) await VE.glbReady;
-    try { const st = JSON.parse(VE.sdk.get(SET_KEY) || 'null'); if (st) {
-      VE.audio.sfxOn = st.sfx !== false; VE.audio.musicOn = st.music !== false;
-      if (typeof st.sfxVol === 'number' && isFinite(st.sfxVol)) VE.audio.sfxVol = Math.min(1, Math.max(0, st.sfxVol));
-      // muziekvolume (0..1); ook 0 blijft bewaard. Oude instellingen zonder volume: muziek uit = volume 0
-      if (typeof st.musicVol === 'number' && isFinite(st.musicVol)) VE.audio.musicVol = Math.min(1, Math.max(0, st.musicVol));
-      else if (st.music === false) { VE.audio.musicVol = 0; VE.audio.musicOn = true; }
-    } } catch (e) { /* ignore */ }
+    readSettings();
 
     ui = new VE.UI(view);
     VE.ui = ui;
     ui.buildResBar();
-    const save = readSave();
-    try { createGame(save); }
-    catch (e) { console.error('Save could not be loaded, starting fresh', e); createGame(null); }
-    view.cam.orbit = true;
-    if (VE.game.started) $('btnContinue').classList.remove('hidden');
-    else $('btnContinue').classList.add('hidden');
+    VE.showSave(VE.store.load());
     $('loadingText').classList.add('hidden');
     $('menuBtns').classList.remove('hidden');
     VE.sdk.loadingStop();
+    VE.banner.init(); VE.banner.screen('start');
+    VE.store.ask();
+    // de website kwam pas na het laadscherm door: instellingen en opgeslagen dorp alsnog ophalen
+    const late = () => { if (VE.playing) VE.sdk.gameplayStart(); else readSettings(); VE.store.attach(); };
+    VE.sdk.onLate = late; if (VE.sdk.late && VE.sdk.sdk) late();
 
     $('btnContinue').addEventListener('click', () => { VE.audio.init(); VE.audio.play('open'); startPlaying(); });
     // Single Player: instellingen (tegenstanders, moeilijkheid, startplek)
