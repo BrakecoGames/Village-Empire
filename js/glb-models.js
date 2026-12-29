@@ -22,7 +22,7 @@
   const TYPES = {
     hq: { levels: 1, first: true }, yard: { levels: 1, first: true },
     house: { first: true }, woodcutter: { first: true }, forester: { first: true }, quarry: { first: true }, sawmill: { first: true },
-    farm: {}, windmill: {}, bakery: {}, well: {}, fisher: {}, fence: { levels: 1 }, gate: { levels: 1 }, market: {}, tower: {},
+    farm: {}, windmill: {}, bakery: {}, well: {}, fisher: {}, fence: { levels: 2 }, gate: { levels: 2 }, market: {}, tower: {},
     vineyard: {}, winery: {}, tavern: {}, warehouse: {}, monument: {},
     // jacht en mijnbouw. De vier mijnen delen één model (mine.glb, nodes mine_l1..l3); de ertsaders
     // in de rots en het bordje (materialen Vein/Vein2) krijgen per mijn de kleur van het erts

@@ -236,10 +236,13 @@
     warehouse: { name: 'Storehouse', icon: '📦', cat: 'basic', rank: 0, cost: { plank: 6, stone: 4 }, storage: true, depot: true,
       desc: 'Keeps up to 60 goods (80 and 100 after upgrades). Tick which goods it stores; carriers bring them from your producers. Producers only hold 6 of their goods themselves.' },
     // hek rond het dorp (js/fence.js): per tegel een stuk, sluit vanzelf aan op zijn buren. Eigen dorpelingen gaan door de poort
-    fence: { name: 'Palisade', icon: '🚧', cat: 'basic', rank: 1, cost: { plank: 1 }, fence: true,
-      desc: 'A wooden palisade around your village. Choose where it starts and where it ends: the pieces join up by themselves. Enemies must break through it. Leave room for a Gate.' },
-    gate: { name: 'Gate', icon: '🚪', cat: 'basic', rank: 1, cost: { plank: 3 }, fence: true, gate: true,
-      desc: 'A gate in your palisade. It opens for your own settlers and stays closed for enemies. You can place it on an existing piece of palisade.' },
+    fence: { name: 'Palisade', icon: '🚧', cat: 'basic', rank: 1, cost: { plank: 1 }, fence: true, hp: 220,
+      desc: 'A wooden palisade around your village. Choose where it starts and where it ends: the pieces join up by themselves. Enemies must break through it. Leave room for a Gate. You can rebuild it in stone later.',
+      // level 2 (P.upgradeFence in js/fence.js): evenveel steen per stuk hek als per poort, zodat een stenen stuk poort kan worden
+      stone: { name: 'Stone Wall', icon: '🧱', cost: { stone: 2 }, hp: 660, desc: 'A stone wall with battlements: three times as strong as a wooden palisade.' } },
+    gate: { name: 'Gate', icon: '🚪', cat: 'basic', rank: 1, cost: { plank: 3 }, fence: true, gate: true, hp: 280,
+      desc: 'A gate in your palisade. It opens for your own settlers and stays closed for enemies. You can place it on an existing piece of palisade.',
+      stone: { name: 'Stone Gate', icon: '🏰', cost: { stone: 2 }, hp: 840, desc: 'A stone gatehouse with strong doors: three times as strong as a wooden gate. It opens for your own settlers and stays closed for enemies.' } },
     monument: { name: 'Grand Cathedral', icon: '⛪', cat: 'trade', rank: 4, size: 2, cost: { plank: 60, stone: 80, wine: 20, ironbar: 12, goldbar: 6 }, gold: 2500, housing: 0,
       desc: 'A wonder that crowns your empire. Visible from every corner of the realm.' },
     // jacht: de jager zoekt wild binnen bereik (js/wildlife.js) en brengt vlees thuis
@@ -363,6 +366,7 @@
   ];
 
   VE.levelCost = function (def, lvl) {
+    if (def.stone) return def.stone.cost;
     if (lvl === 2) return { gold: 40, plank: 4, stone: 2 };
     return { gold: 160, plank: 10, stone: 8, ironbar: 2 };
   };

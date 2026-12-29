@@ -297,13 +297,33 @@
   };
   /* palissade en poort (reserve): los stuk van één tegel; de onderdelen arm, armd, post en door zet js/fence.js neer */
   function stakes(m, x0, x1, h) { const n = Math.max(1, Math.round((x1 - x0) / 0.1)), w = (x1 - x0) / n; for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * w; m.box(w * 0.96, h, 0.07, 0x8a4c38, { x: x, y: -0.04, j: 0.08 }); m.cone(w * 0.6, 0.09, 4, 0xb87456, { x: x, y: h - 0.04, j: 0.06 }); } }
+  /* stenen muur (reserve): voet, smaller middenstuk, borstwering en kantelen */
+  function rampart(m, x0, x1) {
+    const l = x1 - x0, x = (x0 + x1) / 2, n = Math.max(1, Math.round(l / 0.5));
+    m.box(l, 0.28, 0.24, 0x85929a, { x: x, y: -0.12, j: 0.05 }); m.box(l, 0.24, 0.13, 0x78868c, { x: x, y: 0.14, j: 0.05 }); m.box(l, 0.15, 0.24, 0x97a3a9, { x: x, y: 0.36, j: 0.05 });
+    for (let i = 0; i < n; i++) m.box(0.17, 0.2, 0.35, 0xa6b3b9, { x: x0 + (i + 0.5) * l / n, y: 0.37, j: 0.05 });
+  }
   B.fence = function (m, lvl, ex) {
+    if (lvl > 1) {
+      const p = (seed, f) => { const q = new VE.Model(seed); f(q); return q.build(); };
+      rampart(m, -0.5, 0.5);
+      ex.anims.push({ geo: p(102, q => rampart(q, 0, 0.5)), x: 0, y: 0, z: 0, kind: 'sarm' }, { geo: p(103, q => rampart(q, 0, 0.707)), x: 0, y: 0, z: 0, kind: 'sarmd' },
+        { geo: p(104, q => { q.cyl(0.165, 0.165, 0.32, 8, 0x85929a, { y: -0.12 }); q.cyl(0.132, 0.132, 0.24, 8, 0x78868c, { y: 0.2 }); q.cyl(0.175, 0.175, 0.2, 8, 0xa6b3b9, { y: 0.43 }); }), x: 0, y: 0, z: 0, kind: 'spost' });
+      return;
+    }
     stakes(m, -0.5, 0.5, 0.38);
     const part = (seed, f) => { const q = new VE.Model(seed); f(q); return q.build(); };
     ex.anims.push({ geo: part(98, q => stakes(q, 0, 0.5, 0.38)), x: 0, y: 0, z: 0, kind: 'arm' }, { geo: part(99, q => stakes(q, 0, 0.707, 0.38)), x: 0, y: 0, z: 0, kind: 'armd' },
       { geo: part(100, q => { q.box(0.12, 0.46, 0.12, 0x8a4c38, { y: -0.04 }); q.cone(0.085, 0.1, 6, 0xb87456, { y: 0.42 }); }), x: 0, y: 0, z: 0, kind: 'post' });
   };
   B.gate = function (m, lvl, ex) {
+    if (lvl > 1) {
+      for (const s of [-1, 1]) { m.box(0.27, 0.6, 0.24, 0x85929a, { x: s * 0.365, y: -0.12, j: 0.05 }); m.box(0.16, 0.86, 0.3, 0x97a3a9, { x: s * 0.31, y: -0.1, j: 0.05 }); }
+      m.box(0.6, 0.18, 0.28, 0xa6b3b9, { y: 0.58, j: 0.05 });
+      const d = new VE.Model(105); d.box(0.225, 0.56, 0.05, 0xa06a4a, { x: 0.1125 }); for (const y of [0.14, 0.36]) d.box(0.18, 0.04, 0.08, 0x85929a, { x: 0.1125, y: y });
+      ex.anims.push({ geo: d.build(), x: -0.225, y: 0, z: 0, kind: 'sdoor' });
+      return;
+    }
     stakes(m, -0.5, -0.26, 0.38); stakes(m, 0.26, 0.5, 0.38);
     for (const sx of [-0.2, 0.2]) m.box(0.12, 0.56, 0.12, 0x8a4c38, { x: sx, y: -0.04 });
     m.box(0.3, 0.08, 0.05, 0x9a5a44, { y: 0.38 });

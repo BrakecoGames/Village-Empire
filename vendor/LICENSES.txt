@@ -54,4 +54,5 @@ The font files are unmodified copies from Google Fonts and carry the same copyri
   https://kaylousberg.itch.io/kaykit-medieval-hexagon
   Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
   Free for personal, educational and commercial use, attribution not required. Changes: rescaled, own colours per face,
-  ore veins, tiled well roof, palisade split into arms and posts, taller gate (tools/blender/lib/ve_kaykit_hex.py).
+  ore veins, tiled well roof, palisade split into arms and posts, taller gate (tools/blender/lib/ve_kaykit_hex.py), stone wall mirrored and split into
+  arms, with an own pillar and a taller arch (tools/blender/lib/ve_stonewall.py).

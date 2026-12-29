@@ -504,6 +504,9 @@
         case 'claim': g.issue({ type: 'claimQuest', questId: arg }, r => { if (r.ok) { this.toast('🎁 Reward collected!'); VE.save(); } this.renderQuests(true); this.refreshHud(true); }); break;
         case 'promote': g.issue({ type: 'promote' }, r => { if (r.ok) { this.renderQuests(true); this.renderBuildBar(); VE.save(); } }); break;
         case 'upgrade': if (this.sel) { const b = this.sel; g.issue({ type: 'upgrade', buildingId: b.id }, r => { if (r.ok) { if (b.up) this.toast('🏗️ Upgrade started: carriers bring the materials, then a builder arrives'); VE.save(); } this.renderInfo(true); }); } break;
+        // hek of poort naar steen: één stuk, of het hele aaneengesloten stuk in één keer
+        case 'toStone': if (this.sel) { const b = this.sel; g.issue({ type: 'upgradeFence', buildingId: b.id, all: arg === 'all' }, r => { if (r.ok) { this.toast('🧱 ' + (r.pieces > 1 ? r.pieces + ' pieces are' : 'This piece is') + ' being rebuilt in stone: carriers bring the stone, then a builder arrives'); this.refreshHud(true); VE.save(); } else this.toast(r.why); this.renderInfo(true); }); } break;
+        case 'cancelStone': if (this.sel) g.issue({ type: 'cancelUpgrade', buildingId: this.sel.id, all: true }, r => { if (r.ok) { this.toast('Rebuilding stopped: delivered stone returned'); VE.save(); } this.renderInfo(true); }); break;
         case 'cancelUpg': if (this.sel) g.issue({ type: 'cancelUpgrade', buildingId: this.sel.id }, r => { if (r.ok) { this.toast('Upgrade cancelled: materials and gold returned'); VE.save(); } this.renderInfo(true); }); break;
         case 'prio': if (this.sel) { const b = this.sel; g.issue({ type: 'setPriority', buildingId: b.id, on: !b.prio }, r => { if (r.ok) { this.toast(b.prio ? '◆ Priority on: carriers and builders come here first' : 'Priority off'); VE.save(); } this.renderInfo(true); }); } break;
         case 'demolish': if (this.sel && this.sel.def.fence) { g.issue({ type: 'demolish', buildingId: this.sel.id }); this.select(null); } else if (this.sel) this.confirmDemolish(this.sel); break;
@@ -601,8 +604,8 @@
       const b = this.sel, g = this.game, el = $('infoPanel');
       if (!b) return;
       if (!b.alive) { this.select(null); return; }
-      const d = b.def;
-      let h = '<div class="ip-head"><span class="ip-icon">' + d.icon + '</span><div class="ip-tt"><div class="ip-title">' + d.name +
+      const d = b.def, stone = d.stone && b.level > 1;
+      let h = '<div class="ip-head"><span class="ip-icon">' + (stone ? d.stone.icon : d.icon) + '</span><div class="ip-tt"><div class="ip-title">' + VE.buildingName(b) +
         (d.cost && !d.fence ? ' <span class="lvl">' + '★'.repeat(b.level) + '<i>' + '★'.repeat(3 - b.level) + '</i></span>' : '') + '</div>';
       let status = !b.built ? (b.prio ? 'Under construction · priority' : 'Under construction') : b.status || (d.pile ? 'Starting supplies: ' + g.storeTotal(b) + ' goods left' : d.depot ? 'Storing ' + g.storeTotal(b) + ' of ' + g.storeCap(b) + ' goods' : d.housing ? 'Home sweet home' : d.territory ? 'Guarding the border' : '');
       h += '<div class="ip-status">' + esc(status) + '</div></div><button class="x" data-act="close">✕</button></div>';
@@ -621,12 +624,12 @@
         if (b.up) {
           // upgrade als bouwplaats: voortgang en materialen, net als bij nieuwbouw
           const u = b.up, pct = Math.round(100 * u.used / Math.max(1, u.total));
-          h += '<div class="ip-sub">🏗️ Upgrading to level ' + u.lvl + '</div><div class="bar up"><i style="width:' + pct + '%"></i><span>' + pct + '%</span></div><div class="ip-row"><b>Materials</b>';
+          h += '<div class="ip-sub">🏗️ ' + (d.fence ? 'Rebuilding in stone' : 'Upgrading to level ' + u.lvl) + '</div><div class="bar up"><i style="width:' + pct + '%"></i><span>' + pct + '%</span></div><div class="ip-row"><b>Materials</b>';
           for (const r in u.cost) h += '<span class="cost ' + ((u.delivered[r] || 0) >= u.cost[r] ? 'ok' : '') + '">' + VE.icon(r, 15) + (u.delivered[r] || 0) + '/' + u.cost[r] + '</span>';
           h += '</div>';
           let need = false; for (const r in u.cost) if ((u.delivered[r] || 0) + (u.incoming[r] || 0) < u.cost[r] && g.avail(r) <= 0) need = true;
           if (need) h += '<div class="warn">Not enough materials in storage — keep producing!</div>';
-          h += '<div class="ip-desc small">' + (b.builder ? '🔨 A builder is upgrading the building. It keeps working meanwhile.' : 'Carriers bring the materials, then a builder arrives.') + '</div>';
+          h += '<div class="ip-desc small">' + (b.builder ? d.fence ? '🔨 A builder is at work. The wood stays up until the stone is ready.' : '🔨 A builder is upgrading the building. It keeps working meanwhile.' : 'Carriers bring the materials, then a builder arrives.') + '</div>';
         }
         h += this.chainHtml(d, b);
         if (d.recipes) {
@@ -697,10 +700,21 @@
             '<div class="ip-row"><b>Sell surplus when full</b> <button class="btn small ' + (b.over === false ? '' : 'good') + '" data-act="over">' + (b.over === false ? 'Off' : 'On') + '</button></div>' +
             '<div class="ip-desc small">' + (b.over === false ? 'Full Storehouses stay full until you use or sell their goods.' : 'When your Storehouses are full, the market sells wood, stone and other basic goods above ' + b.keep + '.') + '</div>';
         }
+        if (d.fence) { const m = VE.buildingHP(b); h += '<div class="ip-row"><b>Strength</b> ' + Math.ceil(b.hp === undefined ? m : b.hp) + ' / ' + m + '</div>'; }
         if (d.territory) h += '<div class="ip-row"><b>Border</b> radius ' + (d.territory + (b.level - 1) * 1.5) + '</div>';
       }
       if (d.barracks && b.built && this.barracksHtml) h += this.barracksHtml(b);
-      h += '<div class="ip-desc small">' + d.desc + '</div><div class="ip-btns">';
+      let wall = '', about = stone ? d.stone.desc : d.desc;
+      if (d.fence && b.owner === g.me && g.maxLevel() > 1) {
+        // naar steen: het hele aaneengesloten stuk met één knop, of alleen dit stuk
+        const L = g.fenceTodo(b, true), one = g.fenceTodo(b).length, c = n => costHtml({ stone: n * d.stone.cost.stone }, g);
+        if (L.length > 1) wall += '<button class="btn good" data-act="toStone" data-arg="all">🧱 Whole wall to stone ' + c(L.length) + '</button>';
+        if (one) wall += '<button class="btn' + (L.length > 1 ? '' : ' good') + '" data-act="toStone" data-arg="one">🧱 This piece to stone ' + c(1) + '</button>';
+        // kort houden: op een telefoon moeten de knoppen in beeld passen
+        if (one) about = 'Stone is ' + d.stone.hp / d.hp + '× as strong: ' + d.stone.cost.stone + ' stone for each piece' + (L.length > 1 ? ', ' + L.length + ' pieces in this wall' : '') + '.' + (g.avail('stone') < L.length * d.stone.cost.stone ? ' You have ' + g.avail('stone') + ' stone: the rest is built as more comes in.' : '');
+        if (VE.fenceGroup(g, b).some(o => o.up)) wall += '<button class="btn" data-act="cancelStone">✖ Stop rebuilding</button>';
+      }
+      h += '<div class="ip-desc small">' + about + '</div><div class="ip-btns">' + wall;
       if (d.fence && !d.gate && b.owner === g.me) h += '<button class="btn good" data-act="toGate"' + (g.canPlace('gate', b.i, b.j).ok ? '' : ' disabled') + '>🚪 Turn into a Gate ' + costHtml(VE.DEFS.gate.cost, g) + '</button>';
       if (b.built && d.cost && !d.fence) {
         if (b.up) h += '<button class="btn" data-act="cancelUpg">✖ Cancel upgrade</button>';
@@ -1011,7 +1025,7 @@
         '<p>🐖 <b>Pig Farm</b>: carriers bring grain and the pigs grow and have piglets, up to ' + VE.PIGS.max[0] + ' in a pen. Without grain they stop growing. Full-grown pigs go to the <b>Butcher</b>, who turns each one into ' + VE.PIGS.butcher.meat + ' meat.</p>' +
         '<p>⛏️ <b>Mines</b> can only be built on the mountain, above a deposit of their ore: coal, iron, copper or gold. The ore lies underground: while you place a mine, or with <b>🔍 Survey</b> in the Mining tab, coloured stripes show what lies below explored mountains (grey = nothing found). A <b>Smelter</b> turns ore and coal into bars.</p>' +
         '<p>🪣 <b>Well</b>: a settler draws buckets of water and carriers bring them to the Bakery. One Well is enough for two Bakeries.</p>' +
-        '<p>🚧 <b>Palisade</b>: choose where it starts and where it ends, and go on from there to the next corner. Your settlers walk through a <b>Gate</b>. Enemies stay outside until they have broken through.</p>' +
+        '<p>🚧 <b>Palisade</b>: choose where it starts and where it ends, and go on from there to the next corner. Your settlers walk through a <b>Gate</b>. Enemies stay outside until they have broken through. Tap a piece to rebuild the <b>whole wall in stone</b>: 2 stone for each piece, three times as strong.</p>' +
         '<p>🛡️ <b>Barracks</b>: choose which soldiers to train and how many. Carriers bring a weapon from the Weaponsmith or a Storehouse. A free settler walks over, practises on dummies, targets or the spear post, and becomes a soldier: your population stays the same. Tap a soldier to select it (double-tap: all of that type, ⚔️: all soldiers, shift-drag or <b>Drag to select</b>: a box), then tap the ground to send them there, or choose <b>Patrol</b>.</p>' +
         '<p>👥 <b>Cottages</b> give room for new settlers. They arrive much faster when you have bread, fish or meat.</p>' +
         '<p>⚖️ <b>Marketplace</b>: choose which goods to sell for gold. Gold buys upgrades and watchtowers.</p>' +

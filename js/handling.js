@@ -72,7 +72,8 @@
      Geeft { x, z: het voorwerp, s: [x, z] standplaats, via: tussenpunten vanaf de deur, vis: ligt daar zichtbaar } */
   P.handSpot = function (b, io, r, up) {
     const f = b.size / 2; let p = null, aisle = null;
-    if (b.def.fence) return { x: b.cx + (b.dx - b.cx) * 0.45, z: b.cz + (b.dz - b.cz) * 0.45, s: [b.dx, b.dz], via: [], vis: true };   // hek: naast het stuk (fenceStand)
+    const q = up ? 0.62 : 0.45;
+    if (b.def.fence) return { x: b.cx + (b.dx - b.cx) * q, z: b.cz + (b.dz - b.cz) * q, s: [b.dx, b.dz], via: [], vis: true };   // hek: naast het stuk (fenceStand)
     const door = () => ({ x: b.dx, z: b.dz - 0.06 - H.reach, s: [b.dx, b.dz - 0.06], via: [], vis: false });
     const S = up || (!b.built ? b : null);
     if (S) {

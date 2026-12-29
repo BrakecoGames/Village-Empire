@@ -41,7 +41,7 @@
     if (t === 'tower') return 380 + 120 * (L - 1);
     if (t === 'barracks') return 520;
     if (t === 'yard') return 60;
-    if (b.def.fence) return b.def.gate ? 280 : 220;
+    if (b.def.fence) return L > 1 ? b.def.stone.hp : b.def.hp;
     return (b.def.size > 1 ? 300 : 200) + 60 * (L - 1);
   };
   P.hpOf = function (b) { if (b.hp === undefined) b.hp = VE.buildingHP(b); return b.hp; };
@@ -271,7 +271,7 @@
       const b = this.bmap[o.swb]; if (!b || !b.alive) return;
       if (st.gun) { const m = fire(s, st); if (st.ball) emit('ball', { x: m.x, y: m.y, z: m.z, tx: b.cx, ty: b.y + 0.35, tz: b.cz, dur: VE.shotTime(VE.M.hypot(b.cx - s.x, b.cz - s.z), true) }); else emit('dust', { x: b.cx - VE.M.sin(s.rot) * (b.size || 1) * 0.45, y: b.y + 0.3, z: b.cz - VE.M.cos(s.rot) * (b.size || 1) * 0.45, n: 2, small: true }); }
       else if (st.ranged) { emit('arrow', { x: s.x, y: y0 + 0.32, z: s.z, tx: b.cx, ty: b.y + 0.4, tz: b.cz, bolt: !!st.bolt }); sfx(st.bolt ? 'xbow' : 'bow', s.x, s.z); }
-      else { sfx('chop', s.x, s.z); emit('dust', { x: hx, y: b.y + 0.15, z: hz, n: 3, small: true }); emit('chips', { x: hx, y: b.y + 0.3, z: hz }); }
+      else { const rock = b.def.fence && b.level > 1; sfx(rock ? 'pick' : 'chop', s.x, s.z); emit('dust', { x: hx, y: b.y + 0.15, z: hz, n: rock ? 5 : 3, small: true }); if (!rock) emit('chips', { x: hx, y: b.y + 0.3, z: hz }); }
       this.hurtBuilding(b, S.atk * (S.siege || (st.ranged ? 0.6 : 1.4)), s.owner);           // kanon: zware schade aan gebouwen
       return;
     }
@@ -391,7 +391,7 @@
     if (b.hp > 0) return;
     const owner = b.owner, isHQ = b.type === 'hq';
     if (isHQ && owner === this.me && this.canContinue && !this.lockstep) { this.fall(b, by); return; }   // doorspelen kan (js/rescue.js)
-    if (owner === this.me && b.def.fence) { if (!(this.time - this.fenceT < 15)) { this.fenceT = this.time; emit('toast', { text: '🔥 Enemies break through your ' + b.def.name.toLowerCase() + '!', all: true }); } }
+    if (owner === this.me && b.def.fence) { if (!(this.time - this.fenceT < 15)) { this.fenceT = this.time; emit('toast', { text: '🔥 Enemies break through your ' + VE.buildingName(b).toLowerCase() + '!', all: true }); } }
     else if (owner === this.me && !isHQ) emit('toast', { text: '🔥 Your ' + b.def.name + ' was destroyed!', all: true });
     this.as(owner, () => this.destroyBuilding(b));
     if (isHQ) this.defeat(owner, by);

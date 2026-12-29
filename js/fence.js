@@ -4,11 +4,14 @@
    Simulatie: elk stuk is een gewoon gebouw van één tegel (VE.DEFS.fence en .gate): dragers brengen de planken, een
    bouwer zet het neer, vijanden kunnen het afbreken. Anders dan bij andere gebouwen:
    - geen ingang, geen stoepje en geen aarde eronder; de bouwer staat op een vrije buurtegel (fenceStand);
-   - world.fmap zegt per tegel: 0 = geen hek, anders eigenaar + 1, + 16 = poort, + 32 = af. Wie erdoor mag, staat in
+   - world.fmap zegt per tegel: 0 = geen hek, anders eigenaar + 1, + 16 = poort, + 32 = af, + 64 = van steen. Wie erdoor mag, staat in
      Pathfinder.over (js/sim.js): eigen volk door de poort, vijanden moeten het hek eerst kapotmaken (P.breach, js/combat.js).
      Zonder poort klimmen eigen dorpelingen er (langzaam) overheen, zodat een dorp zich nooit kan insluiten.
+   - Steen (level 2, commando upgradeFence): een gewone upgrade (b.up), per stuk of voor het hele aaneengesloten stuk. Het
+     hout blijft staan en houdt vijanden tegen tot de stenen muur klaar is; die heeft daarna drie keer zoveel levenspunten.
 
-   Weergave: alle stukken samen in vijf InstancedMeshes (arm, schuine arm, paal, poort, deur) uit fence.glb en gate.glb. Een
+   Weergave: alle stukken samen in InstancedMeshes per onderdeel (arm, schuine arm, paal, poort, deur; de stenen onderdelen
+   beginnen met een s) uit fence.glb en gate.glb. Tussen hout en steen staat een stenen zuil op de tegelrand. Een
    stuk krijgt een arm naar elke buur, volgt de helling van de grond en krijgt een paal op hoeken en uiteinden. */
 'use strict';
 (function (VE) {
@@ -21,7 +24,11 @@
   /* ---------- simulatie ---------- */
   P.placeFence = function (b, instant) {
     const w = this.world, k = b.j * N + b.i;
-    if (w.bld[k] && this.bmap[w.bld[k]]) this.demolish(this.bmap[w.bld[k]]);          // poort op een bestaand stuk hek
+    const was = w.bld[k] && this.bmap[w.bld[k]];
+    if (was) {                                                                        // poort op een bestaand stuk hek
+      if (was.level > 1) { b.level = 2; was.level = 1; }                              // van steen: de steen blijft erin, het wordt een stenen poort
+      this.demolish(was);
+    }
     w.bld[k] = b.id; w.soft[k] = 1; w.fmap[k] = (b.owner + 1) | (b.def.gate ? 16 : 0);
     if (w.tree[k]) this.nature.removeTree(w.tree[k]);
     if (w.field[k]) this.nature.removeField(w.field[k]);
@@ -66,7 +73,30 @@
     }
     return true;
   };
-  P.fenceDone = function (b) { this.world.fmap[b.j * N + b.i] |= 32; this._fd = true; };
+  P.fenceDone = function (b) { this.world.fmap[b.j * N + b.i] |= b.level > 1 ? 96 : 32; this._fd = true; };
+
+  /* ---------- ombouwen naar steen ---------- */
+  VE.buildingName = b => b.def.stone && b.level > 1 ? b.def.stone.name : b.def.name;
+  /* stukken die nog van hout zijn (af, en nog niet in de verbouwing); all: het hele aaneengesloten stuk */
+  P.fenceTodo = function (b, all) { return (all ? VE.fenceGroup(this, b) : [b]).filter(o => o.built && !o.up && o.level < 2); };
+  P.upgradeFence = function (b, all) {
+    const L = this.fenceTodo(b, all);
+    for (const o of L) {
+      const cost = Object.assign({}, o.def.stone.cost); let total = 0; for (const r in cost) total += cost[r];
+      o.up = { lvl: 2, cost: cost, gold: 0, delivered: {}, incoming: {}, used: 0, total: total };
+    }
+    if (L.length) { this.sd = true; VE.bus.emit('dust', { x: b.cx, y: b.y, z: b.cz, n: 5 }); VE.bus.emit('sfx', { n: 'place', x: b.cx, z: b.cz }); }
+    return L.length;
+  };
+  /* een stuk is van steen (Game.finishUpgrade): nieuwe levenspunten; één melding als het laatste stuk klaar is */
+  P.fenceStoneDone = function (b, silent) {
+    delete b.hp;
+    this.fenceDone(b); this.makeMesh(b);
+    if (silent) return;
+    VE.bus.emit('dust', { x: b.cx, y: b.y, z: b.cz, n: 5 });
+    if (!this.buildings.some(o => o.alive && o.up && o.def.fence && o.owner === b.owner)) VE.bus.emit('toast', { text: '🧱 Your stone wall is ready!' });
+    VE.bus.emit('sfx', { n: 'done', x: b.cx, z: b.cz });
+  };
   /* over een eigen hek: omhoog en weer omlaag */
   P.climbY = function (s) { const d = Math.max(Math.abs(s.x - Math.floor(s.x) - 0.5), Math.abs(s.z - Math.floor(s.z) - 0.5)) * 2; return 0.36 * (1 - d * d); };
   /* geen los model per stuk: FenceView tekent alles; group en mesh zijn er voor de rest van de code (prioriteit, voortgang) */
@@ -123,13 +153,15 @@
     }
     geos() {
       const f = VE.buildModel('fence', 1), t = VE.buildModel('gate', 1), an = (m, k) => m.anims.find(a => a.kind === k);
-      const dr = an(t, 'door');
-      this.hinge = [dr.x, dr.y, dr.z];
-      return { arm: an(f, 'arm').geo, armd: an(f, 'armd').geo, post: an(f, 'post').geo, gate: t.geo, door: dr.geo };
+      const f2 = VE.buildModel('fence', 2), t2 = VE.buildModel('gate', 2), dr = an(t, 'door'), ds = an(t2, 'sdoor');
+      this.hinge = [dr.x, dr.y, dr.z]; this.sHinge = [ds.x, ds.y, ds.z];
+      return { arm: an(f, 'arm').geo, armd: an(f, 'armd').geo, post: an(f, 'post').geo, gate: t.geo, door: dr.geo,
+        sarm: an(f2, 'sarm').geo, sarmd: an(f2, 'sarmd').geo, spost: an(f2, 'spost').geo, sgate: t2.geo, sdoor: ds.geo };
     }
     get meshes() { return Object.values(this.im).filter(m => m.count > 0); }
     put(kind, geo, M) {
       let im = this.im[kind]; const n = M.length;
+      if (!im && !n) return;                                                         // onderdeel (nog) niet in gebruik: geen draw call
       if (!im || im.geometry !== geo || im.cap < n) {
         if (im) { this.root.remove(im); im.dispose(); }
         const cap = Math.max(64, Math.ceil(n * 1.5));
@@ -141,7 +173,7 @@
       M.forEach((e, i) => im.setMatrixAt(i, e.m)); im.instanceMatrix.needsUpdate = true;
     }
     rebuild() {
-      const g = this.g, w = g.world, G = this.geos(), L = { arm: [], armd: [], post: [], gate: [], door: [] };
+      const g = this.g, w = g.world, G = this.geos(), L = { arm: [], armd: [], post: [], gate: [], sarm: [], sarmd: [], spost: [], sgate: [] };
       this.gates.length = 0;
       const hard = (i, j) => !w.inb(i, j) || !w.walkable(j * N + i);
       for (const b of g.buildings) {
@@ -153,25 +185,32 @@
           const l = VE.M.hypot(NB[n][0], NB[n][1]), dx = NB[n][0] / l, dz = NB[n][1] / l;
           return new THREE.Matrix4().set(dx * sx, 0, -dz, b.cx, (h1 - h0) / len * sx, sy, 0, h0, dz * sx, 0, dx, b.cz, 0, 0, 0, 1);
         };
-        const edge = n => w.heightAt(b.cx + NB[n][0] * 0.499, b.cz + NB[n][1] * 0.499), add = n => L[n > 3 ? 'armd' : 'arm'].push({ id: b.id, m: arm(n, n > 3 ? 0.7071 : 0.5, hc, edge(n), 1) });
+        const edge = n => w.heightAt(b.cx + NB[n][0] * 0.499, b.cz + NB[n][1] * 0.499), st = b.level > 1, pre = st ? 's' : '';
+        const add = n => L[pre + (n > 3 ? 'armd' : 'arm')].push({ id: b.id, m: arm(n, n > 3 ? 0.7071 : 0.5, hc, edge(n), 1) });
+        const post = (kind, x, y, z, h) => L[kind].push({ id: b.id, m: new THREE.Matrix4().makeScale(1, h, 1).setPosition(x, y, z) });
+        // overgang naar hout: een stenen zuil op de rand, daar loopt de palissade tegenaan
+        if (st) for (const n of L0) { const o = g.bmap[w.bld[(b.j + NB[n][1]) * N + b.i + NB[n][0]]]; if (o && o.level < 2) post('spost', b.cx + NB[n][0] * 0.5, edge(n), b.cz + NB[n][1] * 0.5, sy); }
+        // in verbouwing: de muur komt laag voor laag op om het hout heen
+        const rise = b.up && b.up.used ? 0.25 + 0.6 * b.up.used / b.up.total : 0;
+        const grow = n => { if (!rise) return; const m = arm(n, n > 3 ? 0.7071 : 0.5, hc, edge(n), 1); m.elements[5] = rise; L[n > 3 ? 'sarmd' : 'sarm'].push({ id: b.id, m: m }); };
         if (b.def.gate) {
           const n = gateDir(L0), o = OPP[n], h1 = edge(n), h0 = edge(o), sx = n > 3 ? 1.4142 : 1;
           const m = arm(n, n > 3 ? 1.4142 : 1, h0, h1, sx); m.elements[13] = (h0 + h1) / 2;
-          L.gate.push({ id: b.id, m: m });
-          this.gates.push({ b: b, m: m, k: 0, id: b.id });
-          for (const q of L0) if (q !== n && q !== o) add(q);
+          L[pre + 'gate'].push({ id: b.id, m: m });
+          this.gates.push({ b: b, m: m, k: 0, id: b.id, st: st });
+          for (const q of L0) if (q !== n && q !== o) { add(q); grow(q); }
           continue;
         }
         const D = L0.slice();
         // los stuk: van links naar rechts. Uiteinde tegen een muur, rots of water: doortrekken, zodat er geen kier blijft
         if (!D.length) D.push(0, 2);
         else if (D.length === 1 && D[0] < 4) { const o = OPP[D[0]]; if (hard(b.i + NB[o][0], b.j + NB[o][1])) D.push(o); }
-        for (const n of D) add(n);
-        if (!(D.length === 2 && OPP[D[0]] === D[1])) L.post.push({ id: b.id, m: new THREE.Matrix4().makeScale(1, sy, 1).setPosition(b.cx, hc, b.cz) });
+        for (const n of D) { add(n); grow(n); }
+        if (!(D.length === 2 && OPP[D[0]] === D[1])) { post(pre + 'post', b.cx, hc, b.cz, sy); if (rise) post('spost', b.cx, hc, b.cz, rise); }
       }
-      for (const k of ['arm', 'armd', 'post', 'gate']) this.put(k, G[k], L[k]);
-      this.doorGeo = G.door; this.doors(true, 0);
-      this.stats = { arm: L.arm.length, armd: L.armd.length, post: L.post.length, gate: L.gate.length };
+      this.stats = {};
+      for (const k in L) { this.put(k, G[k], L[k]); this.stats[k] = L[k].length; }
+      this.doorGeo = G.door; this.sDoorGeo = G.sdoor; this.doors(true, 0);
     }
     /* deuren: open zolang er een eigen dorpeling of bondgenoot vlakbij is (alleen beeld; de simulatie kijkt naar de eigenaar) */
     doors(force, dt) {
@@ -183,8 +222,11 @@
         if (q !== o) { this.open.set(e.id, q); moved = true; }
       }
       if (!moved) return;
-      const H = this.hinge;
-      this.put('door', this.doorGeo, this.gates.map(e => ({ id: e.id, m: _m.clone().multiplyMatrices(e.m, _r.makeRotationY((this.open.get(e.id) || 0) * 1.75).setPosition(H[0], H[1], H[2])) })));
+      const H = this.hinge, S = this.sHinge, wood = this.gates.filter(e => !e.st), stone = this.gates.filter(e => e.st);
+      // stenen poort: twee deuren die naar dezelfde kant openzwaaien
+      const leaf = (e, s) => ({ id: e.id, m: _m.clone().multiplyMatrices(e.m, _r.makeRotationY((s < 0 ? Math.PI : 0) + s * (this.open.get(e.id) || 0) * 1.6).setPosition(S[0] * s, S[1], S[2])) });
+      this.put('sdoor', this.sDoorGeo, stone.map(e => leaf(e, 1)).concat(stone.map(e => leaf(e, -1))));
+      this.put('door', this.doorGeo, wood.map(e => ({ id: e.id, m: _m.clone().multiplyMatrices(e.m, _r.makeRotationY((this.open.get(e.id) || 0) * 1.75).setPosition(H[0], H[1], H[2])) })));
     }
     update(dt) {
       const ver = VE.modelSource.fence + VE.modelSource.gate;

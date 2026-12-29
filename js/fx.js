@@ -242,6 +242,7 @@
   }
 
   function sitePos(b, i, up) {
+    if (up && b.def.fence) return [(b.dx - b.cx) * 0.62, (b.dz - b.cz) * 0.62];      // stenen voor de muur: naast het hek, waar de drager staat (js/handling.js)
     if (up) return [b.size > 1 ? -0.78 + i * 0.36 : (i % 2 ? 0.34 : -0.34), b.size / 2 + 0.17 + (b.size > 1 ? 0 : Math.floor(i / 2) * 0.2)];
     return [(i % 2 ? 1 : -1) * (b.size > 1 ? 0.88 : 0.27), b.size > 1 ? 0.5 : 0.47];
   }

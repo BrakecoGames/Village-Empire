@@ -9,7 +9,7 @@
   const COL = {
     grass: [120, 173, 72], grass2: [140, 186, 84], forest: [62, 112, 46], water: [58, 127, 181], deep: [40, 96, 160], shore: [216, 200, 152],
     mount: [142, 135, 122], snow: [236, 236, 232], volc: [78, 70, 66], crater: [110, 52, 38], fiss: [88, 56, 44], cliff: [165, 112, 76], bridge: [150, 112, 70],
-    bld: [246, 228, 190], fence: [138, 84, 58], fog: [196, 206, 216]
+    bld: [246, 228, 190], fence: [138, 84, 58], stone: [150, 160, 166], fog: [196, 206, 216]
   };
   class Minimap {
     constructor(ui) {
@@ -66,7 +66,7 @@
         else if (t === 3) c = COL.shore;
         else if (w.tree[k] && !w.tree[k].dead) c = COL.forest;
         else c = (i * 7 + j * 13) % 5 < 2 ? COL.grass2 : COL.grass;
-        if (w.bld[k]) c = w.fmap[k] ? COL.fence : COL.bld;
+        if (w.bld[k]) c = w.fmap[k] ? (w.fmap[k] & 64 ? COL.stone : COL.fence) : COL.bld;
         if (!w.owned[k] && !w.bld[k]) c = mix(c, [60, 70, 64], 0.18);
         // tegen de AI: land en gebouwen van anderen in hun kleur
         if (w.ownerColors && w.owned[k] && w.owned[k] !== VE.game.me + 1) { const h = w.ownerColors[w.owned[k] - 1] || 0; c = mix(c, [h >> 16 & 255, h >> 8 & 255, h & 255], w.bld[k] ? 0.8 : 0.3); }

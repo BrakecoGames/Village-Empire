@@ -62,6 +62,17 @@
         return { ok: true, buildingIds: ids };
       }
     },
+    /* hek of poort ombouwen naar steen: { buildingId, all?: het hele aaneengesloten stuk }. Net als bij het bouwen hoeft nog
+       niet alle steen er te zijn: dragers brengen hem zodra hij er is (P.upgradeFence in js/fence.js) */
+    upgradeFence: {
+      check(g, c) {
+        const o = own(g, c); if (!o.b) return no(o.why);
+        if (!o.b.def.fence) return no('Not a palisade');
+        if (g.maxLevel() < 2) return no('Reach a higher rank to upgrade further');
+        return g.fenceTodo(o.b, !!c.all).length ? OK : no('Nothing to rebuild in stone here');
+      },
+      run(g, c) { return { ok: true, pieces: g.upgradeFence(g.bmap[c.buildingId], !!c.all) }; }
+    },
     demolish: {
       check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.def.fixed ? no('This building cannot be removed') : OK; },
       run(g, c) { g.demolish(g.bmap[c.buildingId]); return OK; }
@@ -82,9 +93,10 @@
       check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.built ? no('Already built') : OK; },
       run(g, c) { g.setPriority(g.bmap[c.buildingId], !!c.on); return OK; }
     },
+    /* { buildingId, all?: bij een hek het hele aaneengesloten stuk } */
     cancelUpgrade: {
-      check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.up ? OK : no('No upgrade in progress'); },
-      run(g, c) { g.cancelUpgrade(g.bmap[c.buildingId]); return OK; }
+      check(g, c) { const o = own(g, c); if (!o.b) return no(o.why); return o.b.up || (c.all && o.b.def.fence && VE.fenceGroup(g, o.b).some(b => b.up)) ? OK : no('No upgrade in progress'); },
+      run(g, c) { const b = g.bmap[c.buildingId]; for (const o of c.all && b.def.fence ? VE.fenceGroup(g, b) : [b]) g.cancelUpgrade(o); return OK; }
     },
     /* { buildingId, recipe } */
     setRecipe: {

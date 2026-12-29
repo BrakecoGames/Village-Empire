@@ -1,3 +1,22 @@
+# Testrapport (nog niet online): stenen muur en poort (2026-12-29)
+
+| Reeks | Geslaagd | Mislukt |
+|---|---|---|
+| Nieuw: `tests/stenen-muur.spec.js`, computer en mobiel | 6 | 0 |
+| Bestaand, computer: hek en put, modellen, gevecht, determinisme, fundament, upgrades, opslag, doorgaan, game, AI, e.a. | 106 | 1 |
+| Bestaand, mobiel: dezelfde, met mobiel-ui en touch, zonder bouwbalk, paden en huis (43 modeltests overgeslagen: alleen op computer nodig) | 56 | 1 |
+
+- Mislukt, computer en mobiel: de snelheidstest met 300 soldaten (16,6 en 146,8 ms, grens 16), terwijl er twee reeksen tegelijk liepen.
+  Op mobiel ook een keer los (21 ms), toen liep de computerreeks nog. Daarna op een rustige computer 3 van 3 (computer) en 2 van 2
+  (mobiel) geslaagd, met 5,2 tot 6,7 ms.
+- Sterkte, vier zwaardvechters, zelfde begin: hout houdt 3,0 s, steen 9,1 s. Zit er nog één houten stuk in de stenen muur, dan breken
+  ze daar door (3,2 s). Herhalen geeft precies dezelfde toestand.
+- Opslaan en laden, ook halverwege het ombouwen, geeft dezelfde toestand (`stateHash`).
+- Oude save: gemaakt met de code van v1.26.1 (hek, poort, beschadigd en onaf stuk), geladen en omgebouwd: goed. Eenmalig met een los
+  script gedaan, geen vaste test.
+- Lange muur, 200 stukken: 156 tekenopdrachten (hout 158) en 788.000 driehoeken (hout 605.000). Rekentijd simulatie niet hoger.
+- Niet getest: een echte telefoon, de grafische kaart (tests tekenen met software), de hele suite.
+
 # Testrapport v1.26.1: opgeslagen dorp en bannerplekken (2026-12-28)
 
 | Reeks | Geslaagd | Mislukt |

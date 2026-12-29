@@ -1,5 +1,17 @@
 # Changelog
 
+## Nog niet online
+- Nieuw: een Palisade is om te bouwen tot een stenen muur (Stone Wall), en een Gate tot een stenen poort (Stone Gate). Klik op een
+  stuk en kies "Whole wall to stone" voor het hele aaneengesloten stuk, of "This piece to stone" voor alleen dat stuk. Kan vanaf de
+  rang Village en kost 2 stenen per stuk, ook voor de poort.
+- Dragers brengen de stenen en een bouwer bouwt om. Het hout blijft staan tot het steen klaar is, dus er valt geen gat. Is er te
+  weinig steen, dan gaat de rest verder zodra er steen bij komt. Stoppen kan met "Stop rebuilding".
+- Steen is drie keer zo sterk: muur 660 (hout 220), poort 840 (hout 280). Vijanden kiezen liever een houten stuk of een omweg.
+- De muur en poort zijn gemaakt met delen uit KayKit Medieval Hexagon Pack (Kay Lousberg, CC0). Waar steen op hout aansluit, staat
+  een stenen pilaar.
+- Het paneel van een hek of poort laat nu de sterkte zien.
+- Bestaande saves blijven werken; hekken daarin zijn gewoon van hout en om te bouwen.
+
 ## v1.26.1 (2026-12-28)
 - Een opgeslagen dorp gaat niet meer verloren als CrazyGames traag reageert. Het laadscherm wacht tot 10 seconden (was 2,5) terwijl
   de modellen laden. Komt de site nog later, dan verschijnt het dorp alsnog. Is er dan al een ander dorp begonnen, dan kiest de

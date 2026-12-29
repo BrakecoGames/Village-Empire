@@ -51,7 +51,8 @@
       const f = this.w.fmap[k];
       if (!f || !(f & 32)) return this.w.walkable(k) ? 0 : -1;
       const foe = who !== undefined && this.foe && this.foe(who, (f & 15) - 1);
-      return f & 16 ? (foe ? 10 : 0.3) : foe ? 18 : 25;
+      const st = f & 64 ? 3 : 1;                                       // steen houdt drie keer zo lang stand: dan is een houten stuk of een omweg sneller
+      return f & 16 ? (foe ? 10 * st : 0.3) : foe ? 18 * st : 25;
     }
     /* vrij om schuin langs te lopen (niet langs de paal van een poort) */
     open(k) { return this.w.walkable(k) && this.w.fmap[k] < 32; }
@@ -617,7 +618,7 @@
       if (!silent) {
         emit('dust', { x: b.cx, y: b.y, z: b.cz, n: b.def.fence ? 5 : 14 });
         // een hek is één melding, pas als het laatste stuk staat
-        if (!b.def.fence || !this.buildings.some(o => o.alive && !o.built && o.def.fence && o.owner === b.owner)) emit('toast', { text: b.def.icon + ' ' + b.def.name + ' is ready!' });
+        if (!b.def.fence || !this.buildings.some(o => o.alive && !o.built && o.def.fence && o.owner === b.owner)) emit('toast', { text: b.def.icon + ' ' + VE.buildingName(b) + ' is ready!' });
         sfx('done', b.cx, b.cz);
       }
     }
@@ -654,6 +655,7 @@
     }
     /* steiger rondom het bestaande gebouw; groeit mee met de voortgang */
     upScaffold(b) {
+      if (b.def.fence) { this._fd = true; return; }                    // hek: de stenen muur groeit om het hout heen (js/fence.js)
       if (b.upScaf) { b.group.remove(b.upScaf); b.upScaf = null; }
       if (!b.up) return;
       const key = 'up' + b.size;
@@ -664,6 +666,7 @@
       this.upProgress(b);
     }
     upProgress(b) {
+      if (b.def.fence) this._fd = true;
       if (b.upScaf && b.up) b.upScaf.scale.y = 0.45 + 0.55 * (b.up.total ? b.up.used / b.up.total : 1);
     }
     finishUpgrade(b, silent) {
@@ -671,6 +674,7 @@
       b.up = null; this.sd = true;
       if (b.builder) { const s = b.builder; s.mode = 'idle'; s.tool = null; s.act = null; s.wt = 0.5; s.work = null; b.builder = null; }
       b.level = u.lvl;
+      if (b.def.fence) { this.fenceStoneDone(b, silent); return; }
       this.stats.upgrades++;
       this.makeMesh(b);
       if (b.def.territory) this.updateTerritory();
@@ -706,6 +710,7 @@
       const back = (r, n) => this.addGoods(r, n, b.dx, b.dz);
       if (b.built) { if (b.def.cost) for (const r in b.def.cost) back(r, Math.floor(b.def.cost[r] / 2)); }
       else for (const r in b.delivered) back(r, b.delivered[r]);
+      if (b.def.fence && b.level > 1 && !b.ruined) for (const r in b.def.stone.cost) back(r, Math.floor(b.def.stone.cost[r] / 2));
       if (b.up) { for (const r in b.up.delivered) back(r, b.up.delivered[r]); this.gold += b.up.gold; b.up = null; }
       if (b.queue && this.clearBarracks) this.clearBarracks(b);         // kazerne: goud terug, rekruten weer vrij
       for (const r in b.input) back(r, b.input[r]);
@@ -917,7 +922,7 @@
       const P = B.filter(b => b.prio && !b.built);
       if (P.length) { P.sort((a, c) => a.prio - c.prio); B = P.concat(B.filter(b => !(b.prio && !b.built))); }
       // hekken als laatste: zo houden ze nooit planken weg bij een ander gebouw
-      const FN = B.filter(b => b.def.fence && !b.built);
+      const FN = B.filter(b => b.def.fence && (!b.built || b.up));
       if (FN.length) { for (const b of FN) this.fenceStand(b); if (FN.length < B.length) B = B.filter(b => !b.def.fence || b.prio).concat(FN.filter(b => !b.prio)); }
       const alive = b => b.alive && b.unreach <= T;
       // dragers en bouwers (alles zonder vaste werkplek): er blijven er altijd VE.MIN_CARRIERS over
@@ -1777,7 +1782,7 @@
         s.y = w.heightAt(s.x, s.z);
         if (s.h || s.out || s.carry) s.y += this.handFloor(s);
         const fm = w.fmap[this.tileOf(s.x, s.z)];
-        if ((fm & 48) === 32) s.y += this.climbY(s);
+        if ((fm & 48) === 32) s.y += this.climbY(s) * (fm & 64 ? 1.5 : 1);
       }
       this.syncVaks();
       if (this.hungerTick) this.hungerTick(dt);                         // honger en tevredenheid (js/food.js)
@@ -1942,7 +1947,7 @@
         this.cur = this.players[bs.o] ? bs.o : 0;                      // eigenaar (oude saves: speler 0)
         const b = this.placeBuilding(bs.t, bs.i, bs.j, bs.b === 1);
         idmap[bs.id] = b;
-        if (bs.l > 1) { b.level = bs.l; this.makeMesh(b); }
+        if (bs.l > 1) { b.level = bs.l; this.makeMesh(b); if (b.def.fence && b.built) this.fenceDone(b); }
         if (!b.built && bs.pr) { b.prio = bs.pr; this.prioMark(b); }
         if (!b.built) { b.delivered = bs.d || {}; b.used = bs.u || 0; b.mesh.scale.y = 0.03 + 0.97 * (b.total ? b.used / b.total : 0); }
         b.input = bs.inp || {}; b.output = bs.out || {}; if (bs.sell) b.sell = bs.sell; if (bs.keep !== undefined) b.keep = bs.keep; if (bs.feed === 0) b.feed = false; if (bs.ov === 0) b.over = false;
