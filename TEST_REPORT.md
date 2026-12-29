@@ -1,3 +1,10 @@
+# Testrapport (nog niet online): plaatjes en volgorde in de bouwbalk (2026-12-29)
+
+- Nieuw: `tests/bouwplaatjes.spec.js`, computer en mobiel geslaagd (volgorde, plaatjes geladen en binnen de kaart, melding).
+- Bestaand geslaagd: bouwbalk (computer), game en zonder-internet (beide), mobiel-ui en versie (mobiel), bediening stenen muur (beide).
+- De bedieningstest van de stenen muur mislukte onder belasting: de klik kwam aan maar duurde langer dan 2 s. Test aangepast; het spel werkte.
+- Niet getest: een echte telefoon, de hele suite.
+
 # Testrapport v1.27.0: stenen muur en poort (2026-12-29)
 
 | Reeks | Geslaagd | Mislukt |

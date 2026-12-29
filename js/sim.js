@@ -618,7 +618,7 @@
       if (!silent) {
         emit('dust', { x: b.cx, y: b.y, z: b.cz, n: b.def.fence ? 5 : 14 });
         // een hek is één melding, pas als het laatste stuk staat
-        if (!b.def.fence || !this.buildings.some(o => o.alive && !o.built && o.def.fence && o.owner === b.owner)) emit('toast', { text: b.def.icon + ' ' + VE.buildingName(b) + ' is ready!' });
+        if (!b.def.fence || !this.buildings.some(o => o.alive && !o.built && o.def.fence && o.owner === b.owner)) emit('toast', { text: b.def.icon + ' ' + VE.buildingName(b) + ' is ready!', img: b.def.img && b.def });
         sfx('done', b.cx, b.cz);
       }
     }

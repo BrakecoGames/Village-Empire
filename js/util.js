@@ -243,4 +243,8 @@ window.VE = window.VE || {};
     size = size || 20;
     return '<svg class="ico" width="' + size + '" height="' + size + '" viewBox="0 0 24 24">' + (VE.ICONS[k] || '') + '</svg>';
   };
+  /* plaatje van een gebouw: van het echte 3D-model (public/icons, gemaakt met tools/icons.mjs) of anders een emoji */
+  VE.buildingIcon = function (d) {
+    return d.img ? '<img class="b-img" src="public/icons/' + d.img + '.webp?v=' + VE.VERSION + '" alt="' + d.icon + '" decoding="sync" draggable="false">' : d.icon;
+  };
 })(window.VE);

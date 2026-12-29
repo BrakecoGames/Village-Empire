@@ -87,7 +87,7 @@
       this.bindHud();
       // meldingen uit de simulatie: alleen die van de eigen speler (de AI bouwt ook), tenzij voor iedereen (all)
       const mine = e => { const g = VE.game; return !g || (e && e.all) || g.cur === g.me; };
-      VE.bus.on('toast', e => { if (mine(e)) this.toast(e.text); });
+      VE.bus.on('toast', e => { if (mine(e)) this.toast(e.text, e.img); });
       VE.bus.on('float', e => this.floater(e));
       VE.bus.on('promote', e => { if (mine(e)) this.onPromote(e.rank); });
       VE.bus.on('territory', e => { if (mine(e)) this.toast('🗼 Your borders grow — new land to settle!'); });
@@ -402,13 +402,15 @@
       for (const c of VE.CATS) tabs += '<button class="tab ' + (c.id === this.cat ? 'on' : '') + '" data-cat="' + c.id + '">' + c.name + '</button>';
       $('tabs').innerHTML = tabs;
       let cards = '';
-      for (const k in VE.DEFS) {
+      // volgorde op de balk: de Sawmill direct naast de Woodcutter (VE.DEFS zelf houdt zijn volgorde)
+      const keys = Object.keys(VE.DEFS).filter(k => k !== 'sawmill'); keys.splice(keys.indexOf('woodcutter') + 1, 0, 'sawmill');
+      for (const k of keys) {
         const d = VE.DEFS[k];
         if (d.cat !== this.cat || d.buildable === false) continue;
         const un = g.unlocked(k);
         const cost = Object.assign({}, d.cost || {}); if (d.gold) cost.gold = d.gold;
         cards += '<button class="card ' + (un ? '' : 'locked ') + (this.tool === k ? 'on' : '') + '" data-b="' + k + '">' +
-          '<span class="c-count"></span><div class="c-icon">' + d.icon + '</div><div class="c-name">' + d.name + '</div>' +
+          '<span class="c-count"></span><div class="c-icon">' + VE.buildingIcon(d) + '</div><div class="c-name">' + d.name + '</div>' +
           (un ? '<div class="c-cost">' + costHtml(cost, g) + '</div>' : '<div class="c-lock">🔒 ' + VE.RANKS[d.rank].name + '</div>') + '</button>';
       }
       // Mining: schakelaar voor de mijnbouw-informatielaag (welk erts ligt waar onder de berg)
@@ -581,7 +583,7 @@
     showInfoDef(k) {
       if (!this.tool) { this.hideInfo(); return; }
       const d = VE.DEFS[k], g = this.game;
-      let h = '<div class="ip-head"><span class="ip-icon">' + d.icon + '</span><div class="ip-tt"><div class="ip-title">' + d.name + '</div><div class="ip-status">Choose a spot to build</div></div><button class="x" data-act="close">✕</button></div>';
+      let h = '<div class="ip-head"><span class="ip-icon">' + VE.buildingIcon(d) + '</span><div class="ip-tt"><div class="ip-title">' + d.name + '</div><div class="ip-status">Choose a spot to build</div></div><button class="x" data-act="close">✕</button></div>';
       h += '<div class="ip-desc">' + d.desc + '</div>';
       h += this.chainHtml(d);
       const cost = Object.assign({}, d.cost || {}); if (d.gold) cost.gold = d.gold;
@@ -605,7 +607,7 @@
       if (!b) return;
       if (!b.alive) { this.select(null); return; }
       const d = b.def, stone = d.stone && b.level > 1;
-      let h = '<div class="ip-head"><span class="ip-icon">' + (stone ? d.stone.icon : d.icon) + '</span><div class="ip-tt"><div class="ip-title">' + VE.buildingName(b) +
+      let h = '<div class="ip-head"><span class="ip-icon">' + VE.buildingIcon(stone ? d.stone : d) + '</span><div class="ip-tt"><div class="ip-title">' + VE.buildingName(b) +
         (d.cost && !d.fence ? ' <span class="lvl">' + '★'.repeat(b.level) + '<i>' + '★'.repeat(3 - b.level) + '</i></span>' : '') + '</div>';
       let status = !b.built ? (b.prio ? 'Under construction · priority' : 'Under construction') : b.status || (d.pile ? 'Starting supplies: ' + g.storeTotal(b) + ' goods left' : d.depot ? 'Storing ' + g.storeTotal(b) + ' of ' + g.storeCap(b) + ' goods' : d.housing ? 'Home sweet home' : d.territory ? 'Guarding the border' : '');
       h += '<div class="ip-status">' + esc(status) + '</div></div><button class="x" data-act="close">✕</button></div>';
@@ -769,7 +771,7 @@
     }
     onPromote(rank) {
       const r = VE.RANKS[rank];
-      let un = r.unlock.map(k => '<div class="unl"><span>' + VE.DEFS[k].icon + '</span>' + VE.DEFS[k].name + '</div>').join('');
+      let un = r.unlock.map(k => '<div class="unl"><span>' + VE.buildingIcon(VE.DEFS[k]) + '</span>' + VE.DEFS[k].name + '</div>').join('');
       if (rank === 1) un += '<div class="unl"><span>⭐</span>Building upgrades</div><div class="unl"><span>🔨</span>Village upgrades</div>';
       if (rank === 3) un += '<div class="unl"><span>⭐</span>Level 3 buildings</div>';
       this.openModal('<div class="celebrate">👑</div><h2>Your settlement is now a ' + r.name + '!</h2>' +
@@ -1008,7 +1010,7 @@
       let h = '<h2>📊 Production overview</h2><div class="plist"><div class="prow head"><span></span><span>In store</span><span>Made</span><span>Made by</span></div>';
       for (const r of VE.RES_ORDER) {
         if (!VE.resVisible(g, r)) continue;
-        const by = (makers[r] || []).map(k => '<span class="pm' + (g.countBuilt(k) ? '' : ' none') + '" title="' + esc(VE.DEFS[k].name) + '">' + VE.DEFS[k].icon + (g.countBuilt(k) ? '<small>' + g.countBuilt(k) + '</small>' : '') + '</span>').join('');
+        const by = (makers[r] || []).map(k => '<span class="pm' + (g.countBuilt(k) ? '' : ' none') + '" title="' + esc(VE.DEFS[k].name) + '">' + VE.buildingIcon(VE.DEFS[k]) + (g.countBuilt(k) ? '<small>' + g.countBuilt(k) + '</small>' : '') + '</span>').join('');
         h += '<div class="prow" title="' + esc(resTip(r)) + '"><span class="t-name">' + VE.icon(r, 20) + VE.RES[r].name + '</span><span>' + VE.fmt(g.stock[r] || 0) + '</span><span>' + VE.fmt(P[r] || 0) + '</span><span class="pby">' + (by || '—') + '</span></div>';
       }
       h += '</div><p class="dim small">Grey icons: you have not built that workshop yet.</p><div class="mbtns"><button class="btn" data-act="closeModal">Close</button></div>';
@@ -1075,10 +1077,11 @@
       else if (this.sel) this.renderInfo(force);
       if (this.armyHud) this.armyHud();
     }
-    toast(text) {
+    toast(text, img) {
       const box = $('toasts');
       if (box.children.length > 3) box.removeChild(box.firstChild);
       const t = document.createElement('div'); t.className = 'toast'; t.textContent = text;
+      if (img) t.innerHTML = VE.buildingIcon(img) + ' ' + esc(text.replace(img.icon, '').trim());
       box.appendChild(t);
       setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, 2600);
     }

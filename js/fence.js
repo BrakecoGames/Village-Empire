@@ -94,7 +94,7 @@
     this.fenceDone(b); this.makeMesh(b);
     if (silent) return;
     VE.bus.emit('dust', { x: b.cx, y: b.y, z: b.cz, n: 5 });
-    if (!this.buildings.some(o => o.alive && o.up && o.def.fence && o.owner === b.owner)) VE.bus.emit('toast', { text: '🧱 Your stone wall is ready!' });
+    if (!this.buildings.some(o => o.alive && o.up && o.def.fence && o.owner === b.owner)) VE.bus.emit('toast', { text: '🧱 Your stone wall is ready!', img: VE.DEFS.fence.stone });
     VE.bus.emit('sfx', { n: 'done', x: b.cx, z: b.cz });
   };
   /* over een eigen hek: omhoog en weer omlaag */

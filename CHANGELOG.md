@@ -1,5 +1,11 @@
 # Changelog
 
+## Nog niet online
+- Bouwbalk: de Sawmill staat nu direct naast de Woodcutter.
+- Storehouse, Palisade, Gate, Stone Mine, Coal/Iron/Copper/Gold Mine en Watchtower hebben een plaatje van het echte gebouw in plaats
+  van een emoji, ook in het infovenster. Elke mijn toont een brok van zijn eigen erts. Ook Stone Wall en Stone Gate hebben er een.
+  De plaatjes komen uit de 3D-modellen van het spel: `node tools/icons.mjs`.
+
 ## v1.27.0 (2026-12-29)
 - Nieuw: een Palisade is om te bouwen tot een stenen muur (Stone Wall), en een Gate tot een stenen poort (Stone Gate). Klik op een
   stuk en kies "Whole wall to stone" voor het hele aaneengesloten stuk, of "This piece to stone" voor alleen dat stuk. Kan vanaf de

@@ -6,7 +6,7 @@
 // - opslaan, laden en snapshot, ook halverwege; oude saves; zelfde uitkomst bij dezelfde commando's;
 // - bedienen met de muis en met touch.
 const { test, expect } = require('@playwright/test');
-const { trackErrors, checkErrors, openGame, startNewVillage, shot, clickUntil } = require('./helpers');
+const { trackErrors, checkErrors, openGame, startNewVillage, shot } = require('./helpers');
 
 async function setup(page) {
   await openGame(page);
@@ -159,11 +159,16 @@ test.describe('Stenen muur', () => {
     await page.waitForTimeout(500);
     for (const s of [all, one]) { const b = await page.locator(s).boundingBox(), v = page.viewportSize(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(v.width); expect(b.y + b.height).toBeLessThanOrEqual(v.height); expect(b.height).toBeGreaterThanOrEqual(touch ? 36 : 28); }
     await shot(page, info.project.name, 'muur-knoppen');
+    // na de klik is de knop zelf weg; onder belasting kan de klik aankomen en toch een time-out geven: dan niet nog eens klikken
     const up = () => page.evaluate(() => window.__F().filter(b => b.up).length);
-    await clickUntil(page, all, async () => (await up()) === 5);
+    const press = (sel, n) => expect(async () => {
+      if ((await up()) !== n) await page.locator(sel).click({ timeout: 2000 }).catch(() => {});
+      await expect.poll(up, { timeout: 2000 }).toBe(n);
+    }).toPass({ timeout: 20_000 });
+    await press(all, 5);
     await expect(page.locator('#infoPanel')).toContainText('Rebuilding in stone');
-    await clickUntil(page, '#infoPanel [data-act="cancelStone"]', async () => (await up()) === 0);
-    await clickUntil(page, one, async () => (await up()) === 1);
+    await press('#infoPanel [data-act="cancelStone"]', 0);
+    await press(one, 1);
     await page.evaluate(() => { for (let t = 0; t < 200 && VE.ui.sel.level < 2; t++) window.__run(1); VE.ui.renderInfo(true); });
     await expect(page.locator('#infoPanel .ip-title')).toHaveText('Stone Wall');
     await expect(page.locator('#infoPanel')).toContainText('Strength 660 / 660');
