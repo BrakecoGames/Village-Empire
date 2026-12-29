@@ -1,4 +1,4 @@
-# Testrapport (nog niet online): plaatjes en volgorde in de bouwbalk (2026-12-29)
+# Testrapport v1.27.1: plaatjes en volgorde in de bouwbalk (2026-12-29)
 
 - Nieuw: `tests/bouwplaatjes.spec.js`, computer en mobiel geslaagd (volgorde, plaatjes geladen en binnen de kaart, melding).
 - Bestaand geslaagd: bouwbalk (computer), game en zonder-internet (beide), mobiel-ui en versie (mobiel), bediening stenen muur (beide).

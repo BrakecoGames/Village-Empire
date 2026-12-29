@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet online
+## v1.27.1 (2026-12-29)
 - Bouwbalk: de Sawmill staat nu direct naast de Woodcutter.
 - Storehouse, Palisade, Gate, Stone Mine, Coal/Iron/Copper/Gold Mine en Watchtower hebben een plaatje van het echte gebouw in plaats
   van een emoji, ook in het infovenster. Elke mijn toont een brok van zijn eigen erts. Ook Stone Wall en Stone Gate hebben er een.
