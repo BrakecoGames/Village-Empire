@@ -1,4 +1,4 @@
-# Testrapport (nog niet online): stenen muur en poort (2026-12-29)
+# Testrapport v1.27.0: stenen muur en poort (2026-12-29)
 
 | Reeks | Geslaagd | Mislukt |
 |---|---|---|
@@ -15,6 +15,9 @@
 - Oude save: gemaakt met de code van v1.26.1 (hek, poort, beschadigd en onaf stuk), geladen en omgebouwd: goed. Eenmalig met een los
   script gedaan, geen vaste test.
 - Lange muur, 200 stukken: 156 tekenopdrachten (hout 158) en 788.000 driehoeken (hout 605.000). Rekentijd simulatie niet hoger.
+- AI-aanval nagespeeld (Normal, gesloten ring zonder verdedigers, 6 soldaten; eenmalig, een kaart): de AI valt zelf aan, slaat een gat en
+  verwoest het dorpshuis. Gat 17 s na de eerste klap bij hout, 24 s bij steen; dorpshuis weg na 132 en 138 s (zonder muur 128 s).
+- Laatste controle van v1.27.0: computer 5 van 5, mobiel 5 van 5.
 - Niet getest: een echte telefoon, de grafische kaart (tests tekenen met software), de hele suite.
 
 # Testrapport v1.26.1: opgeslagen dorp en bannerplekken (2026-12-28)

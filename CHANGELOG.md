@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet online
+## v1.27.0 (2026-12-29)
 - Nieuw: een Palisade is om te bouwen tot een stenen muur (Stone Wall), en een Gate tot een stenen poort (Stone Gate). Klik op een
   stuk en kies "Whole wall to stone" voor het hele aaneengesloten stuk, of "This piece to stone" voor alleen dat stuk. Kan vanaf de
   rang Village en kost 2 stenen per stuk, ook voor de poort.
